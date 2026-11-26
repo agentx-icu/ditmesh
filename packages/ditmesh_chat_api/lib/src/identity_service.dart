@@ -81,3 +81,11 @@ abstract interface class IdentityDataStore {
   /// the identity directory is removed or replaced.
   Future<void> prepareForReplacement();
 }
+
+/// An identity-scoped store kept outside the identity directory.
+abstract interface class IdentityDeletionStore implements IdentityDataStore {
+  /// Persist the removal before the identity is deleted. If removal fails,
+  /// restore the previous values before throwing. The returned operation
+  /// restores them if a later part of deletion fails.
+  Future<Future<void> Function()> clearForIdentityDeletion(String publicKey);
+}

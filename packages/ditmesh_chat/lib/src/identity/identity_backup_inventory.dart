@@ -18,9 +18,8 @@ extension _BackupInventory on Tim2ToxIdentityService {
     add(BackupCategory.identity, await File(_paths.profileFile).length());
     final queue = await BackupSnapshot.readQueue(_paths);
     var restoredPending = 0;
-    for (final (rel, file) in await BackupSnapshot.files(
-      _paths.trainingDirectory,
-    )) {
+    final training = await _trainingBackupFiles(requireReadable: false);
+    for (final (rel, file) in training) {
       if (rel == BackupSnapshot.bookmarksFile) {
         add(BackupCategory.conversationMeta, await file.length());
       } else if (rel == BackupSnapshot.restoredPendingFile) {
@@ -51,7 +50,7 @@ extension _BackupInventory on Tim2ToxIdentityService {
         );
       }
     }
-    for (final name in await _referencedMedia()) {
+    for (final name in await _referencedMedia(training)) {
       final file = File(p.join(_mediaDirectory, name));
       if (await file.exists()) add(BackupCategory.media, await file.length());
     }
@@ -77,12 +76,25 @@ extension _BackupInventory on Tim2ToxIdentityService {
     );
   }
 
-  Future<List<String>> _referencedMedia() async {
-    // Relative to dataDirectory() (the training directory), like the
-    // legacy exporter and the app's own count.
-    final doc = File(p.join(_paths.trainingDirectory, BackupMedia.materialsDoc));
-    return BackupMedia.referenced(
-      await doc.exists() ? await doc.readAsString() : null,
-    ).toList()..sort();
+  Future<List<(String, File)>> _trainingBackupFiles({
+    bool Function(String)? includes,
+    bool requireReadable = true,
+  }) => BackupSnapshot.trainingFiles(
+    _paths.trainingDirectory,
+    resolveSource: _trainingBackupSource,
+    includes: includes,
+    requireReadable: requireReadable,
+  );
+
+  Future<List<String>> _referencedMedia(
+    Iterable<(String, File)> training,
+  ) async {
+    for (final (relative, source) in training) {
+      if (relative == BackupMedia.materialsDoc) {
+        return BackupMedia.referenced(await source.readAsString()).toList()
+          ..sort();
+      }
+    }
+    return const [];
   }
 }

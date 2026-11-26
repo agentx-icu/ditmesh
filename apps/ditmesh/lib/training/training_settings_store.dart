@@ -35,6 +35,8 @@ final class FileTrainingSettingsStore implements TrainingSettingsStore {
   @override
   Future<TrainingSettings?> load() => _json.readDecoded(_decode);
 
+  Future<File?> backupSource() => _json.backupSource(_decode);
+
   static TrainingSettings _decode(Map<String, Object?> json) {
     final settings = TrainingSettings.fromJson(json);
     final trainer = settings.trainer;

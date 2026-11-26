@@ -52,15 +52,16 @@ final class JsonFileKeyValueStore implements KeyValueStore {
 
   /// Reads [file] (if it exists) and returns a ready store.
   static Future<JsonFileKeyValueStore> open(File file) async {
-    final values = <String, String>{};
-    final decoded = await AtomicJsonFile(file).read();
-    if (decoded != null) {
-      for (final entry in decoded.entries) {
-        final value = entry.value;
-        if (value is String) values[entry.key] = value;
-      }
-    }
+    final values =
+        await AtomicJsonFile(file).readDecoded(_decode) ?? <String, String>{};
     return JsonFileKeyValueStore._(file, values);
+  }
+
+  static Map<String, String> _decode(Map<String, Object?> json) {
+    if (json.values.any((value) => value is! String)) {
+      throw const FormatException('Invalid application settings');
+    }
+    return Map<String, String>.from(json);
   }
 
   final File file;
@@ -82,7 +83,7 @@ final class JsonFileKeyValueStore implements KeyValueStore {
     final result = _pending.then((_) async {
       final next = Map<String, String>.of(_values);
       change(next);
-      await _json.write(next);
+      await _json.write(next, validate: _decode);
       // A failed mutation must not be included in another key's later save.
       _values
         ..clear()

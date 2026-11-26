@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ditmesh_chat/ditmesh_chat.dart';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 
+import '../training/training_backup_source.dart';
 import 'backend_factory.dart';
 
 /// Tox-backed services from `packages/ditmesh_chat`.
@@ -29,7 +30,10 @@ final class RealBackendFactory extends BackendFactory {
   Future<void> prepare() async {
     if (_backend != null) return;
     try {
-      _backend = await DitmeshChatBackend.create(logger: _logger);
+      _backend = await DitmeshChatBackend.create(
+        logger: _logger,
+        trainingBackupSource: trainingBackupSource,
+      );
     } catch (error, stack) {
       _logger.error('Tox backend unavailable', error, stack);
       rethrow;

@@ -136,9 +136,7 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
     var pendingItems = [for (final (i, q) in reviewable.indexed) q.toItem(i)];
 
     Uint8List? audioIndex;
-    for (final (rel, file) in await BackupSnapshot.files(
-      _paths.trainingDirectory,
-    )) {
+    for (final (rel, file) in await _selectedTrainingBackupFiles(cats)) {
       if (rel == BackupSnapshot.bookmarksFile) {
         if (cats.contains(BackupCategory.conversationMeta)) {
           add(
@@ -272,29 +270,42 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
 
   /// The files [_snapshot] reads for [cats], listed afresh: a file that
   /// appears here but was not read means data arrived mid-snapshot.
-  Future<List<File>> _selection(Set<BackupCategory> cats) async => [
-    File(_paths.profileFile),
-    for (final f in [
-      File(_paths.offlineQueueFile),
-      File('${_paths.offlineQueueFile}.bak'),
-    ])
-      if (await f.exists()) f,
-    for (final (rel, f) in await BackupSnapshot.files(_paths.trainingDirectory))
-      if (rel == BackupSnapshot.restoredPendingFile ||
-          (rel == BackupMedia.materialsDoc &&
-              cats.contains(BackupCategory.media)) ||
-          (rel == BackupSnapshot.bookmarksFile
-              ? cats.contains(BackupCategory.conversationMeta)
-              : cats.contains(BackupCategory.training)))
-        f,
-    if (cats.contains(BackupCategory.chatHistory))
-      for (final (_, f) in await BackupSnapshot.files(_paths.historyDirectory))
-        f,
-    if (cats.contains(BackupCategory.media))
-      for (final name in await _referencedMedia())
-        if (await File(p.join(_mediaDirectory, name)).exists())
-          File(p.join(_mediaDirectory, name)),
-  ];
+  Future<List<(String, File)>> _selectedTrainingBackupFiles(
+    Set<BackupCategory> cats,
+  ) => _trainingBackupFiles(
+    includes: (relative) => switch (relative) {
+      BackupSnapshot.restoredPendingFile => true,
+      BackupSnapshot.bookmarksFile => cats.contains(
+        BackupCategory.conversationMeta,
+      ),
+      BackupMedia.materialsDoc =>
+        cats.contains(BackupCategory.training) ||
+            cats.contains(BackupCategory.media),
+      _ => cats.contains(BackupCategory.training),
+    },
+  );
+
+  Future<List<File>> _selection(Set<BackupCategory> cats) async {
+    final training = await _selectedTrainingBackupFiles(cats);
+    return [
+      File(_paths.profileFile),
+      for (final f in [
+        File(_paths.offlineQueueFile),
+        File('${_paths.offlineQueueFile}.bak'),
+      ])
+        if (await f.exists()) f,
+      for (final (_, file) in training) file,
+      if (cats.contains(BackupCategory.chatHistory))
+        for (final (_, f) in await BackupSnapshot.files(
+          _paths.historyDirectory,
+        ))
+          f,
+      if (cats.contains(BackupCategory.media))
+        for (final name in await _referencedMedia(training))
+          if (await File(p.join(_mediaDirectory, name)).exists())
+            File(p.join(_mediaDirectory, name)),
+    ];
+  }
 
   Future<RestoreReport> _restoreEncrypted(
     Uint8List bytes,

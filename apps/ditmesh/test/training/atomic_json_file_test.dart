@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ditmesh/training/atomic_json_file.dart';
+import 'package:ditmesh/i18n/key_value_store.dart';
 
 void main() {
   late Directory directory;
@@ -55,6 +56,43 @@ void main() {
     await write;
     expect(loaded, <String, Object?>{'value': 4});
   });
+
+  test(
+    'settings recover a valid backup when the primary contains invalid types',
+    () async {
+      final primary = File(file.path);
+      final backup = File('${file.path}.bak');
+      await primary.writeAsString('{"locale":42}');
+      await backup.writeAsString('{"locale":"zh-CN"}');
+
+      final store = await JsonFileKeyValueStore.open(primary);
+
+      expect(store.getString('locale'), 'zh-CN');
+    },
+  );
+
+  test(
+    'settings rotation preserves the valid backup if the primary changes to invalid types',
+    () async {
+      final primary = File(file.path);
+      final backup = File('${file.path}.bak');
+      await primary.writeAsString('{"locale":"zh-CN"}');
+      await backup.writeAsString('{"locale":"en"}');
+      final store = await JsonFileKeyValueStore.open(primary);
+      await primary.writeAsString('{"locale":42}');
+
+      await store.setString('test', 'value');
+
+      expect(
+        (await JsonFileKeyValueStore.open(backup)).getString('locale'),
+        'en',
+      );
+      expect(
+        (await JsonFileKeyValueStore.open(primary)).getString('locale'),
+        'zh-CN',
+      );
+    },
+  );
 
   test('a failed write does not prevent later writes', () async {
     final blocker = File('${directory.path}/blocked');

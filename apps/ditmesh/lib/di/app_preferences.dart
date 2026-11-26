@@ -20,7 +20,7 @@ import 'app_settings.dart';
 /// the same store as language/window settings. Conversation mutes are scoped
 /// by the full identity public key, as are guide and conversation overrides.
 /// Global playback defaults seed each conversation before its first override.
-final class AppPreferences implements IdentityDataStore {
+final class AppPreferences implements IdentityDeletionStore {
   AppPreferences(
     this._store, {
     required String backendLabel,
@@ -230,9 +230,55 @@ final class AppPreferences implements IdentityDataStore {
   }
 
   void _clearIdentityPreferences(String key) {
-    _change('notifications.muted.$key', null);
-    _change('chat.guide.$key', null);
-    _change('chat.conversations.$key', null);
+    for (final name in _identityPreferenceKeys(key)) {
+      if (_dirty.containsKey(name) || _store.getString(name) != null) {
+        _change(name, null);
+      }
+    }
+  }
+
+  List<String> _identityPreferenceKeys(String key) => [
+    'notifications.muted.$key',
+    'chat.guide.$key',
+    'chat.conversations.$key',
+  ];
+
+  @override
+  Future<Future<void> Function()> clearForIdentityDeletion(
+    String publicKey,
+  ) async {
+    final key = publicKey.toUpperCase();
+    final previous = {
+      for (final name in _identityPreferenceKeys(key))
+        if (_store.getString(name) case final String value) name: value,
+    };
+    Future<void> restore() async {
+      for (final MapEntry(:key, :value) in previous.entries) {
+        _change(key, value);
+      }
+      await flush();
+    }
+
+    _clearIdentityPreferences(key);
+    try {
+      await flush();
+      if (previous.isNotEmpty) {
+        // A recovery read of settings.json.bak must also see the removal.
+        _change(previous.keys.last, null);
+        await flush();
+      }
+    } on Object catch (error, stack) {
+      try {
+        await restore();
+      } on Object catch (rollbackError, rollbackStack) {
+        debugLog(
+          () =>
+              '[AppPreferences] delete rollback failed: $rollbackError\n$rollbackStack',
+        );
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+    return restore;
   }
 
   void _loadIdentityPreferences(String? key, {bool reload = false}) {

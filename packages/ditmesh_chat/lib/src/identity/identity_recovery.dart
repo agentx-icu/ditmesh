@@ -14,10 +14,27 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
     final record =
         authenticated ?? await IdentityRecord.read(_paths.identityFile);
     final password = _sessionPassword;
+    final rollback = <Future<void> Function()>[];
     try {
       await _prepareForReplacement();
       await _disconnectImpl();
       _requireTeardownConfirmed();
+      if (record != null) {
+        final publicKey = record.toIdentity().publicKey;
+        for (final store in _dataStores.whereType<IdentityDeletionStore>()) {
+          rollback.add(await store.clearForIdentityDeletion(publicKey));
+        }
+        final store = _store;
+        if (store != null && record.toxId.length >= 16) {
+          final prefix = record.toxId.substring(0, 16).toUpperCase();
+          bool belongsToIdentity(String key) =>
+              Tim2ToxPreferencesAdapter.ownsPreferenceKey(key, prefix);
+          final before = KvSnapshot.capture(store, includes: belongsToIdentity);
+          rollback.add(
+            () => before.restore(store, includes: belongsToIdentity),
+          );
+        }
+      }
       Future<void> removeFiles() async {
         if (record != null) await _clearPreferences(record.toxId);
         await _paths.deleteAll();
@@ -30,12 +47,23 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
       } else {
         await _verifier.replacePassword(record.toxId, null, removeFiles);
       }
-    } catch (_) {
+    } on Object catch (error, stack) {
+      for (final restore in rollback.reversed) {
+        try {
+          await restore();
+        } on Object catch (e, st) {
+          _logger.error(
+            '[Identity] deletion preference rollback failed',
+            e,
+            st,
+          );
+        }
+      }
       _restoreAuthentication(
         _paths.profileExists ? authenticated : null,
         password,
       );
-      rethrow;
+      Error.throwWithStackTrace(error, stack);
     }
   }
 

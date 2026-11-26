@@ -37,6 +37,20 @@ final class AtomicJsonFile {
   Future<T?> readDecoded<T>(T Function(Map<String, Object?> json) decode) =>
       _serialize(() => _readDecoded(decode));
 
+  /// Picks the same usable document for a backup without renaming any files.
+  Future<File?> backupSource(
+    Object? Function(Map<String, Object?> json) decode,
+  ) => _serialize(() async {
+    for (final candidate in [file, backupFile]) {
+      if (await FileSystemEntity.type(candidate.path, followLinks: false) ==
+              FileSystemEntityType.file &&
+          await _tryRead(candidate, decode) != null) {
+        return candidate;
+      }
+    }
+    return null;
+  });
+
   Future<T?> _readDecoded<T>(
     T Function(Map<String, Object?> json) decode,
   ) async {

@@ -50,6 +50,11 @@ final class FileTrainingDocStore implements TrainingDocStore {
         return json;
       });
 
+  Future<File?> backupSource(String name) => _file(name).backupSource((json) {
+    _validate(name, json);
+    return json;
+  });
+
   @override
   Future<void> write(String name, Map<String, Object?> json) async {
     await directory.create(recursive: true);

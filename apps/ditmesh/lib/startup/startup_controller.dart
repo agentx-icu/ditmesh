@@ -125,7 +125,9 @@ class StartupController extends ChangeNotifier {
   /// progress is used; the learner may switch to the guest progress.
   bool get guestChoicePending => _guestChoicePending;
 
-  bool get guestAvailable => _guest != null;
+  bool _guestMigrationPending = false;
+
+  bool get guestAvailable => _guest != null && !_guestMigrationPending;
   late final StreamSubscription<Identity?> _identitySub;
 
   /// Sentinel for [_set]: "leave the error as it is".
@@ -189,8 +191,8 @@ class StartupController extends ChangeNotifier {
           // Let a pending guest save land before deciding.
           if (fromGuest) await _guest?.releaseGuestController();
           _guestChoicePending = fromGuest && await _guestHasProgress();
+          await _resumeInterruptedMigration();
           _becomeReady();
-          unawaited(_resumeInterruptedMigration());
       }
     } on Object catch (e) {
       _set(StartupPhase.failed, error: e);
@@ -207,8 +209,10 @@ class StartupController extends ChangeNotifier {
     try {
       final active = await guest.store.isActive();
       if (active) await guest.store.finishCompletedMigrations();
-      guestMode.value = active;
-      return active;
+      _guestMigrationPending = await guest.store.hasPendingMigration();
+      final resumeGuest = active && !_guestMigrationPending;
+      guestMode.value = resumeGuest;
+      return resumeGuest;
     } on Object {
       return false;
     }
@@ -234,9 +238,10 @@ class StartupController extends ChangeNotifier {
   /// identity on disk (an encrypted one stays locked).
   Future<void> enterGuest() async {
     final guest = _guest;
-    if (guest == null) return;
+    if (guest == null || _guestMigrationPending) return;
     try {
       await guest.store.finishCompletedMigrations();
+      if (await guest.store.hasPendingMigration()) return;
       await guest.store.setActive(true);
     } on Object {
       // Guest mode still works this session; it just won't be remembered.
@@ -320,10 +325,14 @@ class StartupController extends ChangeNotifier {
     if (guest == null || identity == null) return;
     try {
       final dir = await guest.store.directory();
-      if (await GuestMigration.hasJournal(dir) ||
+      if (await GuestMigration.hasJournal(
+            dir,
+            identityKey: identity.publicKey,
+          ) ||
           await File(p.join(dir, 'pending-${identity.publicKey}')).exists()) {
         await _migrateGuest();
       }
+      _guestMigrationPending = await guest.store.hasPendingMigration();
     } on Object {
       // Nothing to resume.
     }
@@ -361,8 +370,8 @@ class StartupController extends ChangeNotifier {
     // Unlocking from guest mode keeps the identity's own progress; the
     // learner may switch to the guest progress explicitly.
     _guestChoicePending = fromGuest && await _guestHasProgress();
+    await _resumeInterruptedMigration();
     _becomeReady();
-    unawaited(_resumeInterruptedMigration());
   }
 
   /// Creates the identity and moves to the mandatory backup wizard.

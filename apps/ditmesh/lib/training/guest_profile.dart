@@ -81,6 +81,17 @@ class GuestStore {
     return training.list(recursive: true).any((e) => e is File);
   }
 
+  /// A pending conversion owns this batch until its journal is resolved.
+  Future<bool> hasPendingMigration() async {
+    final dir = Directory(await directory());
+    if (!await dir.exists()) return false;
+    return dir.list(followLinks: false).any((entry) {
+      if (entry is! File) return false;
+      final name = p.basename(entry.path);
+      return name == 'migration-journal.json' || name.startsWith('pending-');
+    });
+  }
+
   /// Identifies this batch of guest data; a new batch (after clearing or
   /// migrating) gets a new one, so an earlier migration's completion
   /// record never hides new data.
@@ -200,8 +211,16 @@ final class GuestMigration {
   );
 
   /// Whether an interrupted migration must be finished (startup check).
-  static Future<bool> hasJournal(String guestDirectory) =>
-      File(p.join(guestDirectory, 'migration-journal.json')).exists();
+  static Future<bool> hasJournal(
+    String guestDirectory, {
+    String? identityKey,
+  }) async {
+    final journal = File(p.join(guestDirectory, 'migration-journal.json'));
+    if (!await journal.exists()) return false;
+    if (identityKey == null) return true;
+    final document = jsonDecode(await journal.readAsString());
+    return document is Map && document['key'] == identityKey;
+  }
 
   Future<MigrationOutcome> run({
     required String identityKey,

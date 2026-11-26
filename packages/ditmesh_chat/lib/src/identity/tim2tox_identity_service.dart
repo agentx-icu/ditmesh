@@ -61,10 +61,12 @@ class Tim2ToxIdentityService
     required PasswordVerifier verifier,
     KeyValueStore? store,
     ChatLogger logger = const SilentChatLogger(),
+    TrainingBackupSource? trainingBackupSource,
   }) : _paths = paths,
        _engine = engine,
        _crypto = crypto,
        _verifier = verifier,
+       _trainingBackupSource = trainingBackupSource,
        _store = store,
        _logger = logger {
     _connSub = _engine.connectionChanges.listen(_onEngineConnection);
@@ -74,6 +76,7 @@ class Tim2ToxIdentityService
   final ChatEngine _engine;
   final ProfileCrypto _crypto;
   final PasswordVerifier _verifier;
+  final TrainingBackupSource? _trainingBackupSource;
   final KeyValueStore? _store;
   final Set<IdentityDataStore> _dataStores = {};
   Future<void> _mutationTail = Future<void>.value();
