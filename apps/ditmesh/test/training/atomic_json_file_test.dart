@@ -1,8 +1,44 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ditmesh/training/atomic_json_file.dart';
 import 'package:ditmesh/i18n/key_value_store.dart';
+
+final class _UnreadableFile implements File {
+  _UnreadableFile(this.file);
+
+  final File file;
+
+  @override
+  String get path => file.path;
+
+  @override
+  File get absolute => file.absolute;
+
+  @override
+  Directory get parent => file.parent;
+
+  @override
+  Future<bool> exists() => file.exists();
+
+  @override
+  Future<File> rename(String path) => file.rename(path);
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) async {
+    throw FileSystemException('Temporary read failure', path);
+  }
+
+  @override
+  Future<Uint8List> readAsBytes() async {
+    throw FileSystemException('Temporary read failure', path);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late Directory directory;
@@ -16,6 +52,44 @@ void main() {
   tearDown(() async {
     await directory.delete(recursive: true);
   });
+
+  test(
+    'a read failure does not quarantine a valid primary or export stale data',
+    () async {
+      final doc = AtomicJsonFile(file);
+      await doc.write({'value': 1});
+      await doc.write({'value': 2});
+      final unreadable = AtomicJsonFile(_UnreadableFile(file));
+
+      await expectLater(unreadable.read(), throwsA(isA<FileSystemException>()));
+      await expectLater(
+        unreadable.backupSource((json) => json),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await doc.corruptFile.exists(), isFalse);
+      expect(await doc.read(), {'value': 2});
+      expect(await AtomicJsonFile(doc.backupFile).read(), {'value': 1});
+    },
+  );
+
+  test(
+    'a write cannot replace the only newer state while its read fails',
+    () async {
+      final doc = AtomicJsonFile(file);
+      await doc.write({'value': 1});
+      await doc.write({'value': 2});
+      final unreadable = AtomicJsonFile(_UnreadableFile(file));
+
+      await expectLater(
+        unreadable.write({'value': 3}),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await doc.tempFile.exists(), isFalse);
+      expect(await doc.corruptFile.exists(), isFalse);
+      expect(await doc.read(), {'value': 2});
+      expect(await AtomicJsonFile(doc.backupFile).read(), {'value': 1});
+    },
+  );
 
   test(
     'overlapping writes keep invocation order across file instances',

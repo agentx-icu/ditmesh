@@ -10,7 +10,8 @@ import 'package:morse_trainer/morse_trainer.dart' show UnsupportedDataVersion;
 ///   `<path>.bak` and renames the temp file into place, so a crash mid-write
 ///   never leaves a half-written primary file.
 /// * [read] parses the primary file and falls back to `.bak` when it is
-///   missing or unreadable. Corrupt primaries are set aside as `<path>.corrupt`.
+///   missing or contains invalid data. Corrupt primaries are set aside as
+///   `<path>.corrupt`. A filesystem read failure is reported to the caller.
 ///   [readDecoded] also validates the typed document before accepting it.
 ///   No usable document yields null so the caller can start fresh.
 ///
@@ -42,8 +43,12 @@ final class AtomicJsonFile {
     Object? Function(Map<String, Object?> json) decode,
   ) => _serialize(() async {
     for (final candidate in [file, backupFile]) {
-      if (await FileSystemEntity.type(candidate.path, followLinks: false) ==
-              FileSystemEntityType.file &&
+      final type = await FileSystemEntity.type(
+        candidate.path,
+        followLinks: false,
+      );
+      if ((type == FileSystemEntityType.file ||
+              type == FileSystemEntityType.notFound) &&
           await _tryRead(candidate, decode) != null) {
         return candidate;
       }
@@ -64,7 +69,7 @@ final class AtomicJsonFile {
       // good document, so fall through and try it.
       return _tryRead(backupFile, decode);
     }
-    // The primary exists but is unreadable: keep it for inspection and use
+    // The primary exists but contains invalid data: keep it for inspection and use
     // the backup.
     await _setAside();
     return _tryRead(backupFile, decode);
@@ -89,30 +94,20 @@ final class AtomicJsonFile {
     final tmp = tempFile;
     // Validate before touching either document or recovery files. Future data
     // is not corruption and must never be rotated into a backup.
-    if (await file.exists()) {
-      await _tryRead(file, (json) {
-        validate?.call(json);
-        return json;
-      });
+    Map<String, Object?> checked(Map<String, Object?> json) {
+      validate?.call(json);
+      return json;
     }
-    if (await backupFile.exists()) {
-      await _tryRead(backupFile, (json) {
-        validate?.call(json);
-        return json;
-      });
-    }
+
+    final previous = await _tryRead(file, checked);
+    await _tryRead(backupFile, checked);
+
     await tmp.writeAsString(encoded, flush: true);
-    if (await file.exists()) {
-      final previous = await _tryRead(file, (json) {
-        validate?.call(json);
-        return json;
-      });
-      if (previous == null) {
-        // Never rotate a corrupt primary over the last usable backup.
-        await _setAside();
-      } else {
-        await file.rename(backupFile.path);
-      }
+    if (previous != null) {
+      await file.rename(backupFile.path);
+    } else if (await file.exists()) {
+      // Never rotate a corrupt primary over the last usable backup.
+      await _setAside();
     }
     await tmp.rename(file.path);
   }
@@ -132,11 +127,14 @@ final class AtomicJsonFile {
     File f,
     T Function(Map<String, Object?> json) decode,
   ) async {
-    if (!await f.exists()) {
+    final List<int> bytes;
+    try {
+      bytes = await f.readAsBytes();
+    } on PathNotFoundException {
       return null;
     }
     try {
-      final decoded = jsonDecode(await f.readAsString());
+      final decoded = jsonDecode(utf8.decode(bytes));
       if (decoded is! Map<String, Object?>) return null;
       try {
         return decode(decoded);
@@ -148,8 +146,6 @@ final class AtomicJsonFile {
     } on UnsupportedDataVersion {
       rethrow;
     } on FormatException {
-      return null;
-    } on FileSystemException {
       return null;
     }
   }

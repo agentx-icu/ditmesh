@@ -15,8 +15,7 @@ import '../logging/chat_logger.dart';
 /// [NoBackupExclusion].
 abstract interface class BackupExclusion {
   /// Marks the existing directory [path] (and so everything under it) as
-  /// excluded from backup. Never throws: failure is logged and the caller
-  /// carries on, since a missing flag must not block the identity.
+  /// excluded from backup. Failure prevents writes to the identity container.
   Future<void> exclude(String path);
 
   /// The implementation for the running platform.
@@ -56,9 +55,12 @@ final class MethodChannelBackupExclusion implements BackupExclusion {
     try {
       await _channel.invokeMethod<void>(methodName, path);
     } on Object catch (error, stack) {
-      // MissingPluginException (an older native build) or the OS refusing:
-      // the identity still works, it is just eligible for device backup.
-      _logger.error('[Identity] could not exclude $path from backup', error, stack);
+      _logger.error(
+        '[Identity] could not exclude the identity container from backup',
+        error,
+        stack,
+      );
+      rethrow;
     }
   }
 }
