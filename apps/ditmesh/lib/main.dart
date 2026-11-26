@@ -28,6 +28,7 @@ import 'lifecycle/network_change_rebootstrapper.dart';
 import 'notifications/app_badge_plus_api.dart';
 import 'notifications/flutter_local_notifications_api.dart';
 import 'startup/android_privacy_startup.dart';
+import 'startup/desktop_startup_recovery.dart';
 import 'startup/initial_root_route.dart';
 import 'startup/startup_gate.dart';
 import 'startup/native_backend_startup.dart';
@@ -53,25 +54,36 @@ Future<void> main() async {
     return;
   }
 
-  DesktopInstance? instance;
   if (isDesktopTarget(defaultTargetPlatform)) {
-    instance = await DesktopInstance.acquire(
-      await getApplicationSupportDirectory(),
-    );
-    // No preferences, profile migration or backend may run in a second process.
-    if (instance == null) exit(0);
+    try {
+      final app = await _openDesktopApp();
+      if (app == null) exit(0);
+      runApp(app);
+    } on Object catch (error) {
+      applicationDiagnostics.report(DiagnosticEvent.desktopStartup, error);
+      runApp(
+        DesktopStartupRecovery(
+          open: _openDesktopApp,
+          onSecondary: () => exit(0),
+        ),
+      );
+    }
+    return;
   }
 
-  // One settings file for app-wide choices (language, theme, playback,
-  // notifications and window bounds). Learning data lives per identity.
-  final KeyValueStore settingsStore = await _openSettingsStore();
+  runApp(_nativeStartup(await _openSettingsStore()));
+}
 
-  // Desktop only: window bounds, close-to-tray, tray menu. No-op elsewhere.
-  DesktopShellController? desktopShell;
-  if (isDesktopTarget(defaultTargetPlatform)) {
-    desktopShell = await initDesktopShell(
+Future<Widget?> _openDesktopApp() async {
+  final root = await getApplicationSupportDirectory();
+  // Acquire ownership before opening preferences or starting the native backend.
+  final instance = await DesktopInstance.acquire(root);
+  if (instance == null) return null;
+  try {
+    final settings = await _openPersistentSettingsStore(root);
+    final shell = await initDesktopShell(
       DesktopShellConfig(
-        store: DesktopStoreAdapter(settingsStore),
+        store: DesktopStoreAdapter(settings),
         // Product name, never translated; resolved through S so the desktop
         // shell has no English literal of its own.
         appName: currentS().appName,
@@ -81,10 +93,12 @@ Future<void> main() async {
         log: kDebugMode ? debugPrint : null,
       ),
     );
-    instance?.onActivate = desktopShell.showWindow;
+    instance.onActivate = shell.showWindow;
+    return _nativeStartup(settings, desktopShell: shell);
+  } on Object {
+    await instance.close();
+    rethrow;
   }
-
-  runApp(_nativeStartup(settingsStore, desktopShell: desktopShell));
 }
 
 Widget _nativeStartup(
@@ -106,8 +120,8 @@ Widget _nativeStartup(
   ),
 );
 
-Future<KeyValueStore> _openPersistentSettingsStore() async {
-  final dir = await getApplicationSupportDirectory();
+Future<KeyValueStore> _openPersistentSettingsStore([Directory? root]) async {
+  final dir = root ?? await getApplicationSupportDirectory();
   return JsonFileKeyValueStore.open(File(p.join(dir.path, 'settings.json')));
 }
 

@@ -27,13 +27,31 @@ Future<DesktopShellController> initDesktopShell(
   ScreenApi? screen,
   S? strings,
 }) async {
+  final windowApi = window ?? WindowManagerApi();
   final controller = DesktopShellController(
     config: config,
-    window: window ?? WindowManagerApi(),
+    window: windowApi,
     tray: tray ?? TrayManagerApi(),
     screen: screen ?? ScreenRetrieverApi(),
     strings: strings,
   );
-  await controller.initialize();
-  return controller;
+  try {
+    await controller.initialize();
+    return controller;
+  } on Object {
+    // Initialization can fail after installing the native close interceptor.
+    // Return control to the runner before a recovery screen offers another try.
+    try {
+      windowApi.setEventHandler(null);
+      controller.dispose();
+    } on Object catch (error) {
+      config.logger('[DesktopShell] release window listener failed: $error');
+    }
+    try {
+      await windowApi.setPreventClose(false);
+    } on Object catch (error) {
+      config.logger('[DesktopShell] release close interception failed: $error');
+    }
+    rethrow;
+  }
 }

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 enum DiagnosticEvent {
   framework,
   unhandledAsync,
+  desktopStartup,
   notificationShow,
   notificationCancel,
   notificationOther,
