@@ -114,6 +114,12 @@ class SJa extends S {
   String get errorMessageTooLong => 'メッセージが Tox の 1 件あたりの長さ制限を超えています。';
 
   @override
+  String get errorChatHistoryUnavailable => 'チャット履歴を保存できませんでした。端末のストレージを確認してください。';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'メッセージは送信された可能性がありますが、履歴を保存できませんでした。再送信の前に確認してください。';
+
+  @override
   String get errorUnknown => '問題が発生しました';
 
   @override

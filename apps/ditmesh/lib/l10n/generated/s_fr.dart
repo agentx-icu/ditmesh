@@ -114,6 +114,12 @@ class SFr extends S {
   String get errorMessageTooLong => 'Le texte est trop long pour un seul message Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Impossible d’enregistrer l’historique de la discussion. Vérifiez le stockage de l’appareil.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Le message a peut-être été envoyé, mais son historique n’a pas pu être enregistré. Vérifiez avant de le renvoyer.';
+
+  @override
   String get errorUnknown => 'Une erreur est survenue';
 
   @override

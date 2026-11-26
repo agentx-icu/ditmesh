@@ -114,6 +114,12 @@ class SDe extends S {
   String get errorMessageTooLong => 'Der Text ist zu lang für eine einzelne Tox-Nachricht.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Der Chatverlauf konnte nicht gespeichert werden. Prüfe den Gerätespeicher.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Die Nachricht wurde möglicherweise gesendet, aber der Verlauf konnte nicht gespeichert werden. Prüfe dies vor dem erneuten Senden.';
+
+  @override
   String get errorUnknown => 'Ein Fehler ist aufgetreten';
 
   @override

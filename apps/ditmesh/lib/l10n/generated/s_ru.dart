@@ -114,6 +114,12 @@ class SRu extends S {
   String get errorMessageTooLong => 'Текст превышает предел длины одного сообщения Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Не удалось сохранить историю чата. Проверьте хранилище устройства.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Сообщение могло быть отправлено, но историю сохранить не удалось. Проверьте перед повторной отправкой.';
+
+  @override
   String get errorUnknown => 'Произошла ошибка';
 
   @override

@@ -320,6 +320,18 @@ abstract class S {
   /// **'Message is too long for one Tox message.'**
   String get errorMessageTooLong;
 
+  /// Chat history storage write failure
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history could not be saved. Check device storage.'**
+  String get errorChatHistoryUnavailable;
+
+  /// The transport may have accepted a message whose local write failed
+  ///
+  /// In en, this message translates to:
+  /// **'The message may have been sent, but history could not be saved. Confirm before sending again.'**
+  String get errorChatSendHistoryUnconfirmed;
+
   /// Fallback for any other ChatException code
   ///
   /// In en, this message translates to:

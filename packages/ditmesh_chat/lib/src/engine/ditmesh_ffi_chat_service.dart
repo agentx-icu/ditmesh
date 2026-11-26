@@ -24,7 +24,7 @@ class DitmeshFfiChatService extends FfiChatService {
     // Tests only (Tim2ToxFfi.forTesting binding fakes); production leaves
     // it unset.
     super.ffiForTesting,
-  });
+  }) : super(publishTextAfterHistoryCommit: true);
 
   Set<String> _canonical = const <String>{};
   late final RhythmTransport _rhythm = RhythmTransport(this);

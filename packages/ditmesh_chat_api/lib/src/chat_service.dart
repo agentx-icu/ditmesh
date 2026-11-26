@@ -2,6 +2,12 @@ import 'message_search.dart';
 import 'models.dart';
 import 'keyed_recording.dart';
 
+/// Optional notification from a chat session that local history could not
+/// be written. A backend may continue retrying the write after this event.
+abstract interface class ChatHistoryWriteNotices {
+  Stream<void> get historyWriteFailures;
+}
+
 /// Friends, conversations, C2C and group messaging.
 ///
 /// All lists are exposed as broadcast streams that replay the current value

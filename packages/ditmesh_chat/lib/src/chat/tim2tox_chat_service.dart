@@ -50,6 +50,7 @@ class Tim2ToxChatService
     with _MessageManagement, _NearbyCapability
     implements
         ChatService,
+        ChatHistoryWriteNotices,
         IdentityDataStore,
         OutboxInspector,
         NearbyTransportProvider {
@@ -131,6 +132,11 @@ class Tim2ToxChatService
 
   final StreamController<ChatMessage> _messageEvents =
       StreamController<ChatMessage>.broadcast();
+
+  final _historyWriteFailures = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get historyWriteFailures => _historyWriteFailures.stream;
 
   final ValueStream<bool> _session = ValueStream(false);
 
@@ -312,7 +318,11 @@ class Tim2ToxChatService
   @override
   Future<void> deleteConversation(String conversationId) async {
     _conversationsPart.refuseSelf(conversationId);
-    await _conversationsPart.clear(_requireService(), conversationId, hide: true);
+    await _conversationsPart.clear(
+      _requireService(),
+      conversationId,
+      hide: true,
+    );
   }
 
   // ---- Messages -------------------------------------------------------------
@@ -476,6 +486,7 @@ class Tim2ToxChatService
       ?identityCancelled,
       _conversationsPart.settleDrafts().then((_) => _store.flush()),
       _messageEvents.close(),
+      _historyWriteFailures.close(),
       _session.close(),
       _friendsPart.close(),
       _groupsPart.close(),

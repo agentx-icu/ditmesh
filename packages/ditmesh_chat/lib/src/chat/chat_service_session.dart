@@ -19,6 +19,9 @@ extension _SessionBinding on Tim2ToxChatService {
     }
     _serviceSubs.addAll([
       svc.messages.listen(_onEngineMessage),
+      svc.messageHistoryPersistence.writeFailures.listen((_) {
+        if (_isCurrent(svc)) _historyWriteFailures.add(null);
+      }),
       svc.nicknameUpdated.listen(
         (_) => unawaited(
           _friendsPart.refresh(svc).catchError((Object e, StackTrace st) {

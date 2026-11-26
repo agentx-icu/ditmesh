@@ -35,6 +35,8 @@
   "errorOwnId": "Il s’agit de votre propre identifiant Tox.",
   "errorGroupNotFound": "Groupe introuvable.",
   "errorMessageTooLong": "Le texte est trop long pour un seul message Tox.",
+  "errorChatHistoryUnavailable": "Impossible d’enregistrer l’historique de la discussion. Vérifiez le stockage de l’appareil.",
+  "errorChatSendHistoryUnconfirmed": "Le message a peut-être été envoyé, mais son historique n’a pas pu être enregistré. Vérifiez avant de le renvoyer.",
   "errorUnknown": "Une erreur est survenue",
   "errorTeardownUnconfirmed": "La session Tox précédente ne s’est pas encore complètement arrêtée. Réessayez dans un instant ou redémarrez l’application.",
   "errorIdentityRecoveryPending": "Une identité précédente attend encore d’être récupérée. Redémarrez l’application pour réessayer, ou supprimez les données d’identité pour repartir de zéro.",

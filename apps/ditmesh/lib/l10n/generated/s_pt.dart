@@ -114,6 +114,12 @@ class SPt extends S {
   String get errorMessageTooLong => 'O texto ultrapassa o limite de uma mensagem do Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Não foi possível salvar o histórico da conversa. Verifique o armazenamento do dispositivo.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'A mensagem pode ter sido enviada, mas o histórico não foi salvo. Confirme antes de enviar novamente.';
+
+  @override
   String get errorUnknown => 'Ocorreu um erro';
 
   @override

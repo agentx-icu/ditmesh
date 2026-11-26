@@ -114,6 +114,12 @@ class SKo extends S {
   String get errorMessageTooLong => '메시지가 Tox 메시지 한 건의 길이 제한을 초과합니다.';
 
   @override
+  String get errorChatHistoryUnavailable => '채팅 기록을 저장할 수 없습니다. 기기 저장 공간을 확인하세요.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => '메시지가 전송되었을 수 있으나 기록을 저장할 수 없습니다. 다시 보내기 전에 확인하세요.';
+
+  @override
   String get errorUnknown => '문제가 발생했습니다';
 
   @override

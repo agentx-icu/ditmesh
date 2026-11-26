@@ -140,6 +140,10 @@
   "@errorMessageTooLong": {
     "description": "ChatException code message_too_long"
   },
+  "errorChatHistoryUnavailable": "Chat history could not be saved. Check device storage.",
+  "errorChatSendHistoryUnconfirmed": "The message may have been sent, but history could not be saved. Confirm before sending again.",
+  "@errorChatHistoryUnavailable": {"description": "Chat history storage write failure"},
+  "@errorChatSendHistoryUnconfirmed": {"description": "The transport may have accepted a message whose local write failed"},
   "errorUnknown": "Something went wrong",
   "@errorUnknown": {
     "description": "Fallback for any other ChatException code"

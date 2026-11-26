@@ -35,6 +35,8 @@
   "errorOwnId": "這是你自己的 Tox ID。",
   "errorGroupNotFound": "未找到該群組。",
   "errorMessageTooLong": "訊息超出單條 Tox 訊息的長度上限。",
+  "errorChatHistoryUnavailable": "聊天記錄未能儲存。請檢查裝置儲存空間。",
+  "errorChatSendHistoryUnconfirmed": "訊息可能已經送出，但聊天記錄未能儲存。請確認後再傳。",
   "errorUnknown": "出了點問題",
   "errorTeardownUnconfirmed": "上一個 Tox 工作階段尚未完全停止。請稍後重試，或重新啟動應用程式。",
   "errorIdentityRecoveryPending": "上一個身分仍在等待復原。請重新啟動應用程式重試，或刪除身分資料後重新開始。",

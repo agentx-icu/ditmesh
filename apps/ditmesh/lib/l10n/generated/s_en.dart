@@ -114,6 +114,12 @@ class SEn extends S {
   String get errorMessageTooLong => 'Message is too long for one Tox message.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Chat history could not be saved. Check device storage.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'The message may have been sent, but history could not be saved. Confirm before sending again.';
+
+  @override
   String get errorUnknown => 'Something went wrong';
 
   @override

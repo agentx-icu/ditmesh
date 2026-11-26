@@ -35,6 +35,8 @@
   "errorOwnId": "Ese es tu propio Tox ID.",
   "errorGroupNotFound": "No se encontró el grupo.",
   "errorMessageTooLong": "El texto supera el límite de un mensaje de Tox.",
+  "errorChatHistoryUnavailable": "No se pudo guardar el historial del chat. Comprueba el almacenamiento del dispositivo.",
+  "errorChatSendHistoryUnconfirmed": "Es posible que se haya enviado el mensaje, pero no se guardó el historial. Compruébalo antes de volver a enviarlo.",
   "errorUnknown": "Se ha producido un error",
   "errorTeardownUnconfirmed": "La sesión Tox anterior aún no se ha detenido por completo. Inténtalo de nuevo en un momento o reinicia la aplicación.",
   "errorIdentityRecoveryPending": "Una identidad anterior sigue esperando a ser recuperada. Reinicia la aplicación para reintentarlo o elimina los datos de identidad para empezar de nuevo.",

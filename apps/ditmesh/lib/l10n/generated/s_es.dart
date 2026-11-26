@@ -114,6 +114,12 @@ class SEs extends S {
   String get errorMessageTooLong => 'El texto supera el límite de un mensaje de Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'No se pudo guardar el historial del chat. Comprueba el almacenamiento del dispositivo.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Es posible que se haya enviado el mensaje, pero no se guardó el historial. Compruébalo antes de volver a enviarlo.';
+
+  @override
   String get errorUnknown => 'Se ha producido un error';
 
   @override

@@ -1,0 +1,328 @@
+--- a/lib/utils/message_history_persistence.dart
++++ b/lib/utils/message_history_persistence.dart
+@@ -39,6 +39,9 @@
+   /// through [_getHistoryDirectory].
+   String? _historyDirectory;
+   final LoggerService? _logger;
++
++  /// Called with rows covered by an actual write, including automatic retries.
++  void Function(String, Iterable<ChatMessage>)? onHistoryCommitted;
+
+   /// Writes this store could not land, for a host that wants to TELL the user
+   /// rather than leave it in the log.
+@@ -2211,6 +2214,7 @@
+     // Resolving roots yielded. A clear may have detached this generation
+     // and installed fresh pending overflow that belongs to the next save.
+     if (_isStale(normalizedId, token)) return;
++    final archiveRows = _pendingArchive[normalizedId]?.toList();
+     await _drainPendingArchive(normalizedId, storageRoots);
+     final jsonList = messages.map((msg) {
+       final m = msg.toJson();
+@@ -2242,6 +2246,10 @@
+       await raf.close();
+     }
+     await _renameWithRetry(tempFile, file.path);
++    if (!_isStale(normalizedId, token)) {
++      if (archiveRows != null) onHistoryCommitted?.call(normalizedId, archiveRows);
++      onHistoryCommitted?.call(normalizedId, messages);
++    }
+     // Deletes that happened before this save was called are on disk now.
+     _clearTombstonesUpTo(normalizedId, deleteSeqAtStart);
+
+--- a/lib/service/ffi_chat_service.dart
++++ b/lib/service/ffi_chat_service.dart
+@@ -554,6 +554,7 @@
+     String? avatarsPath,
+     FfiChatPathResolver? pathResolver,
+     ScratchFileService? scratchFileService,
++    this.publishTextAfterHistoryCommit = false,
+     Tim2ToxFfi? ffiForTesting,
+   })  : _ffi = ffiForTesting ?? Tim2ToxFfi.open(),
+         _prefs = preferencesService,
+@@ -589,6 +590,9 @@
+     // stale failure copy must not land on it either.
+     _messageHistoryPersistence.sentThisSession = (id) =>
+         _dispatchedSends.contains(id) || _clearingRetryFailures.contains(id);
++    if (publishTextAfterHistoryCommit) {
++      _messageHistoryPersistence.onHistoryCommitted = _onTextHistoryCommitted;
++    }
+   }
+
+   /// Create MessageHistoryPersistence with instance ID support
+@@ -620,6 +624,72 @@
+   final MessageHistoryPersistence _messageHistoryPersistence;
+   final OfflineMessageQueuePersistence _offlineQueuePersistence;
+   final ScratchFileManager _scratchFiles;
++
++  /// Publish local and incoming text only once the history write commits.
++  final bool publishTextAfterHistoryCommit;
++
++  final _textAwaitingHistory = <
++      (String, String),
++      ({MessageHistoryReceiptScope scope, void Function(ChatMessage) publish})>{};
++
++  bool _isTextAwaitingHistory(String id, ChatMessage row) =>
++      _textAwaitingHistory.containsKey((ConversationIdUtils.normalize(id), row.msgID));
++
++  Future<void> _holdTextUntilCommitted(
++    String id,
++    ChatMessage row,
++    void Function(ChatMessage) publish,
++  ) {
++    _textAwaitingHistory.removeWhere((_, pending) => !pending.scope.isCurrent);
++    final normalized = ConversationIdUtils.normalize(id);
++    _textAwaitingHistory[(normalized, row.msgID!)] = (
++      scope: _messageHistoryPersistence.receiptScope(id),
++      publish: publish,
++    );
++    return _messageHistoryPersistence.appendHistory(id, row);
++  }
++
++  void _onTextHistoryCommitted(String id, Iterable<ChatMessage> rows) {
++    for (final row in rows) {
++      final msgID = row.msgID;
++      if (msgID == null) continue;
++      final pending = _textAwaitingHistory.remove((id, msgID));
++      if (pending != null && pending.scope.isCurrent && !_sessionClosed) {
++        pending.publish(row);
++      }
++    }
++  }
++
++  Future<void> _commitOutgoingText(String id, ChatMessage message,
++      {bool sentToTransport = true}) async {
++    void publish(ChatMessage committed) {
++      _lastByPeer[id] = committed;
++      _messages.add(committed);
++    }
++    if (!publishTextAfterHistoryCommit) {
++      _appendHistory(id, message);
++      publish(message);
++      return;
++    }
++    try {
++      var committed = false;
++      await _holdTextUntilCommitted(id, message, (row) {
++        committed = true;
++        publish(row);
++      });
++      if (!committed) throw StateError('Message history was cleared before saving');
++    } on Object catch (error) {
++      throw TextHistoryCommitFailure(error, sentToTransport: sentToTransport);
++    }
++  }
++
++  void _commitIncomingText(
++      String id, ChatMessage message, void Function(ChatMessage) publish) {
++    _holdTextUntilCommitted(id, message, (row) {
++      if (!row.isSelf && isBlocked(row.fromUserId)) return;
++      publish(row);
++    }).ignore(); // Storage reports and retries failed writes itself.
++  }
+
+   /// Per-account file receive directory (when set, used instead of app support file_recv).
+   ///
+@@ -1345,11 +1415,9 @@
+
+   /// The local-only row for a send to self: persisted and streamed exactly
+   /// like a delivered send, never handed to native code or the offline queue.
+-  ChatMessage _appendSelfRow(ChatMessage msg) {
++  Future<ChatMessage> _appendSelfRow(ChatMessage msg) async {
+     final key = selfPublicKey!;
+-    _lastByPeer[key] = msg;
+-    _appendHistory(key, msg);
+-    _messages.add(msg);
++    await _commitOutgoingText(key, msg, sentToTransport: false);
+     // What an older build queued for self (it was "an offline friend":
+     // messages, group invites) is reconciled locally; nothing else triggers
+     // that because self never comes online. Swept once per session, and again
+@@ -1721,7 +1789,10 @@
+     });
+   }
+
+-  Stream<ChatMessage> get messages => _messages.stream;
++  Stream<ChatMessage> get messages => publishTextAfterHistoryCommit
++      ? _messages.stream.where((row) =>
++          !_textAwaitingHistory.keys.any((key) => key.$2 == row.msgID))
++      : _messages.stream;
+
+   /// A magic-prefix control signal (`__revoke__:` / `__face__:` / …) rather
+   /// than a displayable message.
+@@ -1802,7 +1873,10 @@
+   }
+
+   final Map<String, ChatMessage> _lastByPeer = {};
+-  Map<String, ChatMessage> get lastMessages => _lastByPeer;
++  Map<String, ChatMessage> get lastMessages => publishTextAfterHistoryCommit
++      ? Map.fromEntries(_lastByPeer.entries.where(
++          (entry) => !_isTextAwaitingHistory(entry.key, entry.value)))
++      : _lastByPeer;
+   final Map<String, int> _unreadByPeer = {};
+
+   /// True once an external consumer (the installed [Tim2ToxSdkPlatform]'s
+@@ -6874,9 +6948,7 @@
+       needReadReceipt: _consumeArmedNeedReadReceipt(),
+       contentKind: outgoing.contentKind,
+     );
+-    _lastByPeer[normalizedPeerId] = msg;
+-    _appendHistory(normalizedPeerId, msg);
+-    _messages.add(msg);
++    await _commitOutgoingText(normalizedPeerId, msg);
+     _drainUnmatchedDeliveryAcks(normalizedPeerId);
+     return msg;
+   }
+@@ -7861,6 +7933,7 @@
+       if (alias == null || toxGroupMessageAliasOf(duplicate) != alias) {
+         _absorbInboundCopy(gid, duplicate, msg);
+       }
++      if (_isTextAwaitingHistory(gid, duplicate)) return true;
+       // THE PRODUCT'S NORMAL PATH LANDS HERE. In hybrid mode the native
+       // advanced listener persists the row first (MessageConverter has no
+       // cross-peer alias to give it), and this polled copy — the only one that
+@@ -7938,8 +8011,20 @@
+       unawaited(
+           _persistKnownGroups()); // This will call _syncKnownGroupsToNative()
+     }
+-    _lastByPeer[gid] = msg; // reuse for group last message
+-    _appendHistory(gid, msg);
++    void publish(ChatMessage committed) => _publishGroupText(
++        gid, from, committed, text, msgID, alias, forceEmit);
++    if (publishTextAfterHistoryCommit && contentKind != ChatMessageContentKind.custom) {
++      _commitIncomingText(gid, msg, publish);
++    } else {
++      _appendHistory(gid, msg);
++      publish(msg);
++    }
++    return true;
++  }
++
++  void _publishGroupText(String gid, String from, ChatMessage msg, String text,
++      String msgID, String? alias, bool forceEmit) {
++    _lastByPeer[gid] = msg;
+     final emitted = _emitInboundMessage(
+       msg,
+       force: forceEmit || _isControlSignalText(text),
+@@ -7977,9 +8062,9 @@
+       // Echo the alias, not our local id: the author has never seen the id we
+       // just minted, so a local-id receipt can neither tally nor even be
+       // recognised as a control on the author's side.
+-      unawaited(_sendReceipt(from, alias ?? msgID, 'received', groupID: gid));
+-    }
+-    return true;
++      unawaited(_sendReceipt(from, alias ?? toxGroupMessageAliasOf(msg) ?? msgID,
++          'received', groupID: gid));
++    }
+   }
+
+   /// Consumes one atomic `c2cbin:<sender>:<route byte + hex payload>` event.
+@@ -8260,6 +8345,7 @@
+       // The advanced callback already persisted this copy. Claim the polling
+       // identity and let this path send the receipt for it.
+       _absorbInboundCopy(normalizedFrom, row, msg);
++      if (_isTextAwaitingHistory(normalizedFrom, row)) return true;
+       if (!msg.isSelf && !_isReactionMessage(text)) {
+         unawaited(_sendReceipt(normalizedFrom, msgID, 'received',
+             inboundText: text));
+@@ -8267,20 +8353,28 @@
+       return true;
+     }
+
+-    _lastByPeer[normalizedFrom] = msg;
+-    if (_activePeerId != normalizedFrom && !msg.isSelf) {
+-      _unreadByPeer.update(
+-        normalizedFrom,
+-        (value) => value + 1,
+-        ifAbsent: () => 1,
+-      );
+-    }
+-    _appendHistory(normalizedFrom, msg);
+-    _emitInboundMessage(msg, force: forceEmit || _isControlSignalText(text));
+-    if (!msg.isSelf && !_isReactionMessage(text)) {
+-      unawaited(
+-        _sendReceipt(normalizedFrom, msgID, 'received', inboundText: text),
+-      );
++    void publish(ChatMessage committed) {
++      _lastByPeer[normalizedFrom] = committed;
++      if (_activePeerId != normalizedFrom && !committed.isSelf) {
++        _unreadByPeer.update(
++          normalizedFrom,
++          (value) => value + 1,
++          ifAbsent: () => 1,
++        );
++      }
++      _emitInboundMessage(committed, force: forceEmit || _isControlSignalText(text));
++      if (!committed.isSelf && !_isReactionMessage(text)) {
++        unawaited(
++          _sendReceipt(normalizedFrom, msgID, 'received', inboundText: text),
++        );
++      }
++    }
++
++    if (publishTextAfterHistoryCommit) {
++      _commitIncomingText(normalizedFrom, msg, publish);
++    } else {
++      _appendHistory(normalizedFrom, msg);
++      publish(msg);
+     }
+     return true;
+   }
+@@ -8575,13 +8669,14 @@
+       ..removeAll(_dispatchedSends);
+     return [
+       for (final row in rows)
+-        if (row.isSelf &&
+-            !row.isCancelled &&
+-            !_deliveryProven(row) &&
+-            queued.contains(row.msgID))
+-          row.copyWith(isPending: true, isFailed: false)
+-        else
+-          row,
++        if (!_isTextAwaitingHistory(_canonicalSelfAware(id), row))
++          if (row.isSelf &&
++              !row.isCancelled &&
++              !_deliveryProven(row) &&
++              queued.contains(row.msgID))
++            row.copyWith(isPending: true, isFailed: false)
++          else
++            row,
+     ];
+   }
+
+@@ -8607,7 +8702,9 @@
+       _scheduleHistoryLoad(id);
+     }
+
+-    return list;
++    return publishTextAfterHistoryCommit
++        ? list.where((row) => !_isTextAwaitingHistory(normalizedId, row)).toList()
++        : list;
+   }
+
+   /// Find userID and groupID from msgID by searching all conversation histories
+@@ -11453,10 +11550,8 @@
+       contentKind: outgoing.contentKind,
+       altMsgIds: [if (alias != null) alias],
+     );
+-    _lastByPeer[groupId] = out;
+     _unreadByPeer[_unreadKey(groupId)] = 0;
+-    _appendHistory(groupId, out);
+-    _messages.add(out);
++    await _commitOutgoingText(groupId, out);
+     return out;
+   }
+
+@@ -14617,6 +14712,14 @@
+ /// Why a group refused our join (see [FfiChatService.groupJoinFailures]).
+ enum GroupJoinFailureReason { invalidPassword, groupFull, unknown }
+
++/// The transport may have accepted an outgoing row before local history failed.
++final class TextHistoryCommitFailure implements Exception {
++  const TextHistoryCommitFailure(this.error, {required this.sentToTransport});
++
++  final Object error;
++  final bool sentToTransport;
++}
++
+ class GroupJoinFailure {
+   const GroupJoinFailure({
+     required this.groupId,

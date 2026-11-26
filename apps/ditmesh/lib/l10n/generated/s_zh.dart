@@ -114,6 +114,12 @@ class SZh extends S {
   String get errorMessageTooLong => '消息超出单条 Tox 消息的长度上限。';
 
   @override
+  String get errorChatHistoryUnavailable => '聊天记录未能保存。请检查设备存储。';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => '消息可能已经发出，但聊天记录未能保存。请确认后再发。';
+
+  @override
   String get errorUnknown => '出了点问题';
 
   @override
@@ -4013,6 +4019,12 @@ class SZhHant extends SZh {
 
   @override
   String get errorMessageTooLong => '訊息超出單條 Tox 訊息的長度上限。';
+
+  @override
+  String get errorChatHistoryUnavailable => '聊天記錄未能儲存。請檢查裝置儲存空間。';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => '訊息可能已經送出，但聊天記錄未能儲存。請確認後再傳。';
 
   @override
   String get errorUnknown => '出了點問題';
