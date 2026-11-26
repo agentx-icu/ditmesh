@@ -292,22 +292,20 @@ class StartupController extends ChangeNotifier {
       await guest.releaseGuestController();
       final guestDir = await guest.store.directory();
       final pending = File(p.join(guestDir, 'pending-${identity.publicKey}'));
-      if (!await guest.store.hasProgress() &&
-          !await GuestMigration.hasJournal(guestDir)) {
-        await guest.store.setActive(false);
-        if (await pending.exists()) await pending.delete();
-        _migrationError = null;
-        return;
+      if (await guest.store.hasProgress() ||
+          await GuestMigration.hasJournal(guestDir)) {
+        // Remembered across restarts until the migration completes.
+        await pending.writeAsString('1', flush: true);
+        _guestMigrationPending = true;
+        await GuestMigration(
+          guestDirectory: guestDir,
+          identityDirectory: await _identity.dataDirectory(),
+          generation: await guest.store.generation(),
+        ).run(identityKey: identity.publicKey, now: _now());
       }
-      // Remembered across restarts until the migration completes.
-      await pending.writeAsString('1', flush: true);
-      await GuestMigration(
-        guestDirectory: guestDir,
-        identityDirectory: await _identity.dataDirectory(),
-        generation: await guest.store.generation(),
-      ).run(identityKey: identity.publicKey, now: _now());
       await guest.store.setActive(false);
-      await pending.delete();
+      if (await pending.exists()) await pending.delete();
+      _guestMigrationPending = await guest.store.hasPendingMigration();
       _migrationError = null;
     } on Object catch (e) {
       _migrationError = e;
