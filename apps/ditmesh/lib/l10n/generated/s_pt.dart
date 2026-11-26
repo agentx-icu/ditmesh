@@ -129,6 +129,9 @@ class SPt extends S {
   String get errorTeardownUnconfirmed => 'A sessão Tox anterior ainda não parou completamente. Tente novamente daqui a pouco ou reinicie a aplicação.';
 
   @override
+  String get errorIdentityDeletionPending => 'A identidade foi removida. A limpeza dos arquivos locais está pendente. Verifique o armazenamento e tente novamente.';
+
+  @override
   String get errorIdentityRecoveryPending => 'Uma identidade anterior ainda aguarda recuperação. Reinicie a aplicação para tentar de novo ou elimine os dados da identidade para recomeçar.';
 
   @override

@@ -429,10 +429,7 @@ class StartupController extends ChangeNotifier {
 
   /// Irreversibly deletes the identity; the gate falls back to onboarding via
   /// the identity stream.
-  Future<void> deleteIdentity() async {
-    await _identity.deleteIdentity();
-    if (_phase != StartupPhase.onboarding) _set(StartupPhase.onboarding);
-  }
+  Future<void> deleteIdentity() => _deleteCurrentIdentity();
 
   Future<bool> _guestHasProgress() async {
     try {

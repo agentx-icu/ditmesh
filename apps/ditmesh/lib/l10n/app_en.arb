@@ -154,6 +154,8 @@
   "@errorTeardownUnconfirmed": {
     "description": "ChatException code teardown_unconfirmed: a stopped Tox session may still be writing, so backup/restore/delete/password changes are refused"
   },
+  "errorIdentityDeletionPending": "The identity was removed. Local file cleanup is pending. Check device storage and retry.",
+  "@errorIdentityDeletionPending": {"description": "Deletion committed but local file cleanup has not completed"},
   "errorIdentityRecoveryPending": "A previous identity is still waiting to be recovered. Restart the app to retry, or delete the identity data to start over.",
   "@errorIdentityRecoveryPending": {
     "description": "ChatException code identity_recovery_pending: create() refused because a previous identity from an interrupted restore is still waiting in staging"

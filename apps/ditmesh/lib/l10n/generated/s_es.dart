@@ -129,6 +129,9 @@ class SEs extends S {
   String get errorTeardownUnconfirmed => 'La sesión Tox anterior aún no se ha detenido por completo. Inténtalo de nuevo en un momento o reinicia la aplicación.';
 
   @override
+  String get errorIdentityDeletionPending => 'Se eliminó la identidad. Falta limpiar los archivos locales. Comprueba el almacenamiento y vuelve a intentarlo.';
+
+  @override
   String get errorIdentityRecoveryPending => 'Una identidad anterior sigue esperando a ser recuperada. Reinicia la aplicación para reintentarlo o elimina los datos de identidad para empezar de nuevo.';
 
   @override

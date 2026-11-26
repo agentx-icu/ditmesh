@@ -22,6 +22,7 @@ String chatErrorMessage(S s, String code) => switch (code) {
   'not_friend' => s.errorNotFriend,
   'teardown_unconfirmed' => s.errorTeardownUnconfirmed,
   'identity_recovery_pending' => s.errorIdentityRecoveryPending,
+  'identity_deletion_pending' => s.errorIdentityDeletionPending,
   _ => s.errorUnknown,
 };
 

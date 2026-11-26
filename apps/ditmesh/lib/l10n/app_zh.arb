@@ -40,6 +40,7 @@
   "errorChatSendHistoryUnconfirmed": "消息可能已经发出，但聊天记录未能保存。请确认后再发。",
   "errorUnknown": "出了点问题",
   "errorTeardownUnconfirmed": "上一个 Tox 会话尚未完全停止。请稍后重试，或重启应用。",
+  "errorIdentityDeletionPending": "身份已经移除，本地文件尚待清理。请检查设备存储后重试。",
   "errorIdentityRecoveryPending": "上一个身份仍在等待恢复。请重启应用重试，或删除身份数据后重新开始。",
   "languageTitle": "语言",
   "languageSystemDefault": "跟随系统",

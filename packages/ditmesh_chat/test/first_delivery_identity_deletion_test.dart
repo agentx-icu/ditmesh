@@ -103,7 +103,13 @@ void main() {
 
       await expectLater(
         original.deleteIdentity(),
-        throwsA(isA<ChatException>()),
+        throwsA(
+          isA<ChatException>().having(
+            (error) => error.code,
+            'code',
+            'identity_deletion_pending',
+          ),
+        ),
       );
       expect(original.current, isNull);
       expect(original.identityRecoveryPending, isTrue);

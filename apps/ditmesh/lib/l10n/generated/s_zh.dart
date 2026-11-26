@@ -129,6 +129,9 @@ class SZh extends S {
   String get errorTeardownUnconfirmed => '上一个 Tox 会话尚未完全停止。请稍后重试，或重启应用。';
 
   @override
+  String get errorIdentityDeletionPending => '身份已经移除，本地文件尚待清理。请检查设备存储后重试。';
+
+  @override
   String get errorIdentityRecoveryPending => '上一个身份仍在等待恢复。请重启应用重试，或删除身份数据后重新开始。';
 
   @override
@@ -4037,6 +4040,9 @@ class SZhHant extends SZh {
 
   @override
   String get errorTeardownUnconfirmed => '上一個 Tox 工作階段尚未完全停止。請稍後重試，或重新啟動應用程式。';
+
+  @override
+  String get errorIdentityDeletionPending => '身分已移除，本機檔案仍待清理。請檢查裝置儲存空間後重試。';
 
   @override
   String get errorIdentityRecoveryPending => '上一個身分仍在等待復原。請重新啟動應用程式重試，或刪除身分資料後重新開始。';

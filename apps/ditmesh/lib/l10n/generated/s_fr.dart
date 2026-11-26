@@ -129,6 +129,9 @@ class SFr extends S {
   String get errorTeardownUnconfirmed => 'La session Tox précédente ne s’est pas encore complètement arrêtée. Réessayez dans un instant ou redémarrez l’application.';
 
   @override
+  String get errorIdentityDeletionPending => 'L’identité a été supprimée. Le nettoyage des fichiers locaux est en attente. Vérifiez le stockage puis réessayez.';
+
+  @override
   String get errorIdentityRecoveryPending => 'Une identité précédente attend encore d’être récupérée. Redémarrez l’application pour réessayer, ou supprimez les données d’identité pour repartir de zéro.';
 
   @override

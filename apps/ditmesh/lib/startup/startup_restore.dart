@@ -23,6 +23,18 @@ extension _StartupRestore on StartupController {
     }
   }
 
+  Future<void> _deleteCurrentIdentity() async {
+    try {
+      await _identity.deleteIdentity();
+    } on ChatException catch (error) {
+      if (error.code == 'identity_deletion_pending') {
+        _set(StartupPhase.failed, error: error);
+      }
+      rethrow;
+    }
+    _set(StartupPhase.onboarding);
+  }
+
   Future<Identity> _restoreFromBackup(Uint8List bytes, String? password) async {
     final identity = await _identity.importBackup(bytes, password: password);
     await _applyRestoredPreferences(_identity.current);

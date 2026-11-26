@@ -1,5 +1,10 @@
 part of 'tim2tox_identity_service.dart';
 
+const _deletionCleanupPending = ChatException(
+  'identity_deletion_pending',
+  'The identity was removed and its on-disk cleanup is pending',
+);
+
 /// Recovery from a restore the process did not survive, and the guard that
 /// keeps the profile tree untouched while a native teardown is unconfirmed.
 ///
@@ -83,7 +88,7 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
         stack,
       );
       _blockRestoreAccess();
-      throw _restoreRecoveryPending;
+      throw _deletionCleanupPending;
     }
     _recoveryBlocked = false;
     _forgetIdentity();

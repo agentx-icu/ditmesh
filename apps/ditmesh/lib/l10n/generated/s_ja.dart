@@ -129,6 +129,9 @@ class SJa extends S {
   String get errorTeardownUnconfirmed => '前回の Tox セッションがまだ完全に停止していません。しばらくしてから再試行するか、アプリを再起動してください。';
 
   @override
+  String get errorIdentityDeletionPending => 'ID は削除されました。ローカルファイルの後処理が保留中です。端末のストレージを確認して再試行してください。';
+
+  @override
   String get errorIdentityRecoveryPending => '前回のアイデンティティがまだ復元待ちです。アプリを再起動して再試行するか、アイデンティティのデータを削除してやり直してください。';
 
   @override

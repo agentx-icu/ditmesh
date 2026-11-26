@@ -129,6 +129,9 @@ class SKo extends S {
   String get errorTeardownUnconfirmed => '이전 Tox 세션이 아직 완전히 종료되지 않았습니다. 잠시 후 다시 시도하거나 앱을 다시 시작하세요.';
 
   @override
+  String get errorIdentityDeletionPending => '신원이 삭제되었습니다. 로컬 파일 정리가 보류 중입니다. 저장 공간을 확인하고 다시 시도하세요.';
+
+  @override
   String get errorIdentityRecoveryPending => '이전 신원이 아직 복구를 기다리고 있습니다. 앱을 다시 시작해 재시도하거나, 신원 데이터를 삭제하고 처음부터 시작하세요.';
 
   @override

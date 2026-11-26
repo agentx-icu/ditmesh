@@ -129,6 +129,9 @@ class SEn extends S {
   String get errorTeardownUnconfirmed => 'The previous Tox session has not fully stopped. Try again in a moment, or restart the app.';
 
   @override
+  String get errorIdentityDeletionPending => 'The identity was removed. Local file cleanup is pending. Check device storage and retry.';
+
+  @override
   String get errorIdentityRecoveryPending => 'A previous identity is still waiting to be recovered. Restart the app to retry, or delete the identity data to start over.';
 
   @override

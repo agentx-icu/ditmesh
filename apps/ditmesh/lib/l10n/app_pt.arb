@@ -40,6 +40,7 @@
   "errorChatSendHistoryUnconfirmed": "A mensagem pode ter sido enviada, mas o histórico não foi salvo. Confirme antes de enviar novamente.",
   "errorUnknown": "Ocorreu um erro",
   "errorTeardownUnconfirmed": "A sessão Tox anterior ainda não parou completamente. Tente novamente daqui a pouco ou reinicie a aplicação.",
+  "errorIdentityDeletionPending": "A identidade foi removida. A limpeza dos arquivos locais está pendente. Verifique o armazenamento e tente novamente.",
   "errorIdentityRecoveryPending": "Uma identidade anterior ainda aguarda recuperação. Reinicie a aplicação para tentar de novo ou elimine os dados da identidade para recomeçar.",
   "languageTitle": "Idioma",
   "languageSystemDefault": "Padrão do sistema",

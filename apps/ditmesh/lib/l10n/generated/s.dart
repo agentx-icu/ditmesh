@@ -350,6 +350,12 @@ abstract class S {
   /// **'The previous Tox session has not fully stopped. Try again in a moment, or restart the app.'**
   String get errorTeardownUnconfirmed;
 
+  /// Deletion committed but local file cleanup has not completed
+  ///
+  /// In en, this message translates to:
+  /// **'The identity was removed. Local file cleanup is pending. Check device storage and retry.'**
+  String get errorIdentityDeletionPending;
+
   /// ChatException code identity_recovery_pending: create() refused because a previous identity from an interrupted restore is still waiting in staging
   ///
   /// In en, this message translates to:

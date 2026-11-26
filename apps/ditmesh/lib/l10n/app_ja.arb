@@ -40,6 +40,7 @@
   "errorChatSendHistoryUnconfirmed": "メッセージは送信された可能性がありますが、履歴を保存できませんでした。再送信の前に確認してください。",
   "errorUnknown": "問題が発生しました",
   "errorTeardownUnconfirmed": "前回の Tox セッションがまだ完全に停止していません。しばらくしてから再試行するか、アプリを再起動してください。",
+  "errorIdentityDeletionPending": "ID は削除されました。ローカルファイルの後処理が保留中です。端末のストレージを確認して再試行してください。",
   "errorIdentityRecoveryPending": "前回のアイデンティティがまだ復元待ちです。アプリを再起動して再試行するか、アイデンティティのデータを削除してやり直してください。",
   "languageTitle": "言語",
   "languageSystemDefault": "システムの設定に従う",

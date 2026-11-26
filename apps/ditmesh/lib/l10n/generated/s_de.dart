@@ -129,6 +129,9 @@ class SDe extends S {
   String get errorTeardownUnconfirmed => 'Die vorherige Tox-Sitzung wurde noch nicht vollständig beendet. Versuche es gleich noch einmal oder starte die App neu.';
 
   @override
+  String get errorIdentityDeletionPending => 'Die Identität wurde entfernt. Lokale Dateien müssen noch bereinigt werden. Prüfe den Gerätespeicher und versuche es erneut.';
+
+  @override
   String get errorIdentityRecoveryPending => 'Eine frühere Identität wartet noch auf die Wiederherstellung. Starte die App neu, um es erneut zu versuchen, oder lösche die Identitätsdaten, um neu zu beginnen.';
 
   @override
