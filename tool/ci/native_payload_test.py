@@ -1,9 +1,11 @@
 """Architecture faults in engines/plugins must fail even when the FFI matches."""
 from pathlib import Path
 import contextlib
+import hashlib
 import io
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -61,6 +63,50 @@ class WindowsManifestGateTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'longPathAware'):
                     native_payload.main()
                 installed.assert_not_called()
+
+
+class AndroidBundleDeliveryGateTests(unittest.TestCase):
+    def test_bundle_delivery_requires_16k_uncompressed_native_libraries(self):
+        tool = Path('bundletool.jar')
+        def config(libraries):
+            return subprocess.CompletedProcess(
+                [], 0, json.dumps({'optimizations': {'uncompressNativeLibraries': libraries}}), '',
+            )
+
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / 'final.aab'
+            archive.write_bytes(b'bundle delivery fixture')
+            with patch.object(native_payload, 'check_android', return_value=[{'path': 'fixture'}]), \
+                    patch.object(subprocess, 'run') as command, \
+                    patch.object(sys, 'argv', [
+                        'native_payload', str(archive), '--format', 'android', '--bundletool', str(tool),
+                    ]):
+                for libraries in ({}, {'enabled': True, 'alignment': 'PAGE_ALIGNMENT_4K'},
+                                  {'enabled': False, 'alignment': 'PAGE_ALIGNMENT_16K'}):
+                    with self.subTest(libraries=libraries):
+                        command.return_value = config(libraries)
+                        with self.assertRaisesRegex(ValueError, 'PAGE_ALIGNMENT_16K'):
+                            native_payload.main()
+                command.return_value = config({'enabled': True, 'alignment': 'PAGE_ALIGNMENT_16K'})
+                with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    native_payload.main()
+                result = json.loads(stdout.getvalue())
+                self.assertEqual(result['bundle_alignment'], 'PAGE_ALIGNMENT_16K')
+                self.assertEqual(result['bundle_sha256'], hashlib.sha256(archive.read_bytes()).hexdigest())
+                self.assertEqual(
+                    command.call_args.args[0],
+                    ['java', '-jar', str(tool), 'dump', 'config', f'--bundle={archive}'],
+                )
+
+    def test_unavailable_bundletool_does_not_accept_a_bundle(self):
+        with patch.object(native_payload, 'check_android', return_value=[]), \
+                patch.object(subprocess, 'run',
+                             return_value=subprocess.CompletedProcess([], 1, '', 'bad bundle')), \
+                patch.object(sys, 'argv', [
+                    'native_payload', 'final.aab', '--format', 'android', '--bundletool', 'bundletool.jar',
+                ]):
+            with self.assertRaisesRegex(ValueError, 'bad bundle'):
+                native_payload.main()
 
 
 class WindowsCrtTests(unittest.TestCase):
