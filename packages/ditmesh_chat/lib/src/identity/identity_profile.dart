@@ -24,6 +24,11 @@ extension _IdentityProfile on Tim2ToxIdentityService {
     // A zombie instance from an earlier unconfirmed teardown could still
     // write into the very directory the new profile is minted in.
     _requireTeardownConfirmed();
+    if (await Directory(_paths.root).exists()) {
+      // There is no readable profile for this tree. Never start a new
+      // identity with the remnants of an interrupted creation or removal.
+      await _paths.deleteAll();
+    }
     String? createdId;
     try {
       await _paths.ensureDirectories();

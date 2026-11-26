@@ -10,6 +10,7 @@ part of 'tim2tox_identity_service.dart';
 extension _IdentityRecovery on Tim2ToxIdentityService {
   Future<void> _deleteIdentity() async {
     _opened = null;
+    if (await _finishCommittedDeletion()) return;
     final authenticated = _record;
     final record =
         authenticated ?? await IdentityRecord.read(_paths.identityFile);
@@ -37,9 +38,7 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
       }
       Future<void> removeFiles() async {
         if (record != null) await _clearPreferences(record.toxId);
-        await _paths.deleteAll();
-        _recoveryBlocked = false;
-        _forgetIdentity();
+        await _paths.commitDeletion();
       }
 
       if (record == null) {
@@ -65,6 +64,30 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
       );
       Error.throwWithStackTrace(error, stack);
     }
+    // The rename committed. Cleanup failure must not restore preferences,
+    // re-publish the old identity, or expose a recoverable import stage.
+    if (await _finishCommittedDeletion()) return;
+    _recoveryBlocked = false;
+    _forgetIdentity();
+  }
+
+  Future<bool> _finishCommittedDeletion() async {
+    if (!await _paths.deletionCommitted) return false;
+    try {
+      _requireTeardownConfirmed();
+      await _paths.finishDeletion();
+    } on Object catch (error, stack) {
+      _logger.error(
+        '[Identity] could not clean up deleted identity',
+        error,
+        stack,
+      );
+      _blockRestoreAccess();
+      throw _restoreRecoveryPending;
+    }
+    _recoveryBlocked = false;
+    _forgetIdentity();
+    return true;
   }
 
   void _restoreAuthentication(IdentityRecord? authenticated, String? password) {
@@ -90,6 +113,7 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
   /// `inspect` / `open` / `unlock` then report no identity as before (the
   /// next start retries), but `create` must not install a new root over it.
   Future<bool> _recoverInterruptedImport({bool requireCleanup = false}) async {
+    if (await _finishCommittedDeletion()) return true;
     await _recoverJournaledImports(requireCleanup: requireCleanup);
     if (_paths.profileExists) return true;
     final List<Directory> stages;

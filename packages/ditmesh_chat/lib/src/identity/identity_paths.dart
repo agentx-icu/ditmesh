@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../util/posix_permissions.dart';
+import '../util/posix_fsync.dart';
 import '../logging/chat_logger.dart';
 import 'backup_exclusion.dart';
 
@@ -126,13 +127,39 @@ class IdentityPaths {
   /// previous identity as its only recovery copy.
   static const String importStagePrefix = '.ditmesh-import-';
 
-  /// Deletes the whole identity tree, and any import staging directory next
-  /// to it (they hold an older copy of this identity). Irreversible.
-  Future<void> deleteAll() async {
-    await deleteRoot();
+  Directory get _deletion => Directory('$root.deleting');
+
+  Future<bool> get deletionCommitted => _deletion.exists();
+
+  /// Commits logical removal with a same-filesystem rename. The detached
+  /// tree also marks the old restore stages as belonging to the deletion.
+  Future<void> commitDeletion() async {
+    final current = Directory(root);
+    if (await current.exists()) {
+      await current.rename(_deletion.path);
+    } else if ((await importStages()).isNotEmpty) {
+      await _deletion.create();
+    }
+    PosixDirectorySync.sync(current.parent.path);
+  }
+
+  /// Remove restore copies before removing the commit marker. An interrupted
+  /// cleanup can therefore never make one of those copies recoverable.
+  Future<void> finishDeletion() async {
+    if (!await deletionCommitted) return;
     for (final stage in await importStages()) {
       await stage.delete(recursive: true);
     }
+    PosixDirectorySync.sync(_deletion.parent.path);
+    await _deletion.delete(recursive: true);
+    PosixDirectorySync.sync(_deletion.parent.path);
+  }
+
+  /// Deletes the whole identity tree, and any import staging directory next
+  /// to it (they hold an older copy of this identity). Irreversible.
+  Future<void> deleteAll() async {
+    if (!await deletionCommitted) await commitDeletion();
+    await finishDeletion();
   }
 
   /// Deletes [root] only; import staging next to it is left alone.
