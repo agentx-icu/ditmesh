@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "メッセージは端末に保存されています。双方のアプリが起動し、接続できると送信されます。",
   "messageStatusSending": "送信中",
   "messageStatusSent": "送信済み",
+  "messageStatusUnconfirmed": "送信は未確認です。再送信する前に相手に確認してください。",
   "messageStatusFailed": "送信失敗",
   "errorWrongPassword": "パスワードが違います。もう一度お試しください。",
   "errorPeerOffline": "この連絡先はオフラインです。Tox にサーバーはないため、相手が戻るまでメッセージは送信待ちになります。",

@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "訊息已儲存在本機，雙方應用程式同時執行且網路可達時會繼續傳送。",
   "messageStatusSending": "傳送中",
   "messageStatusSent": "已傳送",
+  "messageStatusUnconfirmed": "傳送結果未確認。再次傳送前請向收件人確認。",
   "messageStatusFailed": "傳送失敗",
   "errorWrongPassword": "密碼錯誤，請重試。",
   "errorPeerOffline": "該聯絡人離線。Tox 沒有伺服器，訊息會等到對方上線後再送達。",

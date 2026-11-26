@@ -90,6 +90,9 @@ class SDe extends S {
   String get messageStatusSent => 'Gesendet';
 
   @override
+  String get messageStatusUnconfirmed => 'Senden unbestätigt. Frage vor dem erneuten Senden beim Empfänger nach.';
+
+  @override
   String get messageStatusFailed => 'Senden fehlgeschlagen';
 
   @override

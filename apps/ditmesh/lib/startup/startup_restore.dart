@@ -1,6 +1,28 @@
 part of 'startup_controller.dart';
 
 extension _StartupRestore on StartupController {
+  void _finishOpeningIdentity() {
+    if (_identity case final IdentityBackupAcknowledgement gate
+        when gate.backupAcknowledgementRequired) {
+      _set(StartupPhase.backupRequired);
+    } else {
+      _becomeReady();
+    }
+  }
+
+  Future<void> _completeBackupWizard() async {
+    if (_phase != StartupPhase.backupRequired) return;
+    final owner = _identity.current;
+    if (_identity case final IdentityBackupAcknowledgement gate) {
+      await gate.acknowledgeBackup();
+    }
+    if (!_disposed &&
+        _phase == StartupPhase.backupRequired &&
+        identical(owner, _identity.current)) {
+      _becomeReady();
+    }
+  }
+
   Future<Identity> _restoreFromBackup(Uint8List bytes, String? password) async {
     final identity = await _identity.importBackup(bytes, password: password);
     await _applyRestoredPreferences(_identity.current);

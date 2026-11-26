@@ -90,6 +90,9 @@ class SJa extends S {
   String get messageStatusSent => '送信済み';
 
   @override
+  String get messageStatusUnconfirmed => '送信は未確認です。再送信する前に相手に確認してください。';
+
+  @override
   String get messageStatusFailed => '送信失敗';
 
   @override

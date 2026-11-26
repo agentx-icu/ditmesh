@@ -96,6 +96,7 @@ extension _IdentityBackup on Tim2ToxIdentityService {
     final record =
         (stored ?? IdentityRecord(toxId: key, displayName: 'ditmesh')).copyWith(
           hasPassword: encrypted,
+          backupAcknowledgementRequired: false,
         );
     await _replaceIdentityFromBackup(record, encrypted ? password : null, (
       staged,

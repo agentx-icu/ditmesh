@@ -90,6 +90,9 @@ class SRu extends S {
   String get messageStatusSent => 'Отправлено';
 
   @override
+  String get messageStatusUnconfirmed => 'Отправка не подтверждена. Уточните у получателя перед повторной отправкой.';
+
+  @override
   String get messageStatusFailed => 'Не удалось отправить';
 
   @override

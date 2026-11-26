@@ -113,6 +113,7 @@ class _AppScopeState extends State<AppScope> {
   late final StartupController _startup = StartupController(
     _identity,
     networkBootstrap: _network,
+    allowTransport: () => _settings.termsAccepted,
     clearRestoredIdentityPreferences: (owner, publicKey) async {
       await _preferences.waitForIdentity(owner);
       await _preferences.clearRestoredIdentityPreferences(publicKey);
@@ -139,6 +140,7 @@ class _AppScopeState extends State<AppScope> {
     backgroundTasks: widget.backgroundTasks,
     networkBootstrap: _network,
     networkSnapshots: widget.networkSnapshots,
+    canConnect: () => _startup.canConnect,
     // All recovery entry points share the startup controller and its error.
     reconnect: () async {
       await _startup.reconnect();
@@ -175,6 +177,8 @@ class _AppScopeState extends State<AppScope> {
     // controller. Set before start(): the resolver is built from _locale, and
     // start() pushes the persisted language into the desktop shell.
     LocaleController.active = _locale;
+    _termsAccepted = _settings.termsAccepted;
+    _settings.addListener(_connectAfterTermsAcceptance);
     // Construct before routes can request location; no OS reads on startup.
     _nearby;
     _services.start();
@@ -182,6 +186,13 @@ class _AppScopeState extends State<AppScope> {
 
   /// Flushes / retires chat bookmarks around identity replacement.
   late final MessageBookmarksBarrier _bookmarkBarrier;
+  late bool _termsAccepted;
+
+  void _connectAfterTermsAcceptance() {
+    if (_termsAccepted || !_settings.termsAccepted) return;
+    _termsAccepted = true;
+    _startup.reconnect().ignore();
+  }
 
   @override
   void dispose() {
@@ -190,6 +201,7 @@ class _AppScopeState extends State<AppScope> {
     _training.dispose().ignore();
     _bookmarkBarrier.dispose();
     _services.dispose().ignore();
+    _settings.removeListener(_connectAfterTermsAcceptance);
     _preferences.dispose();
     _locale.dispose();
     _keyProfiles.dispose();

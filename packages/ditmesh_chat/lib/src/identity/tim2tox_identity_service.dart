@@ -53,6 +53,7 @@ class Tim2ToxIdentityService
     implements
         PersistentIdentityService,
         EncryptedBackupService,
+        IdentityBackupAcknowledgement,
         IdentityRestoreRecovery {
   Tim2ToxIdentityService({
     required IdentityPaths paths,
@@ -249,13 +250,21 @@ class Tim2ToxIdentityService
       bytes = _crypto.decrypt(bytes, password);
     }
     final record = IdentityRecord(
-      toxId: _crypto.extractPublicKey(bytes),
+      toxId: _crypto.extractAddress(bytes),
       displayName: 'ditmesh',
       hasPassword: password != null,
+      backupAcknowledgementRequired: true,
     );
     await record.write(_paths.identityFile);
     return record;
   }
+
+  @override
+  bool get backupAcknowledgementRequired =>
+      _record?.backupAcknowledgementRequired ?? false;
+
+  @override
+  Future<void> acknowledgeBackup() => _saveBackupAcknowledgement(current);
 
   @override
   Future<void> changePassword({String? oldPassword, String? newPassword}) =>

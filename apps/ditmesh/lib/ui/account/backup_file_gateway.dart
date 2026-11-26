@@ -79,7 +79,7 @@ final class PlatformBackupFileGateway implements BackupFileGateway {
           sharePositionOrigin: shareOrigin,
         ),
       );
-      return result.status != ShareResultStatus.dismissed;
+      return result.status == ShareResultStatus.success;
     } finally {
       // Best effort; a leftover temp file is harmless.
       await dir.delete(recursive: true).then<void>((_) {}, onError: (_) {});

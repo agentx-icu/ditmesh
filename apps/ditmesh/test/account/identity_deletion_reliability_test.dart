@@ -185,6 +185,7 @@ void main() {
 
         final muteKey = 'notifications.muted.${owner.publicKey}';
         await originalStartup.ensureStarted();
+        await originalStartup.completeBackupWizard();
         expect(originalStartup.phase, StartupPhase.ready);
         originalPrefs.notifications.replaceMuted([conversation]);
         await originalPrefs.flush();

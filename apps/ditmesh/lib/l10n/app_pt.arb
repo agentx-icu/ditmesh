@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "A mensagem está salva localmente. Será enviada quando ambos os aplicativos estiverem abertos e puderem se conectar.",
   "messageStatusSending": "Enviando",
   "messageStatusSent": "Enviada",
+  "messageStatusUnconfirmed": "Envio não confirmado. Confirme com o destinatário antes de enviar novamente.",
   "messageStatusFailed": "Falha ao enviar",
   "errorWrongPassword": "Senha incorreta. Tente novamente.",
   "errorPeerOffline": "Este contato está offline. O Tox não tem servidor, então a mensagem aguarda até ele se conectar novamente.",

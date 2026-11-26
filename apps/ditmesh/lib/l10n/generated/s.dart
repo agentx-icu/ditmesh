@@ -272,6 +272,12 @@ abstract class S {
   /// **'Sent'**
   String get messageStatusSent;
 
+  /// An interrupted send cannot safely be replayed automatically
+  ///
+  /// In en, this message translates to:
+  /// **'Send unconfirmed. Check with the recipient before sending again.'**
+  String get messageStatusUnconfirmed;
+
   /// Chat: tooltip/semantics of the status icon on an outgoing message that could not be delivered
   ///
   /// In en, this message translates to:

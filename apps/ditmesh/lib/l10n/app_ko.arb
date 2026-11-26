@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "메시지가 기기에 저장되었습니다. 양쪽 앱이 실행 중이고 연결 가능하면 전송됩니다.",
   "messageStatusSending": "전송 중",
   "messageStatusSent": "전송됨",
+  "messageStatusUnconfirmed": "전송 여부를 확인할 수 없습니다. 다시 보내기 전에 받는 사람에게 확인하세요.",
   "messageStatusFailed": "전송 실패",
   "errorWrongPassword": "비밀번호가 올바르지 않습니다. 다시 시도하세요.",
   "errorPeerOffline": "이 연락처는 오프라인입니다. Tox에는 서버가 없으므로 상대방이 돌아올 때까지 메시지가 대기합니다.",

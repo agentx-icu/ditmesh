@@ -175,6 +175,7 @@ void main() {
       );
       addTearDown(startup.dispose);
       await startup.ensureStarted();
+      await startup.completeBackupWizard();
       expect(startup.phase, StartupPhase.ready);
       expect(rebooted.current?.publicKey, savedIdentity.publicKey);
       expect(await GuestMigration.hasJournal(guestDir), isFalse);

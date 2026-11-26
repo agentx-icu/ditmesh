@@ -90,6 +90,9 @@ class SPt extends S {
   String get messageStatusSent => 'Enviada';
 
   @override
+  String get messageStatusUnconfirmed => 'Envio não confirmado. Confirme com o destinatário antes de enviar novamente.';
+
+  @override
   String get messageStatusFailed => 'Falha ao enviar';
 
   @override

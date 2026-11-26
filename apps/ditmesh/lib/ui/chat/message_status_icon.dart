@@ -36,6 +36,7 @@ class MessageStatusIcon extends StatelessWidget {
         _group ? s.deliveryGroupDetail : s.deliveryPeerDetail,
       MessageStatus.pending => _pendingReason(context),
       MessageStatus.sending => s.messageStatusSending,
+      MessageStatus.unconfirmed => s.messageStatusUnconfirmed,
       MessageStatus.failed => s.messageStatusFailed,
       MessageStatus.cancelled => s.messageStatusCancelled,
       MessageStatus.received => s.deliveryPeerDetail,
@@ -169,6 +170,11 @@ class MessageStatusIcon extends StatelessWidget {
         Icons.error_outline,
         scheme.error,
         s.messageStatusFailed,
+      ),
+      MessageStatus.unconfirmed => (
+        Icons.help_outline,
+        scheme.onSurfaceVariant,
+        s.messageStatusUnconfirmed,
       ),
       MessageStatus.cancelled => (
         Icons.block,

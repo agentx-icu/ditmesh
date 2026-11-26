@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "Le message est enregistré localement. Il sera envoyé lorsque les deux applications fonctionneront et pourront se connecter.",
   "messageStatusSending": "Envoi en cours",
   "messageStatusSent": "Envoyé",
+  "messageStatusUnconfirmed": "Envoi non confirmé. Vérifiez auprès du destinataire avant de renvoyer.",
   "messageStatusFailed": "Échec de l’envoi",
   "errorWrongPassword": "Mot de passe incorrect. Réessayez.",
   "errorPeerOffline": "Ce contact est hors ligne. Tox n’a pas de serveur ; le message attendra son retour.",

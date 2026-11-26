@@ -108,6 +108,8 @@
   "@messageStatusSent": {
     "description": "Chat: tooltip/semantics of the status icon on an outgoing message that has left the send queue. It does not confirm the peer received it (Tox reports no separate failure here), so avoid words like 'delivered' or 'read'"
   },
+  "messageStatusUnconfirmed": "Send unconfirmed. Check with the recipient before sending again.",
+  "@messageStatusUnconfirmed": {"description": "An interrupted send cannot safely be replayed automatically"},
   "messageStatusFailed": "Failed to send",
   "@messageStatusFailed": {
     "description": "Chat: tooltip/semantics of the status icon on an outgoing message that could not be delivered"

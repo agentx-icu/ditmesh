@@ -90,6 +90,9 @@ class SZh extends S {
   String get messageStatusSent => '已发送';
 
   @override
+  String get messageStatusUnconfirmed => '发送结果未确认。再次发送前请向收件人确认。';
+
+  @override
   String get messageStatusFailed => '发送失败';
 
   @override
@@ -3995,6 +3998,9 @@ class SZhHant extends SZh {
 
   @override
   String get messageStatusSent => '已傳送';
+
+  @override
+  String get messageStatusUnconfirmed => '傳送結果未確認。再次傳送前請向收件人確認。';
 
   @override
   String get messageStatusFailed => '傳送失敗';

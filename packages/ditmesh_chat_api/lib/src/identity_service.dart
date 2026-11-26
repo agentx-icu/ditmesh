@@ -89,3 +89,9 @@ abstract interface class IdentityDeletionStore implements IdentityDataStore {
   /// restores them if a later part of deletion fails.
   Future<Future<void> Function()> clearForIdentityDeletion(String publicKey);
 }
+
+/// The one-time backup acknowledgement for an identity created on this device.
+abstract interface class IdentityBackupAcknowledgement {
+  bool get backupAcknowledgementRequired;
+  Future<void> acknowledgeBackup();
+}

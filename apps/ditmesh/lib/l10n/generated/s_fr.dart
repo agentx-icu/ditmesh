@@ -90,6 +90,9 @@ class SFr extends S {
   String get messageStatusSent => 'Envoyé';
 
   @override
+  String get messageStatusUnconfirmed => 'Envoi non confirmé. Vérifiez auprès du destinataire avant de renvoyer.';
+
+  @override
   String get messageStatusFailed => 'Échec de l’envoi';
 
   @override

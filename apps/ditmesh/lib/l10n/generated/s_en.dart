@@ -90,6 +90,9 @@ class SEn extends S {
   String get messageStatusSent => 'Sent';
 
   @override
+  String get messageStatusUnconfirmed => 'Send unconfirmed. Check with the recipient before sending again.';
+
+  @override
   String get messageStatusFailed => 'Failed to send';
 
   @override

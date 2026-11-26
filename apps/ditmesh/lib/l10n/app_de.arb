@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "Die Nachricht ist lokal gespeichert und wird gesendet, wenn beide Apps laufen und sich verbinden können.",
   "messageStatusSending": "Wird gesendet",
   "messageStatusSent": "Gesendet",
+  "messageStatusUnconfirmed": "Senden unbestätigt. Frage vor dem erneuten Senden beim Empfänger nach.",
   "messageStatusFailed": "Senden fehlgeschlagen",
   "errorWrongPassword": "Falsches Passwort. Versuche es erneut.",
   "errorPeerOffline": "Dieser Kontakt ist offline. Tox hat keinen Server, daher wartet die Nachricht, bis der Kontakt wieder online ist.",

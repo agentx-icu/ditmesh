@@ -90,6 +90,9 @@ class SKo extends S {
   String get messageStatusSent => '전송됨';
 
   @override
+  String get messageStatusUnconfirmed => '전송 여부를 확인할 수 없습니다. 다시 보내기 전에 받는 사람에게 확인하세요.';
+
+  @override
   String get messageStatusFailed => '전송 실패';
 
   @override

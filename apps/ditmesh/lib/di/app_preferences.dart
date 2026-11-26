@@ -227,6 +227,11 @@ final class AppPreferences implements IdentityDeletionStore {
     _clearIdentityPreferences(key);
     if (_identityKey == key) _loadIdentityPreferences(key, reload: true);
     await flush();
+    // The recovery marker is still present if either write fails or the
+    // process exits. Repeating this write also repairs an older .bak after
+    // the primary was already cleared by the previous attempt.
+    _change(_identityPreferenceKeys(key).last, null);
+    await flush();
   }
 
   void _clearIdentityPreferences(String key) {

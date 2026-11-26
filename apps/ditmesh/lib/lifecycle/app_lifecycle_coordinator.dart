@@ -48,6 +48,7 @@ import 'lifecycle_hint.dart';
 class AppLifecycleCoordinator with WidgetsBindingObserver {
   AppLifecycleCoordinator({
     required IdentityService identity,
+    bool Function()? canReconnect,
     Clock? clock,
     NotificationPlatform? platform,
     Duration? backgroundBudget,
@@ -55,6 +56,7 @@ class AppLifecycleCoordinator with WidgetsBindingObserver {
     BackgroundTaskApi backgroundTasks = const NoopBackgroundTaskApi(),
     DateTime Function()? wallClock,
   }) : _identity = identity,
+       _canReconnect = canReconnect,
        _clock = clock ?? SystemClock.shared,
        _wallClock = wallClock ?? DateTime.now,
        _platform = platform ?? NotificationPlatform.detect(),
@@ -63,6 +65,7 @@ class AppLifecycleCoordinator with WidgetsBindingObserver {
        _backgroundTasks = backgroundTasks;
 
   final IdentityService _identity;
+  final bool Function()? _canReconnect;
   final Clock _clock;
 
   /// Wall-clock time, the only time that keeps advancing while the OS has
@@ -245,7 +248,7 @@ class AppLifecycleCoordinator with WidgetsBindingObserver {
   }
 
   Future<void> _reconnect() async {
-    if (_identity.current == null) return;
+    if (_identity.current == null || _canReconnect?.call() == false) return;
     _emit(LifecycleHint.reconnectRequested);
     try {
       await _identity.connect();

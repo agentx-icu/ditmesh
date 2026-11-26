@@ -51,12 +51,14 @@ final class AppServices with WidgetsBindingObserver {
     Future<void> Function()? onBackground,
     BackgroundTaskApi? backgroundTasks,
     Future<Object?> Function()? reconnect,
+    this.canConnect,
     this.desktopShell,
     this.networkBootstrap,
     this.networkSnapshots,
     this.chatEnabled = true,
   }) : lifecycle = AppLifecycleCoordinator(
          identity: identity,
+         canReconnect: canConnect,
          onBackground: () => _flushDurable(identity, onBackground),
          // Null in widget tests: no platform channel is touched there.
          backgroundTasks: chatEnabled && backgroundTasks != null
@@ -105,6 +107,8 @@ final class AppServices with WidgetsBindingObserver {
 
   /// Optional switch for isolated service tests; production enables chat.
   final bool chatEnabled;
+  final bool Function()? canConnect;
+  bool get _networkAllowed => canConnect?.call() ?? true;
 
   /// Current-language strings for code without a `BuildContext`; fires on a
   /// language change (setting or, while following the system, OS locale).
@@ -134,12 +138,14 @@ final class AppServices with WidgetsBindingObserver {
     final bootstrap = networkBootstrap;
     if (bootstrap != null) {
       _bootstrapLifecycle = lifecycle.hints.listen((hint) {
-        if (hint != LifecycleHint.foreground || _disposed) return;
+        if (hint != LifecycleHint.foreground || _disposed || !_networkAllowed) {
+          return;
+        }
         unawaited(
           bootstrap
               .rebootstrap(
                 onlyIfDisconnected: true,
-                isCurrent: () => !_disposed,
+                isCurrent: () => !_disposed && _networkAllowed,
               )
               .catchError((Object error) {
                 debugLog(() => '[NetworkBootstrap] resume: $error');
@@ -150,7 +156,13 @@ final class AppServices with WidgetsBindingObserver {
       if (snapshots != null) {
         _networkWatcher = NetworkChangeReBootstrapper(
           snapshots: snapshots,
-          kick: (live) => bootstrap.rebootstrap(isCurrent: live),
+          kick: (live) async {
+            if (_networkAllowed) {
+              await bootstrap.rebootstrap(
+                isCurrent: () => live() && _networkAllowed,
+              );
+            }
+          },
         )..start();
       }
     }

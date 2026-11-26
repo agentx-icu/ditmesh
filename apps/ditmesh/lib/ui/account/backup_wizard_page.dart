@@ -3,6 +3,7 @@ import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/l10n_extension.dart';
+import '../../i18n/chat_error_messages.dart';
 import '../../startup/startup_controller.dart';
 import '../common/app_bar_title.dart';
 import 'account_widgets.dart';
@@ -31,6 +32,7 @@ class BackupWizardPage extends StatefulWidget {
 class _BackupWizardPageState extends State<BackupWizardPage> {
   bool _acknowledged = false;
   bool _saving = false;
+  bool _continuing = false;
   BackupExportResult? _lastExport;
 
   Future<void> _save(BuildContext button) async {
@@ -41,6 +43,22 @@ class _BackupWizardPageState extends State<BackupWizardPage> {
       _saving = false;
       _lastExport = result;
     });
+  }
+
+  Future<void> _continue() async {
+    final controller = context.read<StartupController>();
+    setState(() => _continuing = true);
+    try {
+      await controller.completeBackupWizard();
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeChatError(context.s, error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _continuing = false);
+    }
   }
 
   @override
@@ -134,9 +152,7 @@ class _BackupWizardPageState extends State<BackupWizardPage> {
           ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: _acknowledged
-                ? () => context.read<StartupController>().completeBackupWizard()
-                : null,
+            onPressed: _acknowledged && !_continuing ? _continue : null,
             child: Text(s.accountBackupContinue),
           ),
         ],

@@ -90,6 +90,9 @@ class SEs extends S {
   String get messageStatusSent => 'Enviado';
 
   @override
+  String get messageStatusUnconfirmed => 'Envío sin confirmar. Consulta con el destinatario antes de volver a enviar.';
+
+  @override
   String get messageStatusFailed => 'Error al enviar';
 
   @override

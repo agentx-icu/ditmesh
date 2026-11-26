@@ -27,6 +27,7 @@
   "messageStatusPendingDetail": "消息已保存在本机，双方应用同时运行且网络可达时会继续发送。",
   "messageStatusSending": "发送中",
   "messageStatusSent": "已发送",
+  "messageStatusUnconfirmed": "发送结果未确认。再次发送前请向收件人确认。",
   "messageStatusFailed": "发送失败",
   "errorWrongPassword": "密码错误，请重试。",
   "errorPeerOffline": "该好友离线。Tox 没有服务器，消息会等到对方上线后再送达。",

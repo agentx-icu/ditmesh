@@ -81,21 +81,28 @@ class StartupController extends ChangeNotifier {
     clearRestoredIdentityPreferences,
     Future<bool> Function(Identity owner, Uint8List document)?
     applyBackupPreferences,
+    bool Function()? allowTransport,
     this.chatEnabled = true,
   }) : _guest = guest,
+       _allowTransport = allowTransport,
        _clearRestoredIdentityPreferences = clearRestoredIdentityPreferences,
        _applyBackupPreferences = applyBackupPreferences,
        _now = now ?? DateTime.now {
     _connection = StartupConnection(
       identity: _identity,
       networkBootstrap: networkBootstrap,
-      canConnect: () => chatEnabled && _phase == StartupPhase.ready,
+      canConnect: () => canConnect,
       onChanged: _notify,
     );
     _identitySub = _identity.identityChanges.listen(_onIdentityChanged);
   }
 
   final IdentityService _identity;
+  final bool Function()? _allowTransport;
+  bool get canConnect =>
+      chatEnabled &&
+      phase == StartupPhase.ready &&
+      (_allowTransport?.call() ?? true);
   final GuestHooks? _guest;
   final Future<void> Function(Identity owner, String publicKey)?
   _clearRestoredIdentityPreferences;
@@ -192,7 +199,7 @@ class StartupController extends ChangeNotifier {
           if (fromGuest) await _guest?.releaseGuestController();
           _guestChoicePending = fromGuest && await _guestHasProgress();
           await _resumeInterruptedMigration();
-          _becomeReady();
+          _finishOpeningIdentity();
       }
     } on Object catch (e) {
       _set(StartupPhase.failed, error: e);
@@ -369,7 +376,7 @@ class StartupController extends ChangeNotifier {
     // learner may switch to the guest progress explicitly.
     _guestChoicePending = fromGuest && await _guestHasProgress();
     await _resumeInterruptedMigration();
-    _becomeReady();
+    _finishOpeningIdentity();
   }
 
   /// Creates the identity and moves to the mandatory backup wizard.
@@ -399,10 +406,7 @@ class StartupController extends ChangeNotifier {
   }
 
   /// The wizard's "I understand" step was completed.
-  void completeBackupWizard() {
-    if (_phase != StartupPhase.backupRequired) return;
-    _becomeReady();
-  }
+  Future<void> completeBackupWizard() => _completeBackupWizard();
 
   /// Restores an identity from backup bytes. The user evidently has a backup,
   /// so the wizard is skipped. Throws `wrong_password` / `invalid_backup`.

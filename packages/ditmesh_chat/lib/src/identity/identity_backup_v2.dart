@@ -331,7 +331,7 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
     }
     final record = IdentityRecord.decode(
       backup.identity!,
-    )!.copyWith(hasPassword: encrypted);
+    )!.copyWith(hasPassword: encrypted, backupAcknowledgementRequired: false);
     final pendingItems = BackupSnapshot.pendingItems(
       backup.entries[BackupSnapshot.pendingEntry],
     );
