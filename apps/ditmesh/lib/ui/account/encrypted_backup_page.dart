@@ -302,6 +302,10 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
                           formatBackupSize(s, inv.sizeOf(c).bytes),
                         ),
                       if (backupCategoryHint(s, c) case final String hint) hint,
+                      if (c == BackupCategory.chatHistory &&
+                          _selected.contains(c) &&
+                          inv.unconfirmedMessages > 0)
+                        s.backupXUnconfirmedNote(inv.unconfirmedMessages),
                     ].join('\n'),
                   ),
                 ),

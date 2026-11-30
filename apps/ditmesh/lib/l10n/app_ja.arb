@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size} KB",
   "backupXSizeMb": "{size} MB",
   "backupXMediaTooLarge": "大きすぎて含められません（{size}）",
+  "backupXUnconfirmedNote": "配信を確認できていない待機中のメッセージ（{count} 件）はチャット履歴のバックアップに含まれません。",
   "backupXInvitesNote": "{count, plural, other{オフラインの友だち宛てに待機中のグループ招待 {count} 件は引き継がれません。}}",
   "backupXIdentityPasswordNote": "ID のパスワードはプロファイルに残ります。新しい端末ではバックアップのパスフレーズに加えて入力が必要です。",
   "backupXTotal": "合計 約 {size}",

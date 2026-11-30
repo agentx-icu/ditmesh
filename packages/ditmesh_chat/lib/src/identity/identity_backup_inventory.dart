@@ -69,6 +69,7 @@ extension _BackupInventory on Tim2ToxIdentityService {
     return BackupInventory(
       sizes: sizes,
       pendingMessages: pending,
+      unconfirmedMessages: queue.where((row) => row.deliveryUnconfirmed).length,
       queuedInvites: meta?.queuedInvites.length ?? 0,
       profileHasPassword: _crypto.isEncrypted(
         await File(_paths.profileFile).readAsBytes(),

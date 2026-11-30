@@ -2793,6 +2793,11 @@ class SDe extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return 'Der Chatverlauf enthält keine Nachrichten aus der Warteschlange, deren Zustellung nicht bestätigt ist ($count).';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

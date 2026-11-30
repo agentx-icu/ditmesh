@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size} KB",
   "backupXSizeMb": "{size} MB",
   "backupXMediaTooLarge": "太大，無法包含（{size}）",
+  "backupXUnconfirmedNote": "聊天記錄備份不包含仍在佇列中且送達狀態未確認的訊息（{count} 則）。",
   "backupXInvitesNote": "{count, plural, other{有 {count} 個等待離線好友的群組邀請不會被帶走。}}",
   "backupXIdentityPasswordNote": "身分密碼仍保留在設定檔上：新裝置除備份通關密語外還會要求輸入它。",
   "backupXTotal": "總計約 {size}",

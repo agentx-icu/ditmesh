@@ -2784,6 +2784,11 @@ class SZh extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return '聊天记录备份不包含仍在队列中且送达状态未确认的消息（$count 条）。';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6923,6 +6928,11 @@ class SZhHant extends SZh {
   @override
   String backupXMediaTooLarge(String size) {
     return '太大，無法包含（$size）';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return '聊天記錄備份不包含仍在佇列中且送達狀態未確認的訊息（$count 則）。';
   }
 
   @override

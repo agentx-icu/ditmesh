@@ -2793,6 +2793,11 @@ class SPt extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return 'O histórico da conversa exclui as mensagens da fila com entrega não confirmada ($count).';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

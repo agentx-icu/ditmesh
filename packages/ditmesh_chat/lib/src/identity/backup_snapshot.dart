@@ -21,7 +21,7 @@ final class QueuedRow {
     required this.queuedAt,
     this.msgId,
     this.recording,
-    this.sendable = true,
+    this.control,
   });
 
   /// Tim2Tox queue slot: a peer key, or `group:<id>`.
@@ -34,11 +34,14 @@ final class QueuedRow {
   final String? msgId;
   final KeyedRecording? recording;
 
-  /// False for a cancelled or failed tombstone ([OfflineSendControl]): it is
-  /// never sent, so it is not an unsent message to review (see
-  /// [BackupSnapshot.withoutWithdrawn]); its history row is still held back
-  /// like any other queued row's.
-  final bool sendable;
+  final String? control;
+
+  /// Only safely dispatchable rows can be offered for review. Other controls
+  /// still keep their corresponding rows out of the backed-up chat history.
+  bool get sendable => OfflineSendControl.dispatchable(control);
+
+  bool get deliveryUnconfirmed =>
+      control == OfflineSendControl.dispatchUncertain;
 
   /// History file id this row belongs to (peer key or group id).
   String get historyId => queueKey.startsWith('group:')
@@ -169,7 +172,7 @@ abstract final class BackupSnapshot {
               recording: RecordingMetadata.decode(item.cloudCustomData),
               queuedAt: item.timestamp,
               msgId: id == null || id.isEmpty ? null : id,
-              sendable: OfflineSendControl.dispatchable(item.control),
+              control: item.control,
             ),
           );
         }

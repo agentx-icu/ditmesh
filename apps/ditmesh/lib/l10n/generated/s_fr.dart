@@ -2793,6 +2793,11 @@ class SFr extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return 'L’historique du chat exclut les messages en attente dont la livraison n’est pas confirmée ($count).';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

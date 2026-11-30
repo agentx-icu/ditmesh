@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size} KB",
   "backupXSizeMb": "{size} MB",
   "backupXMediaTooLarge": "Zu groß zum Einschließen ({size})",
+  "backupXUnconfirmedNote": "Der Chatverlauf enthält keine Nachrichten aus der Warteschlange, deren Zustellung nicht bestätigt ist ({count}).",
   "backupXInvitesNote": "{count, plural, =1{1 Gruppeneinladung, die auf einen Offline-Kontakt wartet, wird nicht übernommen.} other{{count} Gruppeneinladungen, die auf Offline-Kontakte warten, werden nicht übernommen.}}",
   "backupXIdentityPasswordNote": "Dein Identitätspasswort bleibt am Profil: Das neue Gerät fragt danach und nach der Sicherungs-Passphrase.",
   "backupXTotal": "Insgesamt etwa {size}",

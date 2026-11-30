@@ -5282,6 +5282,12 @@ abstract class S {
   /// **'Too large to include ({size})'**
   String backupXMediaTooLarge(String size);
 
+  /// Backup chat history excludes queued messages with unconfirmed delivery
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Chat history excludes 1 queued message with unconfirmed delivery.} other{Chat history excludes {count} queued messages with unconfirmed delivery.}}'**
+  String backupXUnconfirmedNote(int count);
+
   /// Backup: queued group invites are not carried
   ///
   /// In en, this message translates to:

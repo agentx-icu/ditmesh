@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size} KB",
   "backupXSizeMb": "{size} MB",
   "backupXMediaTooLarge": "Demasiado grande para incluir ({size})",
+  "backupXUnconfirmedNote": "El historial del chat excluye los mensajes en cola cuya entrega no se ha confirmado ({count}).",
   "backupXInvitesNote": "{count, plural, =1{1 invitación de grupo pendiente para un amigo desconectado no se traslada.} other{{count} invitaciones de grupo pendientes para amigos desconectados no se trasladan.}}",
   "backupXIdentityPasswordNote": "La contraseña de tu identidad se mantiene en el perfil: el nuevo dispositivo la pedirá además de la frase de la copia.",
   "backupXTotal": "Unos {size} en total",

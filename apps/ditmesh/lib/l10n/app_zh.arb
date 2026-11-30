@@ -875,6 +875,7 @@
   "backupXSizeKb": "{size} KB",
   "backupXSizeMb": "{size} MB",
   "backupXMediaTooLarge": "太大，无法包含（{size}）",
+  "backupXUnconfirmedNote": "聊天记录备份不包含仍在队列中且送达状态未确认的消息（{count} 条）。",
   "backupXInvitesNote": "{count, plural, other{有 {count} 个等待离线好友的群邀请不会被带走。}}",
   "backupXIdentityPasswordNote": "身份密码仍保留在配置文件上：新设备除备份口令外还会要求输入它。",
   "backupXTotal": "总计约 {size}",

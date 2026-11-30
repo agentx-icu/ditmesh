@@ -2811,6 +2811,11 @@ class SRu extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return 'В резервную копию истории чата не входят сообщения из очереди с неподтверждённой доставкой ($count).';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

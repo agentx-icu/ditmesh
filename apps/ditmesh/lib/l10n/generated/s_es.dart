@@ -2793,6 +2793,11 @@ class SEs extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return 'El historial del chat excluye los mensajes en cola cuya entrega no se ha confirmado ($count).';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

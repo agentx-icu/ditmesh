@@ -2784,6 +2784,11 @@ class SKo extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return '전송 여부를 확인할 수 없는 대기 메시지 $count건은 채팅 기록 백업에 포함되지 않습니다.';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

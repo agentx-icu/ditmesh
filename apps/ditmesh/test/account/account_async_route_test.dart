@@ -41,6 +41,9 @@ final class _DelayedPick implements BackupFileGateway {
 
 final class _DelayedIdentity
     implements IdentityService, EncryptedBackupService {
+  _DelayedIdentity({this.unconfirmedMessages = 0});
+
+  final int unconfirmedMessages;
   final gate = Completer<void>();
   int mutations = 0;
   String? restoredPassphrase;
@@ -83,11 +86,14 @@ final class _DelayedIdentity
       _write();
 
   @override
-  Future<BackupInventory> backupInventory() async => const BackupInventory(
-    sizes: {},
+  Future<BackupInventory> backupInventory() async => BackupInventory(
+    sizes: const {
+      BackupCategory.chatHistory: BackupCategorySize(items: 1, bytes: 16),
+    },
     pendingMessages: 0,
     queuedInvites: 0,
     profileHasPassword: false,
+    unconfirmedMessages: unconfirmedMessages,
   );
 
   @override
@@ -340,6 +346,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(files.saved, isEmpty);
     expect(find.text('newer page'), findsOneWidget);
+  });
+
+  testWidgets('includes the excluded message count for selected chat history', (
+    tester,
+  ) async {
+    final identity = _DelayedIdentity(unconfirmedMessages: 2)
+      ..current = testIdentity();
+    await _open(tester, const EncryptedBackupPage(), identity);
+    final warning = find.textContaining(
+      'Chat history excludes 2 queued messages with unconfirmed delivery.',
+      findRichText: true,
+    );
+    expect(warning, findsOneWidget);
+    final category = find.byKey(const ValueKey('backup-x-chatHistory'));
+    await _tap(tester, category);
+    expect(warning, findsNothing);
+    await _tap(tester, category);
+    expect(warning, findsOneWidget);
   });
 
   for (final encrypted in [false, true]) {

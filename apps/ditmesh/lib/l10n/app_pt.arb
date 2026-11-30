@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size} KB",
   "backupXSizeMb": "{size} MB",
   "backupXMediaTooLarge": "Grande demais para incluir ({size})",
+  "backupXUnconfirmedNote": "O histórico da conversa exclui as mensagens da fila com entrega não confirmada ({count}).",
   "backupXInvitesNote": "{count, plural, =1{1 convite de grupo aguardando um amigo offline não é levado.} other{{count} convites de grupo aguardando amigos offline não são levados.}}",
   "backupXIdentityPasswordNote": "A senha da sua identidade continua no perfil: o novo dispositivo vai pedi-la além da frase-senha do backup.",
   "backupXTotal": "Cerca de {size} no total",

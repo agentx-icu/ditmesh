@@ -2793,6 +2793,17 @@ class SEn extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Chat history excludes $count queued messages with unconfirmed delivery.',
+      one: 'Chat history excludes 1 queued message with unconfirmed delivery.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

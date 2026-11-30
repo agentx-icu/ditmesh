@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size}KB",
   "backupXSizeMb": "{size}MB",
   "backupXMediaTooLarge": "너무 커서 포함할 수 없음({size})",
+  "backupXUnconfirmedNote": "전송 여부를 확인할 수 없는 대기 메시지 {count}건은 채팅 기록 백업에 포함되지 않습니다.",
   "backupXInvitesNote": "{count, plural, other{오프라인 친구를 기다리는 그룹 초대 {count}건은 옮겨지지 않습니다.}}",
   "backupXIdentityPasswordNote": "ID 비밀번호는 프로필에 그대로 남습니다. 새 기기에서 백업 암호 문구와 함께 물어봅니다.",
   "backupXTotal": "합계 약 {size}",

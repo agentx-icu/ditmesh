@@ -3854,6 +3854,15 @@
       }
     }
   },
+  "backupXUnconfirmedNote": "{count, plural, =1{Chat history excludes 1 queued message with unconfirmed delivery.} other{Chat history excludes {count} queued messages with unconfirmed delivery.}}",
+  "@backupXUnconfirmedNote": {
+    "description": "Backup chat history excludes queued messages with unconfirmed delivery",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "backupXInvitesNote": "{count, plural, =1{1 group invitation waiting for an offline friend is not carried over.} other{{count} group invitations waiting for offline friends are not carried over.}}",
   "@backupXInvitesNote": {
     "description": "Backup: queued group invites are not carried",

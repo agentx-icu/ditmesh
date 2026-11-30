@@ -227,6 +227,56 @@ void main() {
   });
 
   test(
+    'inventory counts only unknown dispatch withheld from the archive',
+    () async {
+      final svc = await seeded();
+      final file = File(historyFile(paths));
+      final history = jsonDecode(await file.readAsString()) as Map;
+      (history['messages'] as List).add(_row('QSY?', t1, 'uncertain-1'));
+      await file.writeAsString(jsonEncode(history));
+      await OfflineMessageQueuePersistence(
+        queueFilePath: paths.offlineQueueFile,
+      ).saveQueue({
+        kPeerKey: [
+          _item('QRL?', t1, 'queued-1'),
+          _item(
+            'QSY?',
+            t1,
+            'uncertain-1',
+            control: OfflineSendControl.dispatchUncertain,
+          ),
+          _item(
+            'cancelled',
+            t0,
+            'cancelled-1',
+            control: OfflineSendControl.cancelled,
+          ),
+        ],
+      });
+      final inventory = await svc.backupInventory();
+      expect(inventory.unconfirmedMessages, 1);
+      expect(inventory.pendingMessages, 1);
+      final bytes = await svc.exportEncryptedBackup(
+        request({BackupCategory.chatHistory, BackupCategory.pendingMessages}),
+      );
+      await svc.dispose();
+
+      final target = IdentityPaths(p.join(tempRoot.path, 'device2'));
+      final restored = service(target);
+      addTearDown(restored.dispose);
+      final report = await restored.restoreEncryptedBackup(
+        bytes,
+        'correct horse',
+      );
+      final restoredHistory = await File(historyFile(target)).readAsString();
+      expect(restoredHistory, contains('sent-1'));
+      expect(restoredHistory, isNot(contains('uncertain-1')));
+      expect(report.pendingForReview, 1);
+      expect(File(target.offlineQueueFile).existsSync(), isFalse);
+    },
+  );
+
+  test(
     'round trip: same identity, selected categories, queued rows held back',
     () async {
       final svc = await seeded();

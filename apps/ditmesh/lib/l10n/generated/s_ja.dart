@@ -2784,6 +2784,11 @@ class SJa extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return '配信を確認できていない待機中のメッセージ（$count 件）はチャット履歴のバックアップに含まれません。';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

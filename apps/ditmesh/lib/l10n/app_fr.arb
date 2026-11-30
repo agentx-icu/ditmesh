@@ -862,6 +862,7 @@
   "backupXSizeKb": "{size} Ko",
   "backupXSizeMb": "{size} Mo",
   "backupXMediaTooLarge": "Trop volumineux pour être inclus ({size})",
+  "backupXUnconfirmedNote": "L’historique du chat exclut les messages en attente dont la livraison n’est pas confirmée ({count}).",
   "backupXInvitesNote": "{count, plural, =1{1 invitation de groupe en attente d'un ami hors ligne n'est pas reprise.} other{{count} invitations de groupe en attente d'amis hors ligne ne sont pas reprises.}}",
   "backupXIdentityPasswordNote": "Le mot de passe de votre identité reste sur le profil : le nouvel appareil le demandera en plus de la phrase secrète.",
   "backupXTotal": "Environ {size} au total",
