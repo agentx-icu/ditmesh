@@ -51,6 +51,7 @@ class Tim2ToxChatService
     implements
         ChatService,
         ChatHistoryWriteNotices,
+        FriendRequestFilter,
         IdentityDataStore,
         OutboxInspector,
         NearbyTransportProvider {
@@ -256,6 +257,14 @@ class Tim2ToxChatService
       _friendsPart.reject(_requireService(), publicKey);
 
   @override
+  Future<List<String>> rejectedFriendRequestKeys() async =>
+      _friendsPart.rejectedKeys(_requireService());
+
+  @override
+  Future<void> allowFutureFriendRequests(String publicKey) =>
+      _friendsPart.allow(_requireService(), publicKey);
+
+  @override
   Future<void> removeFriend(String publicKey) =>
       _friendsPart.remove(_requireService(), publicKey);
 
@@ -333,16 +342,10 @@ class Tim2ToxChatService
   @override
   int get maxMessageBytes => toxMessageBudget;
 
-  /// The durable Tim2Tox queue of the bound session; null while detached
-  /// (the queue file of a detached identity is not loaded).
+  /// The durable queue of the bound session, or null while detached.
   @override
-  PendingOutboxSummary? pendingOutbox({String? conversationId}) {
-    final svc = _service;
-    if (svc == null || !_isCurrent(svc)) return null;
-    return PendingMessageStatus(
-      svc.offlineMessageQueuePersistence,
-    ).summary(conversationId: conversationId);
-  }
+  PendingOutboxSummary? pendingOutbox({String? conversationId}) =>
+      _pendingOutbox(conversationId);
 
   @override
   Future<List<ChatMessage>> loadHistory(

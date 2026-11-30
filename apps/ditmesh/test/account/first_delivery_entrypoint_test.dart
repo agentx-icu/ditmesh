@@ -64,6 +64,7 @@ void main() {
       Uint8List.fromList([0, 1, 2]),
       fileName: 'synthetic.mcqbackup',
     );
-    expect(result, isFalse);
+    expect(result.completed, isFalse);
+    expect(result.path, isNull);
   });
 }
