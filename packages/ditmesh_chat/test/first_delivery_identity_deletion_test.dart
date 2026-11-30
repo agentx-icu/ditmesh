@@ -7,6 +7,28 @@ import 'package:path/path.dart' as p;
 
 import 'helpers/fakes.dart';
 
+class _RenameFault extends IdentityPaths {
+  const _RenameFault(super.root, this.beforeRename);
+
+  final Future<void> Function() beforeRename;
+
+  @override
+  Future<void> commitDeletion() async {
+    await beforeRename();
+    throw const FileSystemException('synthetic rename error');
+  }
+}
+
+class _SecureStoreFault extends MemorySecureStore {
+  bool rejectDelete = false;
+
+  @override
+  Future<void> delete(String key) async {
+    if (rejectDelete) throw const FileSystemException('synthetic vault error');
+    await super.delete(key);
+  }
+}
+
 class _CleanupFault extends IdentityPaths {
   _CleanupFault(super.root);
 
@@ -22,7 +44,9 @@ class _CleanupFault extends IdentityPaths {
 void main() {
   late Directory temp;
   late IdentityPaths paths;
-  late MemorySecureStore secure;
+  late _SecureStoreFault secure;
+  late MemoryKeyValueStore preferences;
+  final groupsKey = 'groups_list_${kSelfKey.substring(0, 16)}';
 
   Tim2ToxIdentityService service() {
     final engine = FakeChatEngine();
@@ -31,7 +55,7 @@ void main() {
       engine: engine,
       crypto: engine.crypto,
       verifier: PasswordVerifier(secure, iterations: 10),
-      store: MemoryKeyValueStore(),
+      store: preferences,
     );
     addTearDown(() async {
       await identity.dispose();
@@ -44,8 +68,63 @@ void main() {
     temp = await Directory.systemTemp.createTemp('ditmesh-deletion-boundary-');
     addTearDown(() => temp.delete(recursive: true));
     paths = IdentityPaths(p.join(temp.path, 'identity'));
-    secure = MemorySecureStore();
+    secure = _SecureStoreFault();
+    preferences = MemoryKeyValueStore();
   });
+
+  test(
+    'a rename failure leaves durable preferences and verifier intact',
+    () async {
+      final verifier = PasswordVerifier(secure, iterations: 10);
+      paths = _RenameFault(paths.root, () async {
+        // Observe the persistent state before an exception handler can roll it
+        // back, just as a restart would see it if the process died here.
+        expect(preferences.getStringList(groupsKey), ['before']);
+        expect(await verifier.hasPassword(kSelfToxId), isTrue);
+      });
+      final original = service();
+      await original.create(displayName: 'Before', password: 'fixture');
+      await preferences.setStringList(groupsKey, ['before']);
+
+      await expectLater(
+        original.deleteIdentity(),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await paths.deletionCommitted, isFalse);
+      final reopened = service();
+      expect(await reopened.inspect(), IdentityState.locked);
+      expect((await reopened.unlock('fixture')).displayName, 'Before');
+    },
+  );
+
+  test(
+    'startup retries the verifier removal after identity isolation',
+    () async {
+      final original = service();
+      await original.create(displayName: 'Before', password: 'fixture');
+      await preferences.setStringList(groupsKey, ['before']);
+      await paths.commitDeletion();
+      final verifier = PasswordVerifier(secure, iterations: 10);
+      final reopened = service();
+      secure.rejectDelete = true;
+
+      await expectLater(reopened.inspect(), throwsA(isA<ChatException>()));
+      expect(await paths.deletionCommitted, isTrue);
+      expect(paths.profileExists, isFalse);
+      expect(await verifier.hasPassword(kSelfToxId), isTrue);
+      await expectLater(
+        reopened.create(displayName: 'Blocked'),
+        throwsA(isA<ChatException>()),
+      );
+
+      secure.rejectDelete = false;
+      final afterRecovery = service();
+      expect(await afterRecovery.inspect(), IdentityState.none);
+      expect(await paths.deletionCommitted, isFalse);
+      expect(await verifier.hasPassword(kSelfToxId), isFalse);
+      expect(preferences.getStringList(groupsKey), isNull);
+    },
+  );
 
   test(
     'startup finishes a committed deletion before inspecting restore leftovers',

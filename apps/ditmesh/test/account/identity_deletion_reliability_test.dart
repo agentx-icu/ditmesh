@@ -15,7 +15,6 @@ import '../../../../packages/ditmesh_chat/test/helpers/fakes.dart';
 
 final class ChatRemovalFault extends MemoryKeyValueStore {
   String? rejectRemovalOf;
-  final List<String> removed = [];
 
   @override
   Future<void> remove(String key) async {
@@ -23,7 +22,6 @@ final class ChatRemovalFault extends MemoryKeyValueStore {
       throw const FileSystemException('synthetic chat preference refusal');
     }
     await super.remove(key);
-    removed.add(key);
   }
 }
 
@@ -111,7 +109,7 @@ void main() {
   final accountScope = kSelfKey.substring(0, 16);
 
   test(
-    'failed deletion preserves prior draft when the original identity reopens',
+    'a chat preference failure keeps the old identity isolated until retry',
     () async {
       final original = service();
       final owned = await original.create(
@@ -130,39 +128,43 @@ void main() {
       chatPrefs.rejectRemovalOf = groupsKey;
       await expectLater(
         original.deleteIdentity(),
-        throwsA(isA<FileSystemException>()),
+        throwsA(
+          isA<ChatException>().having(
+            (error) => error.code,
+            'code',
+            'identity_deletion_pending',
+          ),
+        ),
       );
-      expect(paths.profileExists, isTrue);
-      expect(original.current?.publicKey, owned.publicKey);
+      expect(paths.profileExists, isFalse);
+      expect(await paths.deletionCommitted, isTrue);
+      expect(original.current, isNull);
 
       final reopened = service();
-      expect(await reopened.inspect(), IdentityState.locked);
-      final recovered = await reopened.unlock('isolated-fixture-password');
+      await expectLater(reopened.inspect(), throwsA(isA<ChatException>()));
+      chatPrefs.rejectRemovalOf = null;
+      expect(await reopened.inspect(), IdentityState.none);
       final reopenedMeta = ConversationMetaStore(
         chatPrefs,
         accountPrefix: accountScope,
       );
       final observed = {
-        'identityReopened': recovered.publicKey == owned.publicKey,
-        'groupPrefsSurvived':
-            chatPrefs.getStringList(groupsKey)?.single == 'synthetic-group',
-        'draftSurvived':
-            reopenedMeta.draft(conversation) == 'saved synthetic draft',
-        'committedRemovals': chatPrefs.removed.length,
+        'oldIdentityRemoved': !await paths.deletionCommitted,
+        'groupPrefsCleared': chatPrefs.getStringList(groupsKey) == null,
+        'draftCleared': reopenedMeta.draft(conversation).isEmpty,
+        'verifierRemoved': !await PasswordVerifier(
+          secure,
+          iterations: 10,
+        ).hasPassword(owned.toxId),
       };
       stdout.writeln('DELETE_BACKEND_FAILURE_OBSERVED ${jsonEncode(observed)}');
-      expect(
-        observed['draftSurvived'],
-        isTrue,
-        reason:
-            'A failed deletion that returned the original identity must preserve previous data.',
-      );
+      expect(observed.values, everyElement(isTrue));
     },
   );
 
-  for (final failPersistence in [false, true]) {
+  for (final faultAt in ['none', 'primary', 'backup']) {
     test(
-      'same-key restore after successful delete with settings I/O fault=$failPersistence',
+      'same-key restore after successful delete with settings I/O fault=$faultAt',
       () async {
         final original = service();
         final owner = await original.create(displayName: 'Synthetic operator');
@@ -196,21 +198,29 @@ void main() {
           isNotNull,
         );
 
-        if (failPersistence) fault.rejectRemovalOf = muteKey;
-        if (failPersistence) {
-          await expectLater(originalStartup.deleteIdentity(), throwsStateError);
+        if (faultAt != 'none') {
+          fault.rejectRemovalOf = faultAt == 'primary'
+              ? muteKey
+              : 'chat.conversations.${owner.publicKey}';
+          await expectLater(
+            originalStartup.deleteIdentity(),
+            throwsA(isA<ChatException>()),
+          );
           expect(fault.failures, greaterThan(0));
-          expect(originalStartup.phase, StartupPhase.ready);
-          expect(paths.profileExists, isTrue);
+          expect(originalStartup.phase, StartupPhase.failed);
+          expect(paths.profileExists, isFalse);
+          expect(await paths.deletionCommitted, isTrue);
           expect(
             (await app_store.JsonFileKeyValueStore.open(
               settingsFile,
             )).getString(muteKey),
-            isNotNull,
+            faultAt == 'primary' ? isNotNull : isNull,
           );
           fault.rejectRemovalOf = null;
+          await originalStartup.retry();
+        } else {
+          await originalStartup.deleteIdentity();
         }
-        await originalStartup.deleteIdentity();
         expect(originalStartup.phase, StartupPhase.onboarding);
         expect(paths.profileExists, isFalse);
         originalPrefs.dispose();
@@ -249,7 +259,7 @@ void main() {
           ),
         };
         stdout.writeln(
-          'DELETE_SETTINGS_OBSERVED fault=$failPersistence ${jsonEncode(observed)}',
+          'DELETE_SETTINGS_OBSERVED fault=$faultAt ${jsonEncode(observed)}',
         );
         expect(
           observed['sameKeyRestoreResumedOldMute'],

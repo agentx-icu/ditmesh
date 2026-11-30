@@ -84,10 +84,9 @@ abstract interface class IdentityDataStore {
 
 /// An identity-scoped store kept outside the identity directory.
 abstract interface class IdentityDeletionStore implements IdentityDataStore {
-  /// Persist the removal before the identity is deleted. If removal fails,
-  /// restore the previous values before throwing. The returned operation
-  /// restores them if a later part of deletion fails.
-  Future<Future<void> Function()> clearForIdentityDeletion(String publicKey);
+  /// Persist the removal after the identity tree has been isolated. This may
+  /// run again after an interruption and must also clear recovery copies.
+  Future<void> clearForIdentityDeletion(String publicKey);
 }
 
 /// The one-time backup acknowledgement for an identity created on this device.

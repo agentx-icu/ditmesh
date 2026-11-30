@@ -17,60 +17,27 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
     _opened = null;
     if (await _finishCommittedDeletion()) return;
     final authenticated = _record;
-    final record =
-        authenticated ?? await IdentityRecord.read(_paths.identityFile);
     final password = _sessionPassword;
-    final rollback = <Future<void> Function()>[];
     try {
       await _prepareForReplacement();
       await _disconnectImpl();
       _requireTeardownConfirmed();
-      if (record != null) {
-        final publicKey = record.toIdentity().publicKey;
-        for (final store in _dataStores.whereType<IdentityDeletionStore>()) {
-          rollback.add(await store.clearForIdentityDeletion(publicKey));
-        }
-        final store = _store;
-        if (store != null && record.toxId.length >= 16) {
-          final prefix = record.toxId.substring(0, 16).toUpperCase();
-          bool belongsToIdentity(String key) =>
-              Tim2ToxPreferencesAdapter.ownsPreferenceKey(key, prefix);
-          final before = KvSnapshot.capture(store, includes: belongsToIdentity);
-          rollback.add(
-            () => before.restore(store, includes: belongsToIdentity),
-          );
-        }
+      final saved = await IdentityRecord.read(_paths.identityFile);
+      if (authenticated != null && saved?.toxId != authenticated.toxId) {
+        // The owner must travel with the detached tree, even if its metadata
+        // went missing after this session was authenticated.
+        await authenticated.write(_paths.identityFile);
       }
-      Future<void> removeFiles() async {
-        if (record != null) await _clearPreferences(record.toxId);
-        await _paths.commitDeletion();
-      }
-
-      if (record == null) {
-        await removeFiles();
-      } else {
-        await _verifier.replacePassword(record.toxId, null, removeFiles);
-      }
+      await _paths.commitDeletion();
     } on Object catch (error, stack) {
-      for (final restore in rollback.reversed) {
-        try {
-          await restore();
-        } on Object catch (e, st) {
-          _logger.error(
-            '[Identity] deletion preference rollback failed',
-            e,
-            st,
-          );
-        }
-      }
       _restoreAuthentication(
         _paths.profileExists ? authenticated : null,
         password,
       );
       Error.throwWithStackTrace(error, stack);
     }
-    // The rename committed. Cleanup failure must not restore preferences,
-    // re-publish the old identity, or expose a recoverable import stage.
+    // Only the detached tree authorizes external cleanup. Its identity record
+    // stays available for a cold start until all external writes have finished.
     if (await _finishCommittedDeletion()) return;
     _recoveryBlocked = false;
     _forgetIdentity();
@@ -80,6 +47,15 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
     if (!await _paths.deletionCommitted) return false;
     try {
       _requireTeardownConfirmed();
+      final record = await IdentityRecord.read(_paths.deletedIdentityFile);
+      if (record != null && ToxAddress.isValid(record.toxId)) {
+        await _clearPreferences(record.toxId);
+        final publicKey = record.toIdentity().publicKey;
+        for (final store in _dataStores.whereType<IdentityDeletionStore>()) {
+          await store.clearForIdentityDeletion(publicKey);
+        }
+        await _verifier.removePassword(record.toxId);
+      }
       await _paths.finishDeletion();
     } on Object catch (error, stack) {
       _logger.error(

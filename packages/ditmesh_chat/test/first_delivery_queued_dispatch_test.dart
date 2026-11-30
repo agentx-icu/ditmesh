@@ -16,8 +16,9 @@ class _QueueWithRemovalFault extends OfflineMessageQueuePersistence {
 
   @override
   Future<void> removeItem(String peerId, OfflineMessageItem item) {
-    if (reject)
+    if (reject) {
       throw const FileSystemException('synthetic queue cleanup refusal');
+    }
     return super.removeItem(peerId, item);
   }
 }
@@ -68,8 +69,9 @@ void main() {
         expect(queue.getMessages(kPeerKey), hasLength(1));
         await first.flushPendingHistory();
 
-        if (recoverBackup)
+        if (recoverBackup) {
           await File(queuePath).writeAsString('{broken', flush: true);
+        }
         final (reopened, recovered) = await open();
         expect(
           recovered.getMessages(kPeerKey).single.control,

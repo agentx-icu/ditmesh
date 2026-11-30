@@ -249,42 +249,8 @@ final class AppPreferences implements IdentityDeletionStore {
   ];
 
   @override
-  Future<Future<void> Function()> clearForIdentityDeletion(
-    String publicKey,
-  ) async {
-    final key = publicKey.toUpperCase();
-    final previous = {
-      for (final name in _identityPreferenceKeys(key))
-        if (_store.getString(name) case final String value) name: value,
-    };
-    Future<void> restore() async {
-      for (final MapEntry(:key, :value) in previous.entries) {
-        _change(key, value);
-      }
-      await flush();
-    }
-
-    _clearIdentityPreferences(key);
-    try {
-      await flush();
-      if (previous.isNotEmpty) {
-        // A recovery read of settings.json.bak must also see the removal.
-        _change(previous.keys.last, null);
-        await flush();
-      }
-    } on Object catch (error, stack) {
-      try {
-        await restore();
-      } on Object catch (rollbackError, rollbackStack) {
-        debugLog(
-          () =>
-              '[AppPreferences] delete rollback failed: $rollbackError\n$rollbackStack',
-        );
-      }
-      Error.throwWithStackTrace(error, stack);
-    }
-    return restore;
-  }
+  Future<void> clearForIdentityDeletion(String publicKey) =>
+      clearRestoredIdentityPreferences(publicKey);
 
   void _loadIdentityPreferences(String? key, {bool reload = false}) {
     if (key == _identityKey && !reload) return;

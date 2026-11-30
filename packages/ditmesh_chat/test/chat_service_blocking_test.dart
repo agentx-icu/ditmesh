@@ -168,7 +168,7 @@ void main() {
       from: member,
       text: 'spam',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await engineService.messageHistoryPersistence.flushPendingSaves();
     const id = 'group_tox_1';
     expect((await chat.loadHistory(id)).map((m) => m.text), ['GM', 'spam']);
 
@@ -180,7 +180,7 @@ void main() {
       from: member,
       text: 'more',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await engineService.messageHistoryPersistence.flushPendingSaves();
 
     expect(events, isEmpty, reason: 'live rows of a blocked member');
     expect((await chat.loadHistory(id)).map((m) => m.text), ['GM']);

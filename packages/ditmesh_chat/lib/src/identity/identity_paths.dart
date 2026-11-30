@@ -116,6 +116,8 @@ class IdentityPaths {
 
   Directory get _deletion => Directory('$root.deleting');
 
+  String get deletedIdentityFile => p.join(_deletion.path, 'identity.json');
+
   Future<bool> get deletionCommitted => _deletion.exists();
 
   /// Commits logical removal with a same-filesystem rename. The detached

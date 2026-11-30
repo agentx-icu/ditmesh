@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,6 +14,20 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 final S s = lookupS(const Locale('en'));
+
+final class _ExportObserver extends NavigatorObserver {
+  Completer<void>? ready;
+
+  void notifyReady() {
+    final current = ready;
+    if (current != null && !current.isCompleted) current.complete();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute<bool>) notifyReady();
+  }
+}
 
 /// A backend without complete encrypted backups (F10): the legacy
 /// identity + training archive path of [exportBackupWithFeedback].
@@ -49,11 +64,14 @@ final Identity _ann = Identity(
 void main() {
   late Directory dir;
   late FakeBackupFileGateway gateway;
+  late _ExportObserver observer;
+  late Completer<void> exportFinished;
   BackupExportResult? result;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('backup_export_');
     gateway = FakeBackupFileGateway();
+    observer = _ExportObserver();
     result = null;
   });
   tearDown(() => dir.deleteSync(recursive: true));
@@ -93,6 +111,7 @@ void main() {
           Provider<BackupFileGateway>.value(value: gateway),
         ],
         child: MaterialApp(
+          navigatorObservers: [observer],
           theme: DitmeshTheme.light().copyWith(platform: platform),
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
@@ -107,6 +126,8 @@ void main() {
                       context,
                       anchor: context,
                     );
+                    observer.notifyReady();
+                    exportFinished.complete();
                   },
                   child: const Text('export'),
                 ),
@@ -119,7 +140,23 @@ void main() {
   }
 
   Future<void> tapExport(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('export')));
+    // The real snapshot source validates the primary and its backup with
+    // asynchronous file reads. Wait for the resulting dialog or save before
+    // settling the fake widget clock.
+    await tester.runAsync(() async {
+      exportFinished = Completer<void>();
+      final ready = observer.ready = Completer<void>();
+      await tester.tap(find.byKey(const ValueKey('export')));
+      await ready.future.timeout(const Duration(seconds: 5));
+    });
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseMedia(WidgetTester tester, Finder choice) async {
+    await tester.runAsync(() async {
+      await tester.tap(choice);
+      await exportFinished.future.timeout(const Duration(seconds: 5));
+    });
     await tester.pumpAndSettle();
   }
 
@@ -224,19 +261,16 @@ void main() {
     await tapExport(tester);
     expect(find.text(s.accountBackupMediaTitle), findsOneWidget);
     expect(find.text(s.accountBackupMediaBody(2, '1.5')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('backup-include-media')));
-    await tester.pumpAndSettle();
+    await chooseMedia(tester, find.byKey(const ValueKey('backup-include-media')));
     expect(identity.exports, [true]);
     expect(result, BackupExportResult.saved);
 
     await tapExport(tester);
-    await tester.tap(find.byKey(const ValueKey('backup-without-media')));
-    await tester.pumpAndSettle();
+    await chooseMedia(tester, find.byKey(const ValueKey('backup-without-media')));
     expect(identity.exports, [true, false]);
 
     await tapExport(tester);
-    await tester.tap(find.text(s.actionCancel));
-    await tester.pumpAndSettle();
+    await chooseMedia(tester, find.text(s.actionCancel));
     expect(result, BackupExportResult.cancelled);
     expect(identity.exports, [true, false], reason: 'cancel exports nothing');
     expect(gateway.saved, hasLength(2));
@@ -250,8 +284,7 @@ void main() {
     expect(find.byKey(const ValueKey('backup-include-media')), findsNothing);
     final mb = ((maxBackupMediaBytes + 1) / (1024 * 1024)).toStringAsFixed(1);
     expect(find.text(s.accountBackupMediaTooLarge(mb)), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('backup-without-media')));
-    await tester.pumpAndSettle();
+    await chooseMedia(tester, find.byKey(const ValueKey('backup-without-media')));
     expect(identity.exports, [false]);
   });
 
