@@ -21,7 +21,6 @@ import 'package:ditmesh/ui/account/welcome_page.dart';
 import 'package:ditmesh/ui/appearance/appearance_page.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/message_bubble.dart';
-import 'package:ditmesh/ui/moderation/terms_gate_page.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
 import 'package:ditmesh_chat_api/testing.dart';
 import 'package:morse_io/morse_io.dart';
@@ -171,8 +170,9 @@ void main() {
   });
 }
 
-/// Welcome → create → backup acknowledged → (first run) guidelines.
+/// First-run consent → welcome → create → acknowledge the backup reminder.
 Future<void> _onboard(WidgetTester tester, S Function() s) async {
+  await acceptStartupConsents(tester);
   await tapText(tester, s().accountCreateIdentity);
   await tester.enterText(find.byType(TextField).first, 'Kim');
   await tapText(tester, s().accountCreateButton);
@@ -182,13 +182,6 @@ Future<void> _onboard(WidgetTester tester, S Function() s) async {
     'backup acknowledged',
   );
   await tapText(tester, s().accountBackupContinue);
-  if (find.byType(TermsGatePage).evaluate().isNotEmpty) {
-    await scrollToAndTap(
-      tester,
-      find.byKey(const ValueKey('terms-agree')),
-      'terms agree',
-    );
-  }
   expect(find.byType(AppShell), findsOneWidget);
 }
 

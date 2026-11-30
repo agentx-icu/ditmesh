@@ -40,7 +40,6 @@ import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/main.dart' as app;
 import 'package:ditmesh/startup/startup_gate.dart';
 import 'package:ditmesh/ui/account/welcome_page.dart';
-import 'package:ditmesh/ui/moderation/terms_gate_page.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
 
 import 'support/device_probe.dart';
@@ -72,26 +71,25 @@ void main() {
   }, timeout: Timeout.none);
 }
 
-/// First launch: onboarding with [_name] and the terms gate. Later launches
+/// First launch: complete consent and onboard with [_name]. Later launches
 /// (identity on disk, no password) go straight to the shell.
 Future<void> _reachShell(WidgetTester tester) async {
   S s() => S.of(tester.element(find.byType(Scaffold).first));
   final deadline = DateTime.now().add(const Duration(minutes: 2));
   while (DateTime.now().isBefore(deadline)) {
+    await acceptStartupConsents(tester);
     if (find.byType(AppShell).evaluate().isNotEmpty) return;
     if (find.byType(WelcomePage).evaluate().isNotEmpty) {
       await tapText(tester, s().accountCreateIdentity);
       await tester.enterText(find.byType(TextField).first, _name);
       await tapText(tester, s().accountCreateButton);
       await waitFor(tester, find.byType(CheckboxListTile));
-      await tester.tap(find.byType(CheckboxListTile));
-      await settle(tester);
+      await tapHittable(
+        tester,
+        find.byType(CheckboxListTile),
+        'backup acknowledged',
+      );
       await tapText(tester, s().accountBackupContinue);
-      continue;
-    }
-    if (find.byType(TermsGatePage).evaluate().isNotEmpty) {
-      await tester.tap(find.byKey(const ValueKey('terms-agree')));
-      await settle(tester);
       continue;
     }
     await tester.pump(const Duration(milliseconds: 200));

@@ -20,7 +20,6 @@ import 'package:ditmesh/main.dart' as app;
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/message_bubble.dart';
 import 'package:ditmesh/ui/contacts/add_friend_sheet.dart';
-import 'package:ditmesh/ui/moderation/terms_gate_page.dart';
 import 'package:ditmesh/ui/reference/morse_pattern_text.dart';
 import 'package:ditmesh/ui/reference/text_to_morse_view.dart';
 import 'package:ditmesh/ui/reference/translator_screen.dart';
@@ -58,6 +57,7 @@ void main() {
     S s() => S.of(tester.element(find.byType(Scaffold).first));
 
     // Onboarding
+    await acceptStartupConsents(tester);
     expect(find.text(s().accountCreateIdentity), findsOneWidget);
     await tapText(tester, s().accountCreateIdentity);
     await tester.enterText(find.byType(TextField).first, 'Ann');
@@ -70,18 +70,6 @@ void main() {
       'backup acknowledged',
     );
     await tapText(tester, s().accountBackupContinue);
-    // First launch on this device: the community guidelines come before
-    // the shell (a device that accepted them earlier skips this).
-    if (find.byType(TermsGatePage).evaluate().isNotEmpty) {
-      expect(find.text(s().termsGateRuleZero), findsOneWidget);
-      // A lazily built list: on a small phone the button is not built
-      // until the rules above it scroll away.
-      await scrollToAndTap(
-        tester,
-        find.byKey(const ValueKey('terms-agree')),
-        'terms agree',
-      );
-    }
     expect(find.byType(AppShell), findsOneWidget);
 
     // Chat is the initial destination on every platform.
