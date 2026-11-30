@@ -1,0 +1,17 @@
+--- a/lib/service/ffi_chat_service.dart
++++ b/lib/service/ffi_chat_service.dart
+@@ -687,6 +687,13 @@
+       String id, ChatMessage message, void Function(ChatMessage) publish) {
+     _holdTextUntilCommitted(id, message, (row) {
+-      if (!row.isSelf && isBlocked(row.fromUserId)) return;
++      if (!row.isSelf && isBlocked(row.fromUserId)) {
++        // A stored group row occupies a position in the raw unread window.
++        // Count it before suppressing publication so filtering that window
++        // still finds earlier unread messages from unblocked members.
++        final groupId = row.groupId;
++        if (groupId != null) incrementGroupUnread(groupId);
++        return;
++      }
+       publish(row);
+     }).ignore(); // Storage reports and retries failed writes itself.
+   }
