@@ -20,6 +20,10 @@
 | 我 | [PNG](macos/zh/me.png) | [PNG](ios/zh/me.png) | [PNG](ipad/zh/me.png) | [PNG](android/zh/me.png) | [PNG](linux/zh/me.png) | [PNG](windows/zh/me.png) |
 | 网络与引导节点 | [PNG](macos/zh/network_bootstrap.png) | [PNG](ios/zh/network_bootstrap.png) | [PNG](ipad/zh/network_bootstrap.png) | [PNG](android/zh/network_bootstrap.png) | [PNG](linux/zh/network_bootstrap.png) | [PNG](windows/zh/network_bootstrap.png) |
 
+### 加密备份
+
+[加密备份截图](desktop-layout/zh/encrypted_backup.png)展示一条送达状态未确认、将被备份排除的排队消息。另有一条消息可随备份恢复后查看，需先勾选**未发送的消息**。图中该选项尚未勾选。截图由 `0156c57` 的实际 Flutter 页面按 1120 × 800 桌面布局渲染，使用模拟备份数量，口令栏为空。
+
 ### 截图来源
 
 macOS、Linux 和 Windows 各有 26 张原生窗口截图，来自 DitMesh 提交 `c2cdf7d` 对应的成功桌面任务，macOS 的应用内容区域为 1280 × 645，Linux 和 Windows 为 1280 × 800。[桌面 E2E 运行记录](https://github.com/agentx-icu/ditmesh/actions/runs/45850160991)

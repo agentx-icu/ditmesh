@@ -91,6 +91,8 @@ or export. Replacement prepares those stores before removing their files;
 the identity stream publishes `null` only after replacement succeeds, then
 publishes the restored identity even when its public key is unchanged.
 
+Deleting an identity detaches its files before clearing its per-identity preferences, data stores and password verifier. If that cleanup fails, the next launch retries it. A failed cleanup reports `identity_deletion_pending` and keeps access blocked until the remaining data is cleared.
+
 On disk (`IdentityPaths`, under the platform application-support directory):
 
 ```
@@ -129,6 +131,8 @@ private `manifest.json` and one entry group per `BackupCategory`
 | preferences | `prefs/app.json`: playback, decoder, notification choices and mutes, appearance, language — never window geometry, key bindings or network settings |
 | media (opt-in) | `media/recordings/<name>` and `media/materials.json` when training is omitted |
 | pendingMessages (opt-in) | `pending/outbox.json`, restored only as inert review items, never back into the live send queue |
+
+An interrupted send can leave a queued row with unknown delivery. The inventory counts it in `unconfirmedMessages`. Export filters it out of both chat history and pending review items to prevent a restore from offering a possible duplicate for sending. [Encrypted backup regression tests](test/encrypted_backup_test.dart).
 
 `identity/backup_archive.dart` opens and validates the whole archive against
 its manifest before any restore step writes; `identity_backup_v2.dart` builds
@@ -335,27 +339,18 @@ Representative files:
 identity → connect (session up, no network wait) → queue a send to an offline peer → create /
 list members / leave a group (`DartGetGroupMemberList`, `DartQuitGroup`) →
 disconnect. `DITMESH_PUBLIC_DHT_SMOKE=true` additionally waits up to 90 s for
-the public DHT. It skips itself when the library cannot be opened; in CI exclude it
-explicitly with `flutter test --exclude-tags=needs-native`. On a dev machine:
+the public DHT. The smoke test skips when it cannot open the library. The persistence test reopens a password-protected identity and checks its saved friend, group, queued text, draft and pin. Both tests can run without a public DHT connection.
+
+On Apple silicon, build the library with `bash tool/ci/build_tim2tox.sh --target macos-arm64 --mode release`. After the build succeeds, run the following from the repository root. Check that both tests ran.
 
 ```bash
-bash tool/ci/build_tim2tox.sh --target macos-arm64 --mode release   # or linux-x86_64 …
-cd packages/ditmesh_chat && TIM2TOX_FFI_LIB=$PWD/../../build/native/macos-arm64/libtim2tox_ffi.dylib \
-  flutter test --tags needs-native test/native_smoke_test.dart
-```
-
-Passes in about 10 s on a Mac (2026-09-30): identity → DHT → friend request
-(resolved by the routed `friendAddResult`) → queued send → group create /
-members / leave → disconnect.
-
-`test/native_persistence_test.dart` creates a password-protected identity,
-updates its profile, adds an offline friend, creates an NGC, queues text and
-saves a draft/pin. A fresh backend on the same paths must restore each value
-and decrypt the savedata. It does not wait for DHT connectivity:
-
-```bash
-TIM2TOX_FFI_LIB=/absolute/path/to/libtim2tox_ffi.dylib \
-  flutter test --no-pub test/native_persistence_test.dart
+(
+  set -e
+  export TIM2TOX_FFI_LIB="$PWD/build/native/macos-arm64/libtim2tox_ffi.dylib"
+  test -s "$TIM2TOX_FFI_LIB"
+  cd packages/ditmesh_chat
+  flutter test --no-pub test/native_smoke_test.dart test/native_persistence_test.dart
+)
 ```
 
 Other `needs-native` files cover encryption at rest, cold start, identity
