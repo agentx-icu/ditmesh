@@ -83,6 +83,7 @@ Future<bool> confirm(
   required String title,
   required String body,
   required String confirmLabel,
+  String? detail,
   bool destructive = true,
 }) async {
   final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -91,7 +92,13 @@ Future<bool> confirm(
     builder: (ctx) => AlertDialog(
       scrollable: true,
       title: Text(title),
-      content: Text(body),
+      content: detail == null
+          ? Text(body)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(body), const SizedBox(height: 12), Text(detail)],
+            ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),

@@ -3530,6 +3530,9 @@ class SJa extends S {
   String get firstChatOnline => '送達には双方のアプリが起動し、接続されている必要があります。';
 
   @override
+  String get pendingMessagesRefresh => '一覧を更新';
+
+  @override
   String get pendingMessagesTitle => '送信待ちと失敗したメッセージ';
 
   @override
@@ -4101,6 +4104,9 @@ class SJa extends S {
 
   @override
   String get chatFutureRequestsAllowed => '申請フィルターを解除しました。別のブロックは有効なままです。';
+
+  @override
+  String get moderationBlockRequestTitle => 'この申請者をブロックしますか？';
 
   @override
   String get moderationBlockRequestBody => '現在の申請を断り、この端末で今後の個別メッセージ、友達申請、グループ招待をブロックします。相手には通知されません。';

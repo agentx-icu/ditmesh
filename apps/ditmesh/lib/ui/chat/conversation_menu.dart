@@ -121,13 +121,15 @@ abstract final class ConversationMenu {
       result = MessageActionResult.failure;
     }
     if (!context.mounted) return;
-    showSnack(context, switch ((result, retry)) {
-      (MessageActionResult.success, true) => s.chatRetryQueued,
+    final notice = switch ((result, retry)) {
+      (MessageActionResult.success, true) => null,
       (MessageActionResult.success, false) => s.chatSendCancelled,
       (MessageActionResult.stateChanged, true) => s.chatRetryNotNeeded,
       (MessageActionResult.stateChanged, false) => s.chatCancelTooLate,
       (MessageActionResult.unavailable, _) => s.chatSendControlUnavailable,
       (MessageActionResult.failure, _) => s.chatSendControlFailed,
-    });
+    };
+    // The message row already tracks the result of a successful retry live.
+    if (notice != null) showSnack(context, notice);
   }
 }

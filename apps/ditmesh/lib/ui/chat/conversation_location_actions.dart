@@ -102,7 +102,10 @@ abstract final class ConversationLocationActions {
       final sent = await service.sendText(target.id, location.encode());
       if (!context.mounted || !current()) return;
       LocalMessageSends.forService(service).publish(sent);
-      showSnack(context, context.s.chatLocationSent);
+      if (sent.status == MessageStatus.sent ||
+          sent.status == MessageStatus.delivered) {
+        showSnack(context, s.chatLocationSent);
+      }
     } on Object catch (error) {
       if (context.mounted && current()) {
         showSnack(context, describeChatError(context.s, error));

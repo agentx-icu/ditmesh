@@ -19,6 +19,31 @@ Widget _opener(ChatHarness h, Group group) => Scaffold(
 );
 
 void main() {
+  testWidgets('desktop member details reuse the Chinese group ID term', (
+    tester,
+  ) async {
+    await pumpChat(
+      tester,
+      (h) {
+        final group = h.service.addFakeGroup(
+          Group(
+            id: 'tox_1',
+            name: 'Net 40m',
+            kind: GroupKind.group,
+            chatId: 'E' * 64,
+          ),
+        );
+        return _opener(h, group);
+      },
+      size: kDesktop,
+      locale: const Locale('zh'),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('群聊 ID（64 位十六进制字符）'), findsOneWidget);
+  });
+
   testWidgets('lists every member with the self label and short keys', (
     tester,
   ) async {

@@ -3548,6 +3548,9 @@ class SEs extends S {
   String get firstChatOnline => 'Ambas aplicaciones deben estar abiertas y conectadas para entregar los mensajes.';
 
   @override
+  String get pendingMessagesRefresh => 'Actualizar lista';
+
+  @override
   String get pendingMessagesTitle => 'Mensajes pendientes y fallidos';
 
   @override
@@ -4119,6 +4122,9 @@ class SEs extends S {
 
   @override
   String get chatFutureRequestsAllowed => 'Filtro de solicitudes retirado. Los bloqueos independientes siguen vigentes.';
+
+  @override
+  String get moderationBlockRequestTitle => '¿Bloquear a quien envió esta solicitud?';
 
   @override
   String get moderationBlockRequestBody => 'Se rechazará la solicitud actual y se bloquearán en este equipo los próximos mensajes directos, solicitudes e invitaciones de esta persona. No se le avisará.';
