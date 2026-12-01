@@ -41,8 +41,8 @@ final class DesktopInstance {
       await lock.lock(FileLock.exclusive);
     } on FileSystemException {
       await lock.close();
-      await _notifyOwner(endpoint);
-      return null;
+      if (await _notifyOwner(endpoint)) return null;
+      rethrow;
     }
     ServerSocket? server;
     try {
@@ -64,7 +64,7 @@ final class DesktopInstance {
     }
   }
 
-  static Future<void> _notifyOwner(File endpoint) async {
+  static Future<bool> _notifyOwner(File endpoint) async {
     // A second launch may arrive between the owner's lock and socket setup.
     for (var attempt = 0; attempt < 20; attempt++) {
       Socket? socket;
@@ -88,7 +88,7 @@ final class DesktopInstance {
             .transform(const LineSplitter())
             .first
             .timeout(const Duration(seconds: 2));
-        if (response == 'ok') return;
+        if (response == 'ok') return true;
       } on Object {
         // A stale endpoint is expected during owner replacement after a crash.
       } finally {
@@ -96,6 +96,7 @@ final class DesktopInstance {
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
+    return false;
   }
 
   Future<void> _receiveActivation(Socket socket) async {

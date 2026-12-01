@@ -90,6 +90,9 @@ class SZh extends S {
   String get messageStatusSent => '已发送';
 
   @override
+  String get messageStatusUnconfirmed => '发送结果未确认。再次发送前请向收件人确认。';
+
+  @override
   String get messageStatusFailed => '发送失败';
 
   @override
@@ -114,10 +117,19 @@ class SZh extends S {
   String get errorMessageTooLong => '消息超出单条 Tox 消息的长度上限。';
 
   @override
+  String get errorChatHistoryUnavailable => '聊天记录未能保存。请检查设备存储。';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => '消息可能已经发出，但聊天记录未能保存。请确认后再发。';
+
+  @override
   String get errorUnknown => '出了点问题';
 
   @override
   String get errorTeardownUnconfirmed => '上一个 Tox 会话尚未完全停止。请稍后重试，或重启应用。';
+
+  @override
+  String get errorIdentityDeletionPending => '身份已经移除，本地文件尚待清理。请检查设备存储后重试。';
 
   @override
   String get errorIdentityRecoveryPending => '上一个身份仍在等待恢复。请重启应用重试，或删除身份数据后重新开始。';
@@ -2772,6 +2784,11 @@ class SZh extends S {
   }
 
   @override
+  String backupXUnconfirmedNote(int count) {
+    return '聊天记录备份不包含仍在队列中且送达状态未确认的消息（$count 条）。';
+  }
+
+  @override
   String backupXInvitesNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -4220,6 +4237,9 @@ class SZhHant extends SZh {
   String get messageStatusSent => '已傳送';
 
   @override
+  String get messageStatusUnconfirmed => '傳送結果未確認。再次傳送前請向收件人確認。';
+
+  @override
   String get messageStatusFailed => '傳送失敗';
 
   @override
@@ -4244,10 +4264,19 @@ class SZhHant extends SZh {
   String get errorMessageTooLong => '訊息超出單條 Tox 訊息的長度上限。';
 
   @override
+  String get errorChatHistoryUnavailable => '聊天記錄未能儲存。請檢查裝置儲存空間。';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => '訊息可能已經送出，但聊天記錄未能儲存。請確認後再傳。';
+
+  @override
   String get errorUnknown => '出了點問題';
 
   @override
   String get errorTeardownUnconfirmed => '上一個 Tox 工作階段尚未完全停止。請稍後重試，或重新啟動應用程式。';
+
+  @override
+  String get errorIdentityDeletionPending => '身分已移除，本機檔案仍待清理。請檢查裝置儲存空間後重試。';
 
   @override
   String get errorIdentityRecoveryPending => '上一個身分仍在等待復原。請重新啟動應用程式重試，或刪除身分資料後重新開始。';
@@ -6899,6 +6928,11 @@ class SZhHant extends SZh {
   @override
   String backupXMediaTooLarge(String size) {
     return '太大，無法包含（$size）';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return '聊天記錄備份不包含仍在佇列中且送達狀態未確認的訊息（$count 則）。';
   }
 
   @override

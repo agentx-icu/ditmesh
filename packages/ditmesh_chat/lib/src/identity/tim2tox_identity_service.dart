@@ -53,6 +53,7 @@ class Tim2ToxIdentityService
     implements
         PersistentIdentityService,
         EncryptedBackupService,
+        IdentityBackupAcknowledgement,
         IdentityRestoreRecovery {
   Tim2ToxIdentityService({
     required IdentityPaths paths,
@@ -61,10 +62,12 @@ class Tim2ToxIdentityService
     required PasswordVerifier verifier,
     KeyValueStore? store,
     ChatLogger logger = const SilentChatLogger(),
+    TrainingBackupSource? trainingBackupSource,
   }) : _paths = paths,
        _engine = engine,
        _crypto = crypto,
        _verifier = verifier,
+       _trainingBackupSource = trainingBackupSource,
        _store = store,
        _logger = logger {
     _connSub = _engine.connectionChanges.listen(_onEngineConnection);
@@ -74,6 +77,7 @@ class Tim2ToxIdentityService
   final ChatEngine _engine;
   final ProfileCrypto _crypto;
   final PasswordVerifier _verifier;
+  final TrainingBackupSource? _trainingBackupSource;
   final KeyValueStore? _store;
   final Set<IdentityDataStore> _dataStores = {};
   Future<void> _mutationTail = Future<void>.value();
@@ -246,13 +250,21 @@ class Tim2ToxIdentityService
       bytes = _crypto.decrypt(bytes, password);
     }
     final record = IdentityRecord(
-      toxId: _crypto.extractPublicKey(bytes),
+      toxId: _crypto.extractAddress(bytes),
       displayName: 'ditmesh',
       hasPassword: password != null,
+      backupAcknowledgementRequired: true,
     );
     await record.write(_paths.identityFile);
     return record;
   }
+
+  @override
+  bool get backupAcknowledgementRequired =>
+      _record?.backupAcknowledgementRequired ?? false;
+
+  @override
+  Future<void> acknowledgeBackup() => _saveBackupAcknowledgement(current);
 
   @override
   Future<void> changePassword({String? oldPassword, String? newPassword}) =>

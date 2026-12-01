@@ -51,6 +51,7 @@ class _StartupGateState extends State<StartupGate> {
         message: s.accountStartupInspecting,
       ),
       StartupPhase.opening => StartupSplash(message: s.accountStartupOpening),
+      StartupPhase.onboarding when !termsAccepted => const TermsGatePage(),
       StartupPhase.onboarding => const WelcomePage(),
       StartupPhase.locked => const UnlockPage(),
       StartupPhase.backupRequired => const BackupWizardPage(mandatory: true),
@@ -67,10 +68,7 @@ class _StartupGateState extends State<StartupGate> {
     };
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
-      child: KeyedSubtree(
-        key: ValueKey((phase, phase != StartupPhase.ready || termsAccepted)),
-        child: page,
-      ),
+      child: KeyedSubtree(key: ValueKey((phase, termsAccepted)), child: page),
     );
   }
 }

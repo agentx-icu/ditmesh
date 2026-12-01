@@ -380,6 +380,50 @@ void main() {
       },
     );
 
+    test(
+      'a successful manual retry releases the interrupted guest batch',
+      () async {
+        final installed = Identity(
+          toxId: FakeIdentityService.toxIdForSeed(1),
+          displayName: 'Operator',
+        );
+        identity = FakeIdentityService.withProfile(
+          identity: installed,
+          connectDelay: Duration.zero,
+          dataDirectoryPath: p.join(root.path, 'ids'),
+        );
+        final fault = _GuestStoreWithBlockedDeactivate(
+          root: () async => p.join(root.path, 'guest'),
+        );
+        store = fault;
+        await store.setActive(true);
+        final guestDir = await store.directory();
+        await _writeGuestProgress(guestDir, 6);
+        await File(
+          p.join(guestDir, 'pending-${installed.publicKey}'),
+        ).writeAsString('1', flush: true);
+        fault.blocked = true;
+
+        final c = controller();
+        addTearDown(c.dispose);
+        await c.ensureStarted();
+        expect(c.migrationError, isA<FileSystemException>());
+        expect(c.guestAvailable, isFalse);
+        expect(await store.hasPendingMigration(), isTrue);
+
+        fault.blocked = false;
+        await c.retryMigration();
+
+        expect(c.migrationError, isNull);
+        expect(await store.hasPendingMigration(), isFalse);
+        expect(c.guestAvailable, isTrue);
+        final installedProgress = await FileTrainerStore.inDataDirectory(
+          await identity.dataDirectory(),
+        ).load();
+        expect(installedProgress!.currentLesson, 6);
+      },
+    );
+
     test('a failed migration keeps guest data and can be retried', () async {
       final c = controller();
       await c.ensureStarted();
@@ -506,6 +550,20 @@ void main() {
 
 extension<T> on T {
   R let<R>(R Function(T it) f) => f(this);
+}
+
+final class _GuestStoreWithBlockedDeactivate extends GuestStore {
+  _GuestStoreWithBlockedDeactivate({required super.root});
+
+  bool blocked = false;
+
+  @override
+  Future<void> setActive(bool active) {
+    if (!active && blocked) {
+      throw const FileSystemException('Guest marker removal denied');
+    }
+    return super.setActive(active);
+  }
 }
 
 /// Counts identity inspections (guest resume must not inspect).

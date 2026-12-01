@@ -2,9 +2,49 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ditmesh/desktop/desktop_instance.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'lock contention without an owner reply lets startup report failure',
+    () async {
+      final root = await Directory.systemTemp.createTemp('desktop_no_owner_');
+      final script = File(
+        'test/desktop/helpers/desktop_instance_probe.dart',
+      ).absolute.path;
+      final holder = await Process.start('dart', [
+        script,
+        root.path,
+        '--lock-only',
+      ]);
+      final lines = StreamIterator(
+        holder.stdout.transform(utf8.decoder).transform(const LineSplitter()),
+      );
+      try {
+        expect(
+          await lines.moveNext().timeout(const Duration(seconds: 10)),
+          isTrue,
+        );
+        expect(lines.current, 'locked');
+        await expectLater(
+          DesktopInstance.acquire(root),
+          throwsA(isA<FileSystemException>()),
+        );
+        holder.stdin.writeln('close');
+        expect(await holder.exitCode, 0);
+        final recovered = await DesktopInstance.acquire(root);
+        expect(recovered, isNotNull);
+        await recovered!.close();
+      } finally {
+        holder.kill();
+        await holder.exitCode;
+        await lines.cancel();
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
   test(
     'second process activates owner; crash releases ownership',
     () async {

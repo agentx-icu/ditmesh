@@ -1,6 +1,16 @@
 part of 'tim2tox_identity_service.dart';
 
 extension _IdentityProfile on Tim2ToxIdentityService {
+  Future<void> _saveBackupAcknowledgement(Identity? owner) =>
+      _runMutation(() async {
+        if (!identical(owner, current)) return;
+        final record = _requireRecord();
+        if (!record.backupAcknowledgementRequired) return;
+        final updated = record.copyWith(backupAcknowledgementRequired: false);
+        await updated.write(_paths.identityFile);
+        _record = updated;
+      });
+
   Future<Identity> _create(String displayName, String? password) async {
     if (!await _recoverInterruptedImport()) {
       // Installing a new root here would hide the waiting identity for
@@ -24,6 +34,11 @@ extension _IdentityProfile on Tim2ToxIdentityService {
     // A zombie instance from an earlier unconfirmed teardown could still
     // write into the very directory the new profile is minted in.
     _requireTeardownConfirmed();
+    if (await Directory(_paths.root).exists()) {
+      // There is no readable profile for this tree. Never start a new
+      // identity with the remnants of an interrupted creation or removal.
+      await _paths.deleteAll();
+    }
     String? createdId;
     try {
       await _paths.ensureDirectories();
@@ -40,6 +55,7 @@ extension _IdentityProfile on Tim2ToxIdentityService {
         toxId: toxId,
         displayName: name,
         hasPassword: protected,
+        backupAcknowledgementRequired: true,
       );
       if (protected) {
         final file = File(_paths.profileFile);

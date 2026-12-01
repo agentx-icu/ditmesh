@@ -105,6 +105,10 @@ class MessageMapper {
         return api.MessageStatus.cancelled;
       case OfflineSendControl.failed when !m.isReceived && !m.isRead:
         return api.MessageStatus.failed;
+      case OfflineSendControl.dispatchUncertain:
+        return m.isReceived || m.isRead
+            ? api.MessageStatus.delivered
+            : api.MessageStatus.unconfirmed;
     }
     if (!m.isFailed &&
         !m.isReceived &&

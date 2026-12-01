@@ -19,6 +19,7 @@ class IdentityRecord {
     required this.displayName,
     this.statusMessage = '',
     this.hasPassword = false,
+    this.backupAcknowledgementRequired = false,
   });
 
   final String toxId;
@@ -28,6 +29,7 @@ class IdentityRecord {
   /// Mirror of the password verifier's state, so `inspect()` can answer
   /// `locked` even when the secure store is temporarily unreadable.
   final bool hasPassword;
+  final bool backupAcknowledgementRequired;
 
   Identity toIdentity() => Identity(
     toxId: toxId,
@@ -41,11 +43,14 @@ class IdentityRecord {
     String? displayName,
     String? statusMessage,
     bool? hasPassword,
+    bool? backupAcknowledgementRequired,
   }) => IdentityRecord(
     toxId: toxId ?? this.toxId,
     displayName: displayName ?? this.displayName,
     statusMessage: statusMessage ?? this.statusMessage,
     hasPassword: hasPassword ?? this.hasPassword,
+    backupAcknowledgementRequired:
+        backupAcknowledgementRequired ?? this.backupAcknowledgementRequired,
   );
 
   Map<String, Object?> toJson() => {
@@ -54,6 +59,7 @@ class IdentityRecord {
     'displayName': displayName,
     'statusMessage': statusMessage,
     'hasPassword': hasPassword,
+    if (backupAcknowledgementRequired) 'backupAcknowledgementRequired': true,
   };
 
   static IdentityRecord? fromJson(Object? json) {
@@ -71,8 +77,10 @@ class IdentityRecord {
     if (toxId is! String || toxId.isEmpty || name is! String) return null;
     final status = json['statusMessage'];
     final protected = json['hasPassword'];
+    final backupRequired = json['backupAcknowledgementRequired'];
     if (status != null && status is! String ||
-        protected != null && protected is! bool) {
+        protected != null && protected is! bool ||
+        backupRequired != null && backupRequired is! bool) {
       return null;
     }
     return IdentityRecord(
@@ -80,6 +88,7 @@ class IdentityRecord {
       displayName: name,
       statusMessage: status as String? ?? '',
       hasPassword: protected as bool? ?? false,
+      backupAcknowledgementRequired: backupRequired as bool? ?? false,
     );
   }
 

@@ -23,8 +23,12 @@ class _RecordingExclusion implements BackupExclusion {
 }
 
 class _ThrowingExclusion implements BackupExclusion {
+  bool unavailable = true;
+
   @override
-  Future<void> exclude(String path) => throw StateError('boom');
+  Future<void> exclude(String path) async {
+    if (unavailable) throw StateError('Could not exclude identity container');
+  }
 }
 
 class _Logs implements ChatLogger {
@@ -64,19 +68,25 @@ void main() {
       expect(calls.single.arguments, '/x/ditmesh');
     });
 
-    test('a native error is logged, not thrown', () async {
+    test('a native refusal is logged and passed back to the caller', () async {
       messenger.setMockMethodCallHandler(channel, (call) async {
         throw PlatformException(code: 'SET_FAILED', message: 'nope');
       });
       final logs = _Logs();
-      await MethodChannelBackupExclusion(logger: logs).exclude('/x');
+      await expectLater(
+        MethodChannelBackupExclusion(logger: logs).exclude('/x'),
+        throwsA(isA<PlatformException>()),
+      );
       expect(logs.records.single.level, ChatLogLevel.error);
       expect(logs.records.single.error, isA<PlatformException>());
     });
 
-    test('a missing native handler is logged, not thrown', () async {
+    test('a missing native handler cannot confirm backup exclusion', () async {
       final logs = _Logs();
-      await MethodChannelBackupExclusion(logger: logs).exclude('/x');
+      await expectLater(
+        MethodChannelBackupExclusion(logger: logs).exclude('/x'),
+        throwsA(isA<MissingPluginException>()),
+      );
       expect(logs.records.single.error, isA<MissingPluginException>());
     });
   });
@@ -99,26 +109,33 @@ void main() {
   });
 
   group('IdentityPaths', () {
-    test('ensureDirectories excludes the existing parent of the root', () async {
-      final exclusion = _RecordingExclusion();
-      final paths = IdentityPaths(
-        p.join(tempRoot.path, 'ditmesh', 'identity'),
-        backupExclusion: exclusion,
-      );
-      expect(paths.backupExclusionRoot, p.join(tempRoot.path, 'ditmesh'));
-      await paths.ensureDirectories();
-      expect(exclusion.paths, [p.join(tempRoot.path, 'ditmesh')]);
-      expect(exclusion.existed, [isTrue]);
-    });
+    test(
+      'ensureDirectories excludes the existing parent of the root',
+      () async {
+        final exclusion = _RecordingExclusion();
+        final paths = IdentityPaths(
+          p.join(tempRoot.path, 'ditmesh', 'identity'),
+          backupExclusion: exclusion,
+        );
+        expect(paths.backupExclusionRoot, p.join(tempRoot.path, 'ditmesh'));
+        await paths.ensureDirectories();
+        expect(exclusion.paths, [p.join(tempRoot.path, 'ditmesh')]);
+        expect(exclusion.existed, [isTrue]);
+      },
+    );
 
-    test('an exclusion failure does not fail ensureDirectories', () async {
-      final paths = IdentityPaths(
-        p.join(tempRoot.path, 'ditmesh', 'identity'),
-        backupExclusion: _ThrowingExclusion(),
-      );
-      await paths.ensureDirectories();
-      expect(Directory(paths.profileDirectory).existsSync(), isTrue);
-    });
+    test(
+      'an exclusion failure stops creation before the identity root exists',
+      () async {
+        final paths = IdentityPaths(
+          p.join(tempRoot.path, 'ditmesh', 'identity'),
+          backupExclusion: _ThrowingExclusion(),
+        );
+        await expectLater(paths.ensureDirectories(), throwsStateError);
+        expect(Directory(paths.backupExclusionRoot).existsSync(), isTrue);
+        expect(Directory(paths.root).existsSync(), isFalse);
+      },
+    );
 
     test('the default (tests, desktop) excludes nothing', () async {
       final paths = IdentityPaths(p.join(tempRoot.path, 'identity'));
@@ -154,7 +171,7 @@ void main() {
     // Existing installs are covered by inspect (startup, any state) and on
     // connect: Tim2ToxEngine.start runs ensureDirectories (the fake engine
     // does not, so that path is not asserted).
-    test('inspect excludes an existing locked identity (upgrade)', () async {
+    test('inspect excludes an existing locked identity', () async {
       // Installed before the exclusion: no recording exclusion yet.
       final old = newService(
         IdentityPaths(p.join(tempRoot.path, 'ditmesh', 'identity')),
@@ -192,22 +209,58 @@ void main() {
       await svc.dispose();
     });
 
-    test('inspect excludes an existing container without an identity', () async {
-      Directory(paths.backupExclusionRoot).createSync(recursive: true);
-      final svc = newService(paths);
-      expect(await svc.inspect(), IdentityState.none);
-      expect(exclusion.paths, [paths.backupExclusionRoot]);
-      await svc.dispose();
-    });
+    test(
+      'inspect excludes an existing container without an identity',
+      () async {
+        Directory(paths.backupExclusionRoot).createSync(recursive: true);
+        final svc = newService(paths);
+        expect(await svc.inspect(), IdentityState.none);
+        expect(exclusion.paths, [paths.backupExclusionRoot]);
+        await svc.dispose();
+      },
+    );
 
-    test('an exclusion failure does not fail inspect', () async {
-      Directory(paths.backupExclusionRoot).createSync(recursive: true);
-      final svc = newService(
-        IdentityPaths(paths.root, backupExclusion: _ThrowingExclusion()),
-      );
-      expect(await svc.inspect(), IdentityState.none);
-      await svc.dispose();
-    });
+    test(
+      'inspect retries a failed exclusion before reporting identity state',
+      () async {
+        Directory(paths.backupExclusionRoot).createSync(recursive: true);
+        final unavailable = _ThrowingExclusion();
+        final svc = newService(
+          IdentityPaths(paths.root, backupExclusion: unavailable),
+        );
+        await expectLater(svc.inspect(), throwsStateError);
+        unavailable.unavailable = false;
+        expect(await svc.inspect(), IdentityState.none);
+        await svc.dispose();
+      },
+    );
+
+    test(
+      'create and restore cannot expose an identity without exclusion',
+      () async {
+        final source = newService(
+          IdentityPaths(p.join(tempRoot.path, 'source', 'identity')),
+        );
+        await source.create(displayName: 'DL1ABC');
+        final bytes = await source.exportBackup();
+        await source.dispose();
+        final unavailable = _ThrowingExclusion();
+        final svc = newService(
+          IdentityPaths(paths.root, backupExclusion: unavailable),
+        );
+        await expectLater(svc.create(displayName: 'W1AW'), throwsStateError);
+        await expectLater(svc.importBackup(bytes), throwsStateError);
+        expect(svc.current, isNull);
+        expect(paths.profileExists, isFalse);
+        expect(await paths.importStages(), isEmpty);
+
+        unavailable.unavailable = false;
+        final restored = await svc.importBackup(bytes);
+        expect(restored.displayName, 'DL1ABC');
+        expect(paths.profileExists, isTrue);
+        await svc.dispose();
+      },
+    );
 
     test('create excludes the identity container', () async {
       final svc = newService(paths);
@@ -232,9 +285,9 @@ void main() {
       expect(exclusion.existed.first, isTrue);
       // The staging directory lived inside the excluded container and is gone.
       expect(
-        Directory(paths.backupExclusionRoot)
-            .listSync()
-            .map((e) => p.basename(e.path)),
+        Directory(
+          paths.backupExclusionRoot,
+        ).listSync().map((e) => p.basename(e.path)),
         ['identity'],
       );
       await restored.dispose();

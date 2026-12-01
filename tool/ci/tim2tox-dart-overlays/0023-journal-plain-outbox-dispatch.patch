@@ -1,0 +1,242 @@
+--- a/lib/utils/offline_message_queue_persistence.dart
++++ b/lib/utils/offline_message_queue_persistence.dart
+@@ -56,6 +56,10 @@
+   /// durably says failed (or a receipt proved it delivered after all).
+   static const String failed = 'failed';
+
++  /// A plain transport attempt may have happened. Never dispatch it again
++  /// automatically without proof from the original process.
++  static const String dispatchUncertain = 'dispatchUncertain';
++
+   /// Whether a drain may hand an item with [control] to transport.
+   static bool dispatchable(String? control) =>
+       control == null || control == retry;
+@@ -380,6 +384,12 @@
+     });
+   }
+
++  /// A transport reservation must survive fallback to the backup as well.
++  Future<void> syncRecoveryCopy() => _runSerialized(() async {
++    final file = await _getQueueFile();
++    await _OfflineMessageQueueFileStore(file).publishPrimaryToBackup();
++  });
++
+   /// Clear all messages from the queue while keeping the queue file as `{}`.
+   Future<void> clearQueue() {
+     return _runSerialized(() async {
+--- a/lib/service/ffi_chat_service.dart
++++ b/lib/service/ffi_chat_service.dart
+@@ -11690,6 +11690,14 @@
+       // See the C2C drain: set once the send succeeded, before the removal.
+       var sent = false;
+       final scope = _messageHistoryPersistence.receiptScope(groupId);
++      final stored = publishTextAfterHistoryCommit
++          ? await _reservePlainDispatch(storageKey, item)
++          : item;
++      if (stored == null) break;
++      if (!scope.isCurrent || _sessionClosed || _pollDisposed || !_canSendGroup(groupId)) {
++        await _requeueRefusedPlainDispatch(storageKey, stored, item);
++        break;
++      }
+       try {
+         _sendGroupTextByKindChecked(groupId, item.text, item.contentKind);
+         sent = true;
+@@ -11740,7 +11748,7 @@
+         // #25 Option B: durably clear the queue entry NOW (after send, before
+         // the history reconcile) so a crash can't make the next drain re-send.
+         // Same reorder as the C2C drain paths.
+-        await _offlineQueuePersistence.removeItem(storageKey, item);
++        await _offlineQueuePersistence.removeItem(storageKey, stored);
+         // #28 / #25 Property 5 (group): the send succeeded AND the queue entry
+         // is durably gone. Any throw past here is a post-dispatch reconcile
+         // failure, NOT a send failure — the catch must not mark it failed or
+@@ -11757,6 +11765,7 @@
+         history = _historyById[groupId];
+         await Future.delayed(const Duration(milliseconds: 100));
+       } on _InvalidTextTransportPayload catch (e, stackTrace) {
++        await _requeueRefusedPlainDispatch(storageKey, stored, item);
+         _logger?.logError(
+             '[FfiChatService] _sendPendingGroupMessages: invalid queued text '
+             'for group $groupId; leaving queue item pending',
+@@ -11773,6 +11782,7 @@
+               stackTrace);
+           continue;
+         }
++        await _requeueRefusedPlainDispatch(storageKey, stored, item);
+         _logger?.logError(
+             '[FfiChatService] _sendPendingGroupMessages: native send failed '
+             'for group $groupId; leaving queue item pending',
+@@ -11809,7 +11819,7 @@
+               e,
+               stackTrace);
+           try {
+-            await _offlineQueuePersistence.removeItem(storageKey, item);
++            await _offlineQueuePersistence.removeItem(storageKey, stored);
+           } catch (_) {}
+           await _reconcileSentItem(groupId, history, item);
+           continue;
+@@ -11818,6 +11828,7 @@
+             '[FfiChatService] _sendPendingGroupMessages: drain failed for group $groupId',
+             e,
+             stackTrace);
++        if (stored != item) break;
+         if (!await _commitDrainFailure(storageKey, groupId, history, item,
+             isFile: false)) {
+           break;
+@@ -13048,6 +13059,41 @@
+     } catch (_) {}
+   }
+
++  Future<OfflineMessageItem?> _reservePlainDispatch(
++      String key, OfflineMessageItem item) async {
++    final reserved = (
++      kind: item.kind,
++      text: item.text,
++      filePath: item.filePath,
++      fileName: item.fileName,
++      timestamp: item.timestamp,
++      msgID: item.msgID,
++      cloudCustomData: item.cloudCustomData,
++      contentKind: item.contentKind,
++      control: OfflineSendControl.dispatchUncertain,
++    );
++    try {
++      if (!await _offlineQueuePersistence.replaceItem(key, item, reserved)) {
++        return null;
++      }
++      await _offlineQueuePersistence.syncRecoveryCopy();
++      return reserved;
++    } on Object catch (error, stack) {
++      _logger?.logError('Could not reserve queued text dispatch', error, stack);
++      return null;
++    }
++  }
++
++  Future<void> _requeueRefusedPlainDispatch(
++      String key, OfflineMessageItem reserved, OfflineMessageItem original) async {
++    if (reserved == original) return;
++    try {
++      await _offlineQueuePersistence.replaceItem(key, reserved, original);
++    } on Object catch (error, stack) {
++      _logger?.logError('Could not requeue refused text dispatch', error, stack);
++    }
++  }
++
+   /// Makes the row of a cancelled / failed tombstone say so durably, then
+   /// removes the tombstone. Delivery proof beats a failed tombstone (the row
+   /// stays delivered). The tombstone stays when the row is absent or the
+@@ -13063,6 +13109,8 @@
+     if (!_getOfflineQueue(storageKey).contains(item)) return;
+     final id = item.msgID;
+     final hasId = id != null && id.isNotEmpty;
++    if (item.control == OfflineSendControl.dispatchUncertain &&
++        !_dispatchedSends.contains(id)) return;
+     if (hasId && !owner && _sendControlOps.contains(id)) return;
+     final at = history == null ? -1 : _tombstoneRowIndex(history, item);
+     if (at < 0) {
+@@ -13529,6 +13577,13 @@
+       // that follows throws: the message is out, so it must never be marked
+       // failed.
+       var sent = false;
++      var stored = item;
++      Future<bool> reserve() async {
++        final reserved = await _reservePlainDispatch(storageKey, item);
++        if (reserved == null) return false;
++        stored = reserved;
++        return true;
++      }
+       try {
+         // The queue entry is removed INSIDE the drain, right after the FFI send
+         // succeeds and before the history reconcile (via onDispatched) —
+@@ -13536,7 +13591,7 @@
+         Future<void> remover() async {
+           _markDispatched(item);
+           sent = true;
+-          await _offlineQueuePersistence.removeItem(storageKey, item);
++          await _offlineQueuePersistence.removeItem(storageKey, stored);
+           dispatched = true;
+         }
+
+@@ -13545,6 +13600,7 @@
+               onDispatched: remover);
+         } else if (item.text.isNotEmpty) {
+           await _drainTextItem(normalizedPeerId, history, item,
++              beforePlainDispatch: publishTextAfterHistoryCommit ? reserve : null,
+               onDispatched: remover);
+         } else {
+           // Degenerate empty item (no text, no file): nothing to send — just
+@@ -13553,6 +13609,7 @@
+         }
+         await Future.delayed(const Duration(milliseconds: 100));
+       } on _OfflineDuringDrain {
++        await _requeueRefusedPlainDispatch(storageKey, stored, item);
+         // Friend disconnected again before/during this item's send. Leave
+         // the queue item AND the pending bubble untouched so the next
+         // online transition retries. Abort the rest of the loop since the
+@@ -13561,6 +13618,7 @@
+             '[FfiChatService] _sendPendingMessages: friend $normalizedPeerId went offline mid-drain; ${messagesToSend.length - messagesToSend.indexOf(item)} item(s) kept in queue');
+         break;
+       } on _InvalidTextTransportPayload catch (e, stackTrace) {
++        await _requeueRefusedPlainDispatch(storageKey, stored, item);
+         _logger?.logError(
+             '[FfiChatService] _sendPendingMessages: invalid queued text '
+             'for $normalizedPeerId; leaving queue item pending',
+@@ -13578,6 +13636,7 @@
+               stackTrace);
+           continue;
+         }
++        await _requeueRefusedPlainDispatch(storageKey, stored, item);
+         _logger?.logError(
+             '[FfiChatService] _sendPendingMessages: native send failed '
+             'for text item; leaving queue item pending',
+@@ -13608,7 +13667,7 @@
+               e,
+               stackTrace);
+           try {
+-            await _offlineQueuePersistence.removeItem(storageKey, item);
++            await _offlineQueuePersistence.removeItem(storageKey, stored);
+           } catch (_) {}
+           await _reconcileSentItem(normalizedPeerId, history, item);
+           continue;
+@@ -13620,6 +13679,7 @@
+         // One drain attempt per online transition: a real failure (not
+         // offline-during-drain) leaves the queue once the row durably says
+         // failed. Without a loaded row the item stays for the next transition.
++        if (stored != item) break;
+         if (!await _commitDrainFailure(storageKey, historyKey, history, item,
+             isFile: isFile)) {
+           break;
+@@ -13642,7 +13702,8 @@
+   // delivered on reload). No message-loss mode.
+   Future<void> _drainTextItem(String normalizedPeerId,
+       List<ChatMessage>? history, OfflineMessageItem item,
+-      {Future<void> Function()? onDispatched}) async {
++      {Future<bool> Function()? beforePlainDispatch,
++      Future<void> Function()? onDispatched}) async {
+     // The drain trigger was an offline→online transition, but the friend
+     // can flip back to offline before we reach this item. Pre-check the
+     // cached online status (refreshed by the same getFriendList poll that
+@@ -13671,6 +13732,13 @@
+     }
+     if (_sessionClosed || _pollDisposed || _sessionEpoch != extensionEpoch) {
+       throw const _OfflineDuringDrain();
++    }
++    if (extensionId == null && beforePlainDispatch != null) {
++      if (!await beforePlainDispatch() ||
++          _sessionClosed || _pollDisposed || _sessionEpoch != extensionEpoch ||
++          _friendOnlineStatus[normalizedPeerId] == 'offline') {
++        throw const _OfflineDuringDrain();
++      }
+     }
+     final alias = extensionId ?? _sendC2cTextByKindCheckedEx(
+       normalizedPeerId, item.text, item.contentKind,
+@@ -13921,7 +13989,8 @@
+         if (item.kind != 'text' ||
+             item.text.isEmpty ||
+             (item.filePath?.isNotEmpty ?? false) ||
+-            !OfflineSendControl.dispatchable(item.control)) {
++            (!OfflineSendControl.dispatchable(item.control) &&
++                item.control != OfflineSendControl.dispatchUncertain)) {
+           continue;
+         }
+         var id = item.msgID;

@@ -1,5 +1,10 @@
 part of 'tim2tox_identity_service.dart';
 
+const _deletionCleanupPending = ChatException(
+  'identity_deletion_pending',
+  'The identity was removed and its on-disk cleanup is pending',
+);
+
 /// Recovery from a restore the process did not survive, and the guard that
 /// keeps the profile tree untouched while a native teardown is unconfirmed.
 ///
@@ -10,33 +15,60 @@ part of 'tim2tox_identity_service.dart';
 extension _IdentityRecovery on Tim2ToxIdentityService {
   Future<void> _deleteIdentity() async {
     _opened = null;
+    if (await _finishCommittedDeletion()) return;
     final authenticated = _record;
-    final record =
-        authenticated ?? await IdentityRecord.read(_paths.identityFile);
     final password = _sessionPassword;
     try {
       await _prepareForReplacement();
       await _disconnectImpl();
       _requireTeardownConfirmed();
-      Future<void> removeFiles() async {
-        if (record != null) await _clearPreferences(record.toxId);
-        await _paths.deleteAll();
-        _recoveryBlocked = false;
-        _forgetIdentity();
+      final saved = await IdentityRecord.read(_paths.identityFile);
+      if (authenticated != null && saved?.toxId != authenticated.toxId) {
+        // The owner must travel with the detached tree, even if its metadata
+        // went missing after this session was authenticated.
+        await authenticated.write(_paths.identityFile);
       }
-
-      if (record == null) {
-        await removeFiles();
-      } else {
-        await _verifier.replacePassword(record.toxId, null, removeFiles);
-      }
-    } catch (_) {
+      await _paths.commitDeletion();
+    } on Object catch (error, stack) {
       _restoreAuthentication(
         _paths.profileExists ? authenticated : null,
         password,
       );
-      rethrow;
+      Error.throwWithStackTrace(error, stack);
     }
+    // Only the detached tree authorizes external cleanup. Its identity record
+    // stays available for a cold start until all external writes have finished.
+    if (await _finishCommittedDeletion()) return;
+    _recoveryBlocked = false;
+    _forgetIdentity();
+  }
+
+  Future<bool> _finishCommittedDeletion() async {
+    if (!await _paths.deletionCommitted) return false;
+    try {
+      _requireTeardownConfirmed();
+      final record = await IdentityRecord.read(_paths.deletedIdentityFile);
+      if (record != null && ToxAddress.isValid(record.toxId)) {
+        await _clearPreferences(record.toxId);
+        final publicKey = record.toIdentity().publicKey;
+        for (final store in _dataStores.whereType<IdentityDeletionStore>()) {
+          await store.clearForIdentityDeletion(publicKey);
+        }
+        await _verifier.removePassword(record.toxId);
+      }
+      await _paths.finishDeletion();
+    } on Object catch (error, stack) {
+      _logger.error(
+        '[Identity] could not clean up deleted identity',
+        error,
+        stack,
+      );
+      _blockRestoreAccess();
+      throw _deletionCleanupPending;
+    }
+    _recoveryBlocked = false;
+    _forgetIdentity();
+    return true;
   }
 
   void _restoreAuthentication(IdentityRecord? authenticated, String? password) {
@@ -62,6 +94,7 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
   /// `inspect` / `open` / `unlock` then report no identity as before (the
   /// next start retries), but `create` must not install a new root over it.
   Future<bool> _recoverInterruptedImport({bool requireCleanup = false}) async {
+    if (await _finishCommittedDeletion()) return true;
     await _recoverJournaledImports(requireCleanup: requireCleanup);
     if (_paths.profileExists) return true;
     final List<Directory> stages;

@@ -37,8 +37,7 @@ void main() {
       final S s = lookupS(parseShotLocale(locale));
       final scratch = await Directory.systemTemp.createTemp('ditmesh_shots_');
       addTearDown(() => scratch.delete(recursive: true));
-      // The seeded identity has accepted the community guidelines (the
-      // onboarding walk stops at the backup wizard, before the gate).
+      // Capture the welcome page after it is unlocked by the guidelines.
       KeyValueStore localeStore() => InMemoryKeyValueStore({
         LocaleController.storageKey: locale,
         AppSettings.termsKey: '$kTermsVersion',

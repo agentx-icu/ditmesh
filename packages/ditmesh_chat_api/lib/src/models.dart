@@ -15,6 +15,10 @@ enum MessageStatus {
   /// Confirmed received by the peer, or at least one group member. Neither
   /// read nor listened; local transport acceptance alone is only [sent].
   delivered,
+
+  /// After an interrupted native transport attempt, automatic replay would
+  /// risk sending the message twice.
+  unconfirmed,
   failed,
   received,
 

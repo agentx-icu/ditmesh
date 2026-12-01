@@ -461,7 +461,7 @@ void main() {
           text: 'CQ $i',
         );
       }
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await engineService.messageHistoryPersistence.flushPendingSaves();
     }
 
     test(

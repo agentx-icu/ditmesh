@@ -52,6 +52,7 @@ final class BackupInventory {
     required this.pendingMessages,
     required this.queuedInvites,
     required this.profileHasPassword,
+    this.unconfirmedMessages = 0,
   });
 
   /// Size per category present on this device (absent: nothing to back up).
@@ -59,6 +60,9 @@ final class BackupInventory {
 
   /// Messages in the durable outbox right now.
   final int pendingMessages;
+
+  /// Queued messages with unconfirmed delivery, excluded from the backup.
+  final int unconfirmedMessages;
 
   /// Group invitations queued for offline friends; never carried over.
   final int queuedInvites;

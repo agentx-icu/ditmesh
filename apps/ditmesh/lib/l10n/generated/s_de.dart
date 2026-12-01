@@ -90,6 +90,9 @@ class SDe extends S {
   String get messageStatusSent => 'Gesendet';
 
   @override
+  String get messageStatusUnconfirmed => 'Senden unbestätigt. Frage vor dem erneuten Senden beim Empfänger nach.';
+
+  @override
   String get messageStatusFailed => 'Senden fehlgeschlagen';
 
   @override
@@ -114,10 +117,19 @@ class SDe extends S {
   String get errorMessageTooLong => 'Der Text ist zu lang für eine einzelne Tox-Nachricht.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Der Chatverlauf konnte nicht gespeichert werden. Prüfe den Gerätespeicher.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Die Nachricht wurde möglicherweise gesendet, aber der Verlauf konnte nicht gespeichert werden. Prüfe dies vor dem erneuten Senden.';
+
+  @override
   String get errorUnknown => 'Ein Fehler ist aufgetreten';
 
   @override
   String get errorTeardownUnconfirmed => 'Die vorherige Tox-Sitzung wurde noch nicht vollständig beendet. Versuche es gleich noch einmal oder starte die App neu.';
+
+  @override
+  String get errorIdentityDeletionPending => 'Die Identität wurde entfernt. Lokale Dateien müssen noch bereinigt werden. Prüfe den Gerätespeicher und versuche es erneut.';
 
   @override
   String get errorIdentityRecoveryPending => 'Eine frühere Identität wartet noch auf die Wiederherstellung. Starte die App neu, um es erneut zu versuchen, oder lösche die Identitätsdaten, um neu zu beginnen.';
@@ -2778,6 +2790,11 @@ class SDe extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return 'Zu groß zum Einschließen ($size)';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return 'Der Chatverlauf enthält keine Nachrichten aus der Warteschlange, deren Zustellung nicht bestätigt ist ($count).';
   }
 
   @override

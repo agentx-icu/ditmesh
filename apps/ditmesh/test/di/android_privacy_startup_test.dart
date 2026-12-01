@@ -11,6 +11,7 @@ import 'package:ditmesh/startup/startup_screens.dart';
 import 'package:ditmesh/ui/account/account_routes.dart';
 import 'package:ditmesh/ui/account/welcome_page.dart';
 import 'package:ditmesh/ui/learn/settings/training_settings_entry.dart';
+import 'package:ditmesh/ui/moderation/terms_gate_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +127,13 @@ void main() {
     expect(prepareCalls, 1);
 
     backend.complete(FakeBackendFactory());
+    await tester.pumpAndSettle();
+    expect(find.byType(TermsGatePage), findsOneWidget);
+    expect(find.byType(TrainingSettingsEntry), findsNothing);
+
+    final agree = find.byKey(const ValueKey('terms-agree'));
+    await tester.ensureVisible(agree);
+    await tester.tap(agree);
     await tester.pumpAndSettle();
     expect(find.byType(WelcomePage), findsOneWidget);
     expect(find.byType(TrainingSettingsEntry), findsNothing);

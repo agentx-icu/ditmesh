@@ -793,6 +793,11 @@ jobs:
           grep -c '\.so' "$tmp/zipalign.log" | xargs -I{} echo "zipalign checked {} library entries"
           [[ $bad -eq 0 ]] || exit 1
           echo "every 64-bit library is 16 KB aligned and the APK is zip-aligned for 16 KB"
+      - name: Set up pinned bundletool for AAB delivery verification
+        run: |
+          curl -fL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$RUNNER_TEMP/bundletool.jar"
+          echo 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  '"$RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          echo "DITMESH_BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
       - name: Package (.apk, .aab)
         env:
           DITMESH_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -817,6 +822,7 @@ jobs:
           path: |
             build/release-symbols/android
             build/dart-symbols/android-*
+            build/evidence/android-bundle-delivery.json
           if-no-files-found: error
           retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && '14' || github.event_name == 'workflow_dispatch' && '14' || '3' }}
 
@@ -957,6 +963,9 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"
+          release_id="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')"
+          [[ "$release_id" =~ ^[0-9]+$ ]] || { echo "Release draft no longer available" >&2; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > "$RUNNER_TEMP/release.json"
           python3 tool/release_manifest.py build --repository "$GITHUB_REPOSITORY" --input "$RUNNER_TEMP/release.json" --output "$RUNNER_TEMP/release-manifest.json"
           gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/release-manifest.json" --clobber --repo "$GITHUB_REPOSITORY"

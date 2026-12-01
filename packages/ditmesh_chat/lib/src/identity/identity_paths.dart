@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../util/posix_permissions.dart';
+import '../util/posix_fsync.dart';
 import '../logging/chat_logger.dart';
 import 'backup_exclusion.dart';
 
@@ -76,7 +77,7 @@ class IdentityPaths {
   /// its parent (where import staging lives) are made owner-only first, so
   /// nothing below them is ever reachable by other local accounts.
   Future<void> ensureDirectories() async {
-    await PosixPermissions.createPrivateDirectory(p.dirname(root));
+    await excludeFromBackup();
     await PosixPermissions.createPrivateDirectory(root);
     for (final dir in [
       profileDirectory,
@@ -88,34 +89,21 @@ class IdentityPaths {
     ]) {
       await Directory(dir).create(recursive: true);
     }
-    await excludeFromBackup();
   }
 
-  /// Creates [backupExclusionRoot] if needed and excludes it from backup.
-  /// Never throws; called on every [ensureDirectories] (cheap, idempotent)
-  /// so an existing install and a recreated tree are both covered.
+  /// Prepares the existing or new parent before sensitive files can be written
+  /// to the identity root or a restore staging directory.
   Future<void> excludeFromBackup() async {
-    try {
-      await Directory(backupExclusionRoot).create(recursive: true);
-      await backupExclusion.exclude(backupExclusionRoot);
-    } on Object {
-      // BackupExclusion implementations log their own failures; a missing
-      // flag must not block the identity.
-    }
+    await PosixPermissions.createPrivateDirectory(backupExclusionRoot);
+    await backupExclusion.exclude(backupExclusionRoot);
   }
 
   /// Excludes [backupExclusionRoot] only if it already exists; creates
-  /// nothing. Run at startup (`inspect`) so an identity installed before the
-  /// exclusion existed is covered even if it stays locked and never reaches
-  /// [ensureDirectories]. Returns whether the exclusion was attempted.
-  /// Never throws.
+  /// nothing. Run at startup even when the identity is locked. An unsuccessful
+  /// exclusion leaves startup able to retry the next time identity is inspected.
   Future<bool> excludeExistingFromBackup() async {
-    try {
-      if (!await Directory(backupExclusionRoot).exists()) return false;
-      await backupExclusion.exclude(backupExclusionRoot);
-    } on Object {
-      // See [excludeFromBackup].
-    }
+    if (!await Directory(backupExclusionRoot).exists()) return false;
+    await backupExclusion.exclude(backupExclusionRoot);
     return true;
   }
 
@@ -126,13 +114,41 @@ class IdentityPaths {
   /// previous identity as its only recovery copy.
   static const String importStagePrefix = '.ditmesh-import-';
 
-  /// Deletes the whole identity tree, and any import staging directory next
-  /// to it (they hold an older copy of this identity). Irreversible.
-  Future<void> deleteAll() async {
-    await deleteRoot();
+  Directory get _deletion => Directory('$root.deleting');
+
+  String get deletedIdentityFile => p.join(_deletion.path, 'identity.json');
+
+  Future<bool> get deletionCommitted => _deletion.exists();
+
+  /// Commits logical removal with a same-filesystem rename. The detached
+  /// tree also marks the old restore stages as belonging to the deletion.
+  Future<void> commitDeletion() async {
+    final current = Directory(root);
+    if (await current.exists()) {
+      await current.rename(_deletion.path);
+    } else if ((await importStages()).isNotEmpty) {
+      await _deletion.create();
+    }
+    PosixDirectorySync.sync(current.parent.path);
+  }
+
+  /// Remove restore copies before removing the commit marker. An interrupted
+  /// cleanup can therefore never make one of those copies recoverable.
+  Future<void> finishDeletion() async {
+    if (!await deletionCommitted) return;
     for (final stage in await importStages()) {
       await stage.delete(recursive: true);
     }
+    PosixDirectorySync.sync(_deletion.parent.path);
+    await _deletion.delete(recursive: true);
+    PosixDirectorySync.sync(_deletion.parent.path);
+  }
+
+  /// Deletes the whole identity tree, and any import staging directory next
+  /// to it (they hold an older copy of this identity). Irreversible.
+  Future<void> deleteAll() async {
+    if (!await deletionCommitted) await commitDeletion();
+    await finishDeletion();
   }
 
   /// Deletes [root] only; import staging next to it is left alone.

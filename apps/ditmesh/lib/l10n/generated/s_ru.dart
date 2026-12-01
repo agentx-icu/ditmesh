@@ -90,6 +90,9 @@ class SRu extends S {
   String get messageStatusSent => 'Отправлено';
 
   @override
+  String get messageStatusUnconfirmed => 'Отправка не подтверждена. Уточните у получателя перед повторной отправкой.';
+
+  @override
   String get messageStatusFailed => 'Не удалось отправить';
 
   @override
@@ -114,10 +117,19 @@ class SRu extends S {
   String get errorMessageTooLong => 'Текст превышает предел длины одного сообщения Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Не удалось сохранить историю чата. Проверьте хранилище устройства.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Сообщение могло быть отправлено, но историю сохранить не удалось. Проверьте перед повторной отправкой.';
+
+  @override
   String get errorUnknown => 'Произошла ошибка';
 
   @override
   String get errorTeardownUnconfirmed => 'Предыдущий сеанс Tox ещё не полностью остановлен. Повторите попытку через минуту или перезапустите приложение.';
+
+  @override
+  String get errorIdentityDeletionPending => 'Профиль удалён. Очистка локальных файлов ещё не завершена. Проверьте хранилище и повторите попытку.';
 
   @override
   String get errorIdentityRecoveryPending => 'Предыдущая личность всё ещё ожидает восстановления. Перезапустите приложение, чтобы повторить попытку, или удалите данные личности, чтобы начать заново.';
@@ -2796,6 +2808,11 @@ class SRu extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return 'Слишком велико для включения ($size)';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return 'В резервную копию истории чата не входят сообщения из очереди с неподтверждённой доставкой ($count).';
   }
 
   @override

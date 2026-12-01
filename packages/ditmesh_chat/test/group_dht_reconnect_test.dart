@@ -26,6 +26,7 @@ void main() {
               queueFilePath: '${root.path}/queue.json',
             ),
             ffiForTesting: native,
+            publishTextAfterHistoryCommit: true,
           )
           ..debugBeginSessionForTest()
           ..debugSetSelfId(kSelfKey)

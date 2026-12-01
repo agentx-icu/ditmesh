@@ -14,12 +14,15 @@ String chatErrorMessage(S s, String code) => switch (code) {
   'own_id' => s.errorOwnId,
   'group_not_found' => s.errorGroupNotFound,
   'message_too_long' => s.errorMessageTooLong,
+  'chat_send_history_unconfirmed' => s.errorChatSendHistoryUnconfirmed,
+  'chat_history_unavailable' => s.errorChatHistoryUnavailable,
   'peer_blocked' => s.errorPeerBlocked,
   'conversation_send_pending' => s.chatHistorySendPending,
   'conversation_hide_failed' => s.chatHistoryConversationHideFailed,
   'not_friend' => s.errorNotFriend,
   'teardown_unconfirmed' => s.errorTeardownUnconfirmed,
   'identity_recovery_pending' => s.errorIdentityRecoveryPending,
+  'identity_deletion_pending' => s.errorIdentityDeletionPending,
   _ => s.errorUnknown,
 };
 

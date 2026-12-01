@@ -13,6 +13,7 @@ import plistlib
 from pathlib import Path, PurePosixPath
 import re
 import struct
+import subprocess
 import sys
 import zipfile
 
@@ -298,6 +299,26 @@ def check_android(archive):
     return result
 
 
+def check_bundle_delivery(archive, bundletool):
+    result = subprocess.run(
+        ['java', '-jar', str(bundletool), 'dump', 'config', f'--bundle={archive}'],
+        capture_output=True, text=True, timeout=120, check=False,
+    )
+    if result.returncode:
+        raise ValueError(f'Cannot inspect AAB delivery configuration: {result.stderr.strip()}')
+    try:
+        config = json.loads(result.stdout)
+        libraries = config['optimizations']['uncompressNativeLibraries']
+        aligned = libraries['enabled'] is True and libraries['alignment'] == 'PAGE_ALIGNMENT_16K'
+    except (ValueError, KeyError, TypeError):
+        aligned = False
+    if not aligned:
+        raise ValueError('AAB must request uncompressed native libraries with PAGE_ALIGNMENT_16K')
+    with archive.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    return {'bundle_alignment': 'PAGE_ALIGNMENT_16K', 'bundle_sha256': digest}
+
+
 def check_windows_crt(root):
     """App-local release CRT inventory; PE CPU checks run through check_tree."""
     root = Path(root)
@@ -367,6 +388,7 @@ def main():
     parser.add_argument('--require-windows-crt', action='store_true')
     parser.add_argument('--require-windows-manifest', action='store_true')
     parser.add_argument('--expected-zip', type=Path, help='Compare installed Windows files against the final ZIP')
+    parser.add_argument('--bundletool', type=Path, help='Verify the AAB native-library delivery alignment')
     args = parser.parse_args()
     if args.ios_app and args.format != 'macho':
         parser.error('--ios-app requires --format macho')
@@ -374,8 +396,12 @@ def main():
         parser.error('--flutter-windows-aot requires --format pe')
     if args.format != 'android' and not args.arch:
         parser.error('--arch is required for a native directory')
+    if args.bundletool and (args.format != 'android' or args.path.suffix != '.aab'):
+        parser.error('--bundletool requires an Android App Bundle')
     result = check_android(args.path) if args.format == 'android' else check_tree(
         args.path, args.format, args.arch, args.entry, args.flutter_windows_aot, ios_app=args.ios_app)
+    if args.bundletool:
+        result = {'native_payload': result, **check_bundle_delivery(args.path, args.bundletool)}
     if args.require_windows_crt:
         if args.format != 'pe':
             parser.error('--require-windows-crt requires --format pe')
@@ -400,6 +426,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, struct.error, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, struct.error, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
         print(f'Native payload: {error}', file=sys.stderr)
         sys.exit(1)

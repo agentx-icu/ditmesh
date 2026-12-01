@@ -90,6 +90,9 @@ class SFr extends S {
   String get messageStatusSent => 'Envoyé';
 
   @override
+  String get messageStatusUnconfirmed => 'Envoi non confirmé. Vérifiez auprès du destinataire avant de renvoyer.';
+
+  @override
   String get messageStatusFailed => 'Échec de l’envoi';
 
   @override
@@ -114,10 +117,19 @@ class SFr extends S {
   String get errorMessageTooLong => 'Le texte est trop long pour un seul message Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Impossible d’enregistrer l’historique de la discussion. Vérifiez le stockage de l’appareil.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Le message a peut-être été envoyé, mais son historique n’a pas pu être enregistré. Vérifiez avant de le renvoyer.';
+
+  @override
   String get errorUnknown => 'Une erreur est survenue';
 
   @override
   String get errorTeardownUnconfirmed => 'La session Tox précédente ne s’est pas encore complètement arrêtée. Réessayez dans un instant ou redémarrez l’application.';
+
+  @override
+  String get errorIdentityDeletionPending => 'L’identité a été supprimée. Le nettoyage des fichiers locaux est en attente. Vérifiez le stockage puis réessayez.';
 
   @override
   String get errorIdentityRecoveryPending => 'Une identité précédente attend encore d’être récupérée. Redémarrez l’application pour réessayer, ou supprimez les données d’identité pour repartir de zéro.';
@@ -2778,6 +2790,11 @@ class SFr extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return 'Trop volumineux pour être inclus ($size)';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return 'L’historique du chat exclut les messages en attente dont la livraison n’est pas confirmée ($count).';
   }
 
   @override

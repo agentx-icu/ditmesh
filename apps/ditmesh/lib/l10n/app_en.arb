@@ -108,6 +108,8 @@
   "@messageStatusSent": {
     "description": "Chat: tooltip/semantics of the status icon on an outgoing message that has left the send queue. It does not confirm the peer received it (Tox reports no separate failure here), so avoid words like 'delivered' or 'read'"
   },
+  "messageStatusUnconfirmed": "Send unconfirmed. Check with the recipient before sending again.",
+  "@messageStatusUnconfirmed": {"description": "An interrupted send cannot safely be replayed automatically"},
   "messageStatusFailed": "Failed to send",
   "@messageStatusFailed": {
     "description": "Chat: tooltip/semantics of the status icon on an outgoing message that could not be delivered"
@@ -140,6 +142,10 @@
   "@errorMessageTooLong": {
     "description": "ChatException code message_too_long"
   },
+  "errorChatHistoryUnavailable": "Chat history could not be saved. Check device storage.",
+  "errorChatSendHistoryUnconfirmed": "The message may have been sent, but history could not be saved. Confirm before sending again.",
+  "@errorChatHistoryUnavailable": {"description": "Chat history storage write failure"},
+  "@errorChatSendHistoryUnconfirmed": {"description": "The transport may have accepted a message whose local write failed"},
   "errorUnknown": "Something went wrong",
   "@errorUnknown": {
     "description": "Fallback for any other ChatException code"
@@ -148,6 +154,8 @@
   "@errorTeardownUnconfirmed": {
     "description": "ChatException code teardown_unconfirmed: a stopped Tox session may still be writing, so backup/restore/delete/password changes are refused"
   },
+  "errorIdentityDeletionPending": "The identity was removed. Local file cleanup is pending. Check device storage and retry.",
+  "@errorIdentityDeletionPending": {"description": "Deletion committed but local file cleanup has not completed"},
   "errorIdentityRecoveryPending": "A previous identity is still waiting to be recovered. Restart the app to retry, or delete the identity data to start over.",
   "@errorIdentityRecoveryPending": {
     "description": "ChatException code identity_recovery_pending: create() refused because a previous identity from an interrupted restore is still waiting in staging"
@@ -3843,6 +3851,15 @@
     "placeholders": {
       "size": {
         "type": "String"
+      }
+    }
+  },
+  "backupXUnconfirmedNote": "{count, plural, =1{Chat history excludes 1 queued message with unconfirmed delivery.} other{Chat history excludes {count} queued messages with unconfirmed delivery.}}",
+  "@backupXUnconfirmedNote": {
+    "description": "Backup chat history excludes queued messages with unconfirmed delivery",
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },

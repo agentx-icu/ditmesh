@@ -81,21 +81,28 @@ class StartupController extends ChangeNotifier {
     clearRestoredIdentityPreferences,
     Future<bool> Function(Identity owner, Uint8List document)?
     applyBackupPreferences,
+    bool Function()? allowTransport,
     this.chatEnabled = true,
   }) : _guest = guest,
+       _allowTransport = allowTransport,
        _clearRestoredIdentityPreferences = clearRestoredIdentityPreferences,
        _applyBackupPreferences = applyBackupPreferences,
        _now = now ?? DateTime.now {
     _connection = StartupConnection(
       identity: _identity,
       networkBootstrap: networkBootstrap,
-      canConnect: () => chatEnabled && _phase == StartupPhase.ready,
+      canConnect: () => canConnect,
       onChanged: _notify,
     );
     _identitySub = _identity.identityChanges.listen(_onIdentityChanged);
   }
 
   final IdentityService _identity;
+  final bool Function()? _allowTransport;
+  bool get canConnect =>
+      chatEnabled &&
+      phase == StartupPhase.ready &&
+      (_allowTransport?.call() ?? true);
   final GuestHooks? _guest;
   final Future<void> Function(Identity owner, String publicKey)?
   _clearRestoredIdentityPreferences;
@@ -125,7 +132,9 @@ class StartupController extends ChangeNotifier {
   /// progress is used; the learner may switch to the guest progress.
   bool get guestChoicePending => _guestChoicePending;
 
-  bool get guestAvailable => _guest != null;
+  bool _guestMigrationPending = false;
+
+  bool get guestAvailable => _guest != null && !_guestMigrationPending;
   late final StreamSubscription<Identity?> _identitySub;
 
   /// Sentinel for [_set]: "leave the error as it is".
@@ -189,8 +198,8 @@ class StartupController extends ChangeNotifier {
           // Let a pending guest save land before deciding.
           if (fromGuest) await _guest?.releaseGuestController();
           _guestChoicePending = fromGuest && await _guestHasProgress();
-          _becomeReady();
-          unawaited(_resumeInterruptedMigration());
+          await _resumeInterruptedMigration();
+          _finishOpeningIdentity();
       }
     } on Object catch (e) {
       _set(StartupPhase.failed, error: e);
@@ -207,8 +216,10 @@ class StartupController extends ChangeNotifier {
     try {
       final active = await guest.store.isActive();
       if (active) await guest.store.finishCompletedMigrations();
-      guestMode.value = active;
-      return active;
+      _guestMigrationPending = await guest.store.hasPendingMigration();
+      final resumeGuest = active && !_guestMigrationPending;
+      guestMode.value = resumeGuest;
+      return resumeGuest;
     } on Object {
       return false;
     }
@@ -234,9 +245,10 @@ class StartupController extends ChangeNotifier {
   /// identity on disk (an encrypted one stays locked).
   Future<void> enterGuest() async {
     final guest = _guest;
-    if (guest == null) return;
+    if (guest == null || _guestMigrationPending) return;
     try {
       await guest.store.finishCompletedMigrations();
+      if (await guest.store.hasPendingMigration()) return;
       await guest.store.setActive(true);
     } on Object {
       // Guest mode still works this session; it just won't be remembered.
@@ -287,22 +299,20 @@ class StartupController extends ChangeNotifier {
       await guest.releaseGuestController();
       final guestDir = await guest.store.directory();
       final pending = File(p.join(guestDir, 'pending-${identity.publicKey}'));
-      if (!await guest.store.hasProgress() &&
-          !await GuestMigration.hasJournal(guestDir)) {
-        await guest.store.setActive(false);
-        if (await pending.exists()) await pending.delete();
-        _migrationError = null;
-        return;
+      if (await guest.store.hasProgress() ||
+          await GuestMigration.hasJournal(guestDir)) {
+        // Remembered across restarts until the migration completes.
+        await pending.writeAsString('1', flush: true);
+        _guestMigrationPending = true;
+        await GuestMigration(
+          guestDirectory: guestDir,
+          identityDirectory: await _identity.dataDirectory(),
+          generation: await guest.store.generation(),
+        ).run(identityKey: identity.publicKey, now: _now());
       }
-      // Remembered across restarts until the migration completes.
-      await pending.writeAsString('1', flush: true);
-      await GuestMigration(
-        guestDirectory: guestDir,
-        identityDirectory: await _identity.dataDirectory(),
-        generation: await guest.store.generation(),
-      ).run(identityKey: identity.publicKey, now: _now());
       await guest.store.setActive(false);
-      await pending.delete();
+      if (await pending.exists()) await pending.delete();
+      _guestMigrationPending = await guest.store.hasPendingMigration();
       _migrationError = null;
     } on Object catch (e) {
       _migrationError = e;
@@ -320,10 +330,14 @@ class StartupController extends ChangeNotifier {
     if (guest == null || identity == null) return;
     try {
       final dir = await guest.store.directory();
-      if (await GuestMigration.hasJournal(dir) ||
+      if (await GuestMigration.hasJournal(
+            dir,
+            identityKey: identity.publicKey,
+          ) ||
           await File(p.join(dir, 'pending-${identity.publicKey}')).exists()) {
         await _migrateGuest();
       }
+      _guestMigrationPending = await guest.store.hasPendingMigration();
     } on Object {
       // Nothing to resume.
     }
@@ -361,8 +375,8 @@ class StartupController extends ChangeNotifier {
     // Unlocking from guest mode keeps the identity's own progress; the
     // learner may switch to the guest progress explicitly.
     _guestChoicePending = fromGuest && await _guestHasProgress();
-    _becomeReady();
-    unawaited(_resumeInterruptedMigration());
+    await _resumeInterruptedMigration();
+    _finishOpeningIdentity();
   }
 
   /// Creates the identity and moves to the mandatory backup wizard.
@@ -392,10 +406,7 @@ class StartupController extends ChangeNotifier {
   }
 
   /// The wizard's "I understand" step was completed.
-  void completeBackupWizard() {
-    if (_phase != StartupPhase.backupRequired) return;
-    _becomeReady();
-  }
+  Future<void> completeBackupWizard() => _completeBackupWizard();
 
   /// Restores an identity from backup bytes. The user evidently has a backup,
   /// so the wizard is skipped. Throws `wrong_password` / `invalid_backup`.
@@ -418,10 +429,7 @@ class StartupController extends ChangeNotifier {
 
   /// Irreversibly deletes the identity; the gate falls back to onboarding via
   /// the identity stream.
-  Future<void> deleteIdentity() async {
-    await _identity.deleteIdentity();
-    if (_phase != StartupPhase.onboarding) _set(StartupPhase.onboarding);
-  }
+  Future<void> deleteIdentity() => _deleteCurrentIdentity();
 
   Future<bool> _guestHasProgress() async {
     try {

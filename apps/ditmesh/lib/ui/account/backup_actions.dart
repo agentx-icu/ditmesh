@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/chat_error_messages.dart';
 import '../../i18n/l10n_extension.dart';
+import '../../training/training_backup_source.dart';
 import '../listen/workbench/recording_files.dart';
 import 'backup_file_gateway.dart';
 import 'encrypted_backup_page.dart';
@@ -44,11 +45,12 @@ Future<bool?> _askIncludeRecordings(
   final (int count, int bytes) saved;
   try {
     final data = await identity.dataDirectory();
-    final doc = File(p.join(data, BackupMedia.materialsDoc));
-    // The same rule the backend exports with: referenced saved recordings.
-    final referenced = BackupMedia.referenced(
-      doc.existsSync() ? doc.readAsStringSync() : null,
+    final doc = await trainingBackupSource(
+      BackupMedia.materialsDoc,
+      File(p.join(data, BackupMedia.materialsDoc)),
     );
+    // The same rule the backend exports with: referenced saved recordings.
+    final referenced = BackupMedia.referenced(await doc?.readAsString());
     saved = RecordingLibrary(p.dirname(data)).savedSizeSync(referenced);
   } on Object {
     return false;

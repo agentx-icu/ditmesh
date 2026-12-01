@@ -84,6 +84,13 @@ extension _Sending on Tim2ToxChatService {
               clientMessageID: id,
               cloudCustomData: RecordingMetadata.encode(recording),
             );
+    } on TextHistoryCommitFailure catch (e) {
+      throw ChatException(
+        e.sentToTransport
+            ? 'chat_send_history_unconfirmed'
+            : 'chat_history_unavailable',
+        'Could not save the message to local history',
+      );
     } on ArgumentError catch (e) {
       throw ChatException('invalid_message', e.message?.toString() ?? '$e');
     } on StateError catch (e) {

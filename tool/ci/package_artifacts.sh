@@ -42,6 +42,8 @@ fi
 if [[ "$TARGET" == android && ( "$MODE" == distribution || "${GITHUB_REF_TYPE:-}" == tag ) ]]; then
   MODE=distribution
   DITMESH_DISTRIBUTION=1 bash "$SCRIPT_DIR/require_android_signing.sh"
+  [[ -f "${DITMESH_BUNDLETOOL_JAR:-}" ]] ||
+    ci_die "Android distribution requires DITMESH_BUNDLETOOL_JAR for AAB delivery checks"
 fi
 
 REPO_ROOT="$(ci_repo_root)"
@@ -194,7 +196,13 @@ package_android() {
     done
   done
   python3 "$SCRIPT_DIR/native_payload.py" "$apk" --format android
-  python3 "$SCRIPT_DIR/native_payload.py" "$aab" --format android
+  if [[ -n "${DITMESH_BUNDLETOOL_JAR:-}" ]]; then
+    mkdir -p "$REPO_ROOT/build/evidence"
+    python3 "$SCRIPT_DIR/native_payload.py" "$aab" --format android \
+      --bundletool "$DITMESH_BUNDLETOOL_JAR" > "$REPO_ROOT/build/evidence/android-bundle-delivery.json"
+  else
+    python3 "$SCRIPT_DIR/native_payload.py" "$aab" --format android
+  fi
   if [[ "$MODE" == distribution ]]; then
     python3 "$SCRIPT_DIR/android_artifact_signing.py" "$apk" "$aab" --distribution \
       --version "$VERSION" --build-number "$BUILD_NUMBER"

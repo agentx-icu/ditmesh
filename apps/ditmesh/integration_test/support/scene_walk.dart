@@ -10,6 +10,7 @@ import 'package:morse_core/morse_core.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/startup/startup_controller.dart';
 import 'package:ditmesh/startup/startup_gate.dart';
+import 'package:ditmesh/startup/startup_screens.dart';
 import 'package:ditmesh/ui/account/backup_wizard_page.dart';
 import 'package:ditmesh/ui/account/create_identity_page.dart';
 import 'package:ditmesh/ui/account/welcome_page.dart';
@@ -19,6 +20,7 @@ import 'package:ditmesh/ui/chat/message_bubble.dart';
 import 'package:ditmesh/ui/contacts/contacts_page.dart';
 import 'package:ditmesh/ui/groups/group_list.dart';
 import 'package:ditmesh/ui/listen/listen_screen.dart';
+import 'package:ditmesh/ui/moderation/terms_gate_page.dart';
 import 'package:ditmesh/ui/network/bootstrap_page.dart';
 import 'package:ditmesh/ui/pages/me_page.dart';
 import 'package:ditmesh/ui/pages/reference_page.dart';
@@ -81,6 +83,52 @@ Future<void> openContacts(WidgetTester tester) async {
     'contacts button',
   );
   expectScreen(ContactsPage);
+}
+
+/// Accepts the consent pages presented by a fresh launch, in display order.
+/// A previously accepted consent leaves no page to tap.
+Future<void> acceptStartupConsents(WidgetTester tester) async {
+  final privacyGate = find.byKey(const ValueKey('android-privacy-startup'));
+  final privacyPage = find.descendant(
+    of: privacyGate,
+    matching: find.byType(Scaffold),
+  );
+  if (privacyPage.evaluate().isNotEmpty) {
+    final s = S.of(tester.element(privacyPage));
+    final accept = find.text(s.privacyConsentAccept);
+    if (accept.evaluate().isNotEmpty) {
+      await tapHittable(tester, accept, 'Android privacy consent');
+      await _waitForConsentTransition(tester, privacyGate);
+    }
+  }
+
+  final termsPage = find.byType(TermsGatePage);
+  if (termsPage.evaluate().isNotEmpty) {
+    final s = S.of(tester.element(termsPage));
+    expect(find.text(s.termsGateRuleZero), findsOneWidget);
+    expect(find.byType(WelcomePage), findsNothing);
+    await tapHittable(
+      tester,
+      find.byKey(const ValueKey('terms-agree')),
+      'community guidelines consent',
+    );
+    await _waitForConsentTransition(tester, termsPage);
+  }
+}
+
+Future<void> _waitForConsentTransition(
+  WidgetTester tester,
+  Finder previousPage,
+) async {
+  final splash = find.byType(StartupSplash);
+  final clock = tester.binding.clock;
+  final deadline = clock.now().add(const Duration(seconds: 10));
+  while (previousPage.evaluate().isNotEmpty || splash.evaluate().isNotEmpty) {
+    if (clock.now().isAfter(deadline)) {
+      fail('consent did not advance past $previousPage');
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 /// Taps [finder] after asserting it resolves to exactly one widget that a

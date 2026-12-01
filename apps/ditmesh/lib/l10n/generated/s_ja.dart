@@ -90,6 +90,9 @@ class SJa extends S {
   String get messageStatusSent => '送信済み';
 
   @override
+  String get messageStatusUnconfirmed => '送信は未確認です。再送信する前に相手に確認してください。';
+
+  @override
   String get messageStatusFailed => '送信失敗';
 
   @override
@@ -114,10 +117,19 @@ class SJa extends S {
   String get errorMessageTooLong => 'メッセージが Tox の 1 件あたりの長さ制限を超えています。';
 
   @override
+  String get errorChatHistoryUnavailable => 'チャット履歴を保存できませんでした。端末のストレージを確認してください。';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'メッセージは送信された可能性がありますが、履歴を保存できませんでした。再送信の前に確認してください。';
+
+  @override
   String get errorUnknown => '問題が発生しました';
 
   @override
   String get errorTeardownUnconfirmed => '前回の Tox セッションがまだ完全に停止していません。しばらくしてから再試行するか、アプリを再起動してください。';
+
+  @override
+  String get errorIdentityDeletionPending => 'ID は削除されました。ローカルファイルの後処理が保留中です。端末のストレージを確認して再試行してください。';
 
   @override
   String get errorIdentityRecoveryPending => '前回のアイデンティティがまだ復元待ちです。アプリを再起動して再試行するか、アイデンティティのデータを削除してやり直してください。';
@@ -2769,6 +2781,11 @@ class SJa extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return '大きすぎて含められません（$size）';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return '配信を確認できていない待機中のメッセージ（$count 件）はチャット履歴のバックアップに含まれません。';
   }
 
   @override

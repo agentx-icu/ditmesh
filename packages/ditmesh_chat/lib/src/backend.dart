@@ -4,6 +4,7 @@ import 'adapters/key_value_store.dart';
 import 'chat/tim2tox_chat_service.dart';
 import 'engine/chat_engine.dart';
 import 'identity/identity_paths.dart';
+import 'identity/backup_snapshot.dart';
 import 'identity/password_verifier.dart';
 import 'identity/profile_crypto.dart';
 import 'identity/secure_store.dart';
@@ -56,6 +57,7 @@ class DitmeshChatBackend {
     SecureStore? secureStore,
     ProfileCrypto? crypto,
     ChatEngine? engine,
+    TrainingBackupSource? trainingBackupSource,
     String? nativeLibraryPathOverride,
     Duration pollInterval = const Duration(seconds: 3),
   }) async {
@@ -98,6 +100,7 @@ class DitmeshChatBackend {
       verifier: PasswordVerifier(secureStore ?? FlutterSecureStore()),
       store: kv,
       logger: logger,
+      trainingBackupSource: trainingBackupSource,
     );
     final chat = Tim2ToxChatService(
       engine: eng,

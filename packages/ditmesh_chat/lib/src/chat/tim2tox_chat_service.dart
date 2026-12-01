@@ -50,6 +50,7 @@ class Tim2ToxChatService
     with _MessageManagement, _NearbyCapability
     implements
         ChatService,
+        ChatHistoryWriteNotices,
         FriendRequestFilter,
         IdentityDataStore,
         OutboxInspector,
@@ -132,6 +133,11 @@ class Tim2ToxChatService
 
   final StreamController<ChatMessage> _messageEvents =
       StreamController<ChatMessage>.broadcast();
+
+  final _historyWriteFailures = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get historyWriteFailures => _historyWriteFailures.stream;
 
   final ValueStream<bool> _session = ValueStream(false);
 
@@ -336,16 +342,10 @@ class Tim2ToxChatService
   @override
   int get maxMessageBytes => toxMessageBudget;
 
-  /// The durable Tim2Tox queue of the bound session; null while detached
-  /// (the queue file of a detached identity is not loaded).
+  /// The durable queue of the bound session, or null while detached.
   @override
-  PendingOutboxSummary? pendingOutbox({String? conversationId}) {
-    final svc = _service;
-    if (svc == null || !_isCurrent(svc)) return null;
-    return PendingMessageStatus(
-      svc.offlineMessageQueuePersistence,
-    ).summary(conversationId: conversationId);
-  }
+  PendingOutboxSummary? pendingOutbox({String? conversationId}) =>
+      _pendingOutbox(conversationId);
 
   @override
   Future<List<ChatMessage>> loadHistory(
@@ -489,6 +489,7 @@ class Tim2ToxChatService
       ?identityCancelled,
       _conversationsPart.settleDrafts().then((_) => _store.flush()),
       _messageEvents.close(),
+      _historyWriteFailures.close(),
       _session.close(),
       _friendsPart.close(),
       _groupsPart.close(),

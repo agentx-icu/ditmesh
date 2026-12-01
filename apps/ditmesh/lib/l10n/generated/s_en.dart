@@ -90,6 +90,9 @@ class SEn extends S {
   String get messageStatusSent => 'Sent';
 
   @override
+  String get messageStatusUnconfirmed => 'Send unconfirmed. Check with the recipient before sending again.';
+
+  @override
   String get messageStatusFailed => 'Failed to send';
 
   @override
@@ -114,10 +117,19 @@ class SEn extends S {
   String get errorMessageTooLong => 'Message is too long for one Tox message.';
 
   @override
+  String get errorChatHistoryUnavailable => 'Chat history could not be saved. Check device storage.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'The message may have been sent, but history could not be saved. Confirm before sending again.';
+
+  @override
   String get errorUnknown => 'Something went wrong';
 
   @override
   String get errorTeardownUnconfirmed => 'The previous Tox session has not fully stopped. Try again in a moment, or restart the app.';
+
+  @override
+  String get errorIdentityDeletionPending => 'The identity was removed. Local file cleanup is pending. Check device storage and retry.';
 
   @override
   String get errorIdentityRecoveryPending => 'A previous identity is still waiting to be recovered. Restart the app to retry, or delete the identity data to start over.';
@@ -2778,6 +2790,17 @@ class SEn extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return 'Too large to include ($size)';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Chat history excludes $count queued messages with unconfirmed delivery.',
+      one: 'Chat history excludes 1 queued message with unconfirmed delivery.',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -20,7 +20,7 @@ import 'app_settings.dart';
 /// the same store as language/window settings. Conversation mutes are scoped
 /// by the full identity public key, as are guide and conversation overrides.
 /// Global playback defaults seed each conversation before its first override.
-final class AppPreferences implements IdentityDataStore {
+final class AppPreferences implements IdentityDeletionStore {
   AppPreferences(
     this._store, {
     required String backendLabel,
@@ -227,13 +227,30 @@ final class AppPreferences implements IdentityDataStore {
     _clearIdentityPreferences(key);
     if (_identityKey == key) _loadIdentityPreferences(key, reload: true);
     await flush();
+    // The recovery marker is still present if either write fails or the
+    // process exits. Repeating this write also repairs an older .bak after
+    // the primary was already cleared by the previous attempt.
+    _change(_identityPreferenceKeys(key).last, null);
+    await flush();
   }
 
   void _clearIdentityPreferences(String key) {
-    _change('notifications.muted.$key', null);
-    _change('chat.guide.$key', null);
-    _change('chat.conversations.$key', null);
+    for (final name in _identityPreferenceKeys(key)) {
+      if (_dirty.containsKey(name) || _store.getString(name) != null) {
+        _change(name, null);
+      }
+    }
   }
+
+  List<String> _identityPreferenceKeys(String key) => [
+    'notifications.muted.$key',
+    'chat.guide.$key',
+    'chat.conversations.$key',
+  ];
+
+  @override
+  Future<void> clearForIdentityDeletion(String publicKey) =>
+      clearRestoredIdentityPreferences(publicKey);
 
   void _loadIdentityPreferences(String? key, {bool reload = false}) {
     if (key == _identityKey && !reload) return;

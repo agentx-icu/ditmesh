@@ -160,29 +160,50 @@ void main() {
 
   test('a blocked group member is hidden from history, search, previews and '
       'unread counts, and an unblock shows the rows again', () async {
-    engineService.debugAddKnownGroupForTest('tox_1');
+    const group = 'tox_1';
+    const id = 'group_$group';
+    final first = DateTime.utc(2026, 10, 5).millisecondsSinceEpoch;
+    engineService.debugAddKnownGroupForTest(group);
     await bind();
-    engineService.ingestInboundGroupText(gid: 'tox_1', from: other, text: 'GM');
+    final published = chat.messageEvents
+        .where((message) => message.conversationId == id)
+        .take(2)
+        .toList()
+        .timeout(const Duration(seconds: 5));
     engineService.ingestInboundGroupText(
-      gid: 'tox_1',
+      gid: group,
+      from: other,
+      text: 'GM',
+      epochMs: first,
+    );
+    engineService.ingestInboundGroupText(
+      gid: group,
       from: member,
       text: 'spam',
+      epochMs: first + 1,
     );
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    const id = 'group_tox_1';
+    await engineService.messageHistoryPersistence.flushPendingSaves();
+    expect((await published).map((m) => m.text), ['GM', 'spam']);
     expect((await chat.loadHistory(id)).map((m) => m.text), ['GM', 'spam']);
 
     await chat.blockPeer(member);
     final events = <ChatMessage>[];
     final sub = chat.messageEvents.listen(events.add);
+    addTearDown(sub.cancel);
     engineService.ingestInboundGroupText(
-      gid: 'tox_1',
+      gid: group,
       from: member,
       text: 'more',
+      epochMs: first + 2,
     );
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await engineService.messageHistoryPersistence.flushPendingSaves();
 
     expect(events, isEmpty, reason: 'live rows of a blocked member');
+    expect(
+      engineService.getUnreadOf(group),
+      3,
+      reason: 'the raw unread window includes each committed inbound row',
+    );
     expect((await chat.loadHistory(id)).map((m) => m.text), ['GM']);
     final visible = await chat.loadHistory(id);
     expect((await chat.loadAround(id, visible.single.id)).map((m) => m.text), [
@@ -204,7 +225,6 @@ void main() {
       'spam',
       'more',
     ]);
-    await sub.cancel();
   });
 
   test('a blocked key cannot be added back without unblocking', () async {

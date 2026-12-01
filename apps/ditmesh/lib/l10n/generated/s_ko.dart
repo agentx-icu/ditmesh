@@ -90,6 +90,9 @@ class SKo extends S {
   String get messageStatusSent => '전송됨';
 
   @override
+  String get messageStatusUnconfirmed => '전송 여부를 확인할 수 없습니다. 다시 보내기 전에 받는 사람에게 확인하세요.';
+
+  @override
   String get messageStatusFailed => '전송 실패';
 
   @override
@@ -114,10 +117,19 @@ class SKo extends S {
   String get errorMessageTooLong => '메시지가 Tox 메시지 한 건의 길이 제한을 초과합니다.';
 
   @override
+  String get errorChatHistoryUnavailable => '채팅 기록을 저장할 수 없습니다. 기기 저장 공간을 확인하세요.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => '메시지가 전송되었을 수 있으나 기록을 저장할 수 없습니다. 다시 보내기 전에 확인하세요.';
+
+  @override
   String get errorUnknown => '문제가 발생했습니다';
 
   @override
   String get errorTeardownUnconfirmed => '이전 Tox 세션이 아직 완전히 종료되지 않았습니다. 잠시 후 다시 시도하거나 앱을 다시 시작하세요.';
+
+  @override
+  String get errorIdentityDeletionPending => '신원이 삭제되었습니다. 로컬 파일 정리가 보류 중입니다. 저장 공간을 확인하고 다시 시도하세요.';
 
   @override
   String get errorIdentityRecoveryPending => '이전 신원이 아직 복구를 기다리고 있습니다. 앱을 다시 시작해 재시도하거나, 신원 데이터를 삭제하고 처음부터 시작하세요.';
@@ -2769,6 +2781,11 @@ class SKo extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return '너무 커서 포함할 수 없음($size)';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return '전송 여부를 확인할 수 없는 대기 메시지 $count건은 채팅 기록 백업에 포함되지 않습니다.';
   }
 
   @override

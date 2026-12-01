@@ -90,6 +90,9 @@ class SEs extends S {
   String get messageStatusSent => 'Enviado';
 
   @override
+  String get messageStatusUnconfirmed => 'Envío sin confirmar. Consulta con el destinatario antes de volver a enviar.';
+
+  @override
   String get messageStatusFailed => 'Error al enviar';
 
   @override
@@ -114,10 +117,19 @@ class SEs extends S {
   String get errorMessageTooLong => 'El texto supera el límite de un mensaje de Tox.';
 
   @override
+  String get errorChatHistoryUnavailable => 'No se pudo guardar el historial del chat. Comprueba el almacenamiento del dispositivo.';
+
+  @override
+  String get errorChatSendHistoryUnconfirmed => 'Es posible que se haya enviado el mensaje, pero no se guardó el historial. Compruébalo antes de volver a enviarlo.';
+
+  @override
   String get errorUnknown => 'Se ha producido un error';
 
   @override
   String get errorTeardownUnconfirmed => 'La sesión Tox anterior aún no se ha detenido por completo. Inténtalo de nuevo en un momento o reinicia la aplicación.';
+
+  @override
+  String get errorIdentityDeletionPending => 'Se eliminó la identidad. Falta limpiar los archivos locales. Comprueba el almacenamiento y vuelve a intentarlo.';
 
   @override
   String get errorIdentityRecoveryPending => 'Una identidad anterior sigue esperando a ser recuperada. Reinicia la aplicación para reintentarlo o elimina los datos de identidad para empezar de nuevo.';
@@ -2778,6 +2790,11 @@ class SEs extends S {
   @override
   String backupXMediaTooLarge(String size) {
     return 'Demasiado grande para incluir ($size)';
+  }
+
+  @override
+  String backupXUnconfirmedNote(int count) {
+    return 'El historial del chat excluye los mensajes en cola cuya entrega no se ha confirmado ($count).';
   }
 
   @override

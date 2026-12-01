@@ -39,10 +39,11 @@ extension _IdentityBackup on Tim2ToxIdentityService {
       // Opt-in only: exactly the saved recordings the app counted before
       // asking (BackupMedia.referenced) — never the working recording or
       // staging/temporary files — and never more than BackupMedia.maxBytes.
-      final doc = File(p.join(training.path, BackupMedia.materialsDoc));
-      final names = BackupMedia.referenced(
-        await doc.exists() ? await doc.readAsString() : null,
-      ).toList()..sort();
+      final names = await _referencedMedia(
+        await _trainingBackupFiles(
+          includes: (relative) => relative == BackupMedia.materialsDoc,
+        ),
+      );
       var total = 0;
       for (final name in names) {
         final file = File(p.join(_paths.root, 'media', 'recordings', name));
@@ -95,6 +96,7 @@ extension _IdentityBackup on Tim2ToxIdentityService {
     final record =
         (stored ?? IdentityRecord(toxId: key, displayName: 'ditmesh')).copyWith(
           hasPassword: encrypted,
+          backupAcknowledgementRequired: false,
         );
     await _replaceIdentityFromBackup(record, encrypted ? password : null, (
       staged,

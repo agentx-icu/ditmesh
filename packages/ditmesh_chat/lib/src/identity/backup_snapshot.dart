@@ -9,6 +9,9 @@ import 'package:tim2tox_dart/utils/offline_message_queue_persistence.dart';
 import 'identity_paths.dart';
 import '../chat/recording_metadata.dart';
 
+typedef TrainingBackupSource =
+    Future<File?> Function(String relativePath, File primary);
+
 /// One unsent message found in the durable outbox at export time.
 final class QueuedRow {
   const QueuedRow({
@@ -18,7 +21,7 @@ final class QueuedRow {
     required this.queuedAt,
     this.msgId,
     this.recording,
-    this.sendable = true,
+    this.control,
   });
 
   /// Tim2Tox queue slot: a peer key, or `group:<id>`.
@@ -31,11 +34,14 @@ final class QueuedRow {
   final String? msgId;
   final KeyedRecording? recording;
 
-  /// False for a cancelled or failed tombstone ([OfflineSendControl]): it is
-  /// never sent, so it is not an unsent message to review (see
-  /// [BackupSnapshot.withoutWithdrawn]); its history row is still held back
-  /// like any other queued row's.
-  final bool sendable;
+  final String? control;
+
+  /// Only safely dispatchable rows can be offered for review. Other controls
+  /// still keep their corresponding rows out of the backed-up chat history.
+  bool get sendable => OfflineSendControl.dispatchable(control);
+
+  bool get deliveryUnconfirmed =>
+      control == OfflineSendControl.dispatchUncertain;
 
   /// History file id this row belongs to (peer key or group id).
   String get historyId => queueKey.startsWith('group:')
@@ -166,7 +172,7 @@ abstract final class BackupSnapshot {
               recording: RecordingMetadata.decode(item.cloudCustomData),
               queuedAt: item.timestamp,
               msgId: id == null || id.isEmpty ? null : id,
-              sendable: OfflineSendControl.dispatchable(item.control),
+              control: item.control,
             ),
           );
         }
@@ -233,6 +239,68 @@ abstract final class BackupSnapshot {
     }
     out.sort((a, b) => a.$1.compareTo(b.$1));
     return out;
+  }
+
+  /// Enumerates documents by logical path, including backup-only documents.
+  /// Temporary and quarantined copies are not user content.
+  static Future<List<(String, File)>> trainingFiles(
+    String dir, {
+    TrainingBackupSource? resolveSource,
+    bool Function(String)? includes,
+    bool requireReadable = true,
+  }) async {
+    final root = Directory(dir);
+    if (!await root.exists()) return const [];
+    final documents = <String>{};
+    await for (final entry in root.list(recursive: true, followLinks: false)) {
+      if (entry is! File) continue;
+      final relative = p.url.joinAll(
+        p.split(p.relative(entry.path, from: dir)),
+      );
+      final name = p.url.basename(relative);
+      if (name.endsWith('.tmp') || name.contains('.json.corrupt')) continue;
+      if (name.endsWith('.json.bak')) {
+        documents.add(relative.substring(0, relative.length - 4));
+      } else if (!name.endsWith('.bak')) {
+        documents.add(relative);
+      }
+    }
+    final selected = <(String, File)>[];
+    for (final relative in documents.toList()..sort()) {
+      if (includes != null && !includes(relative)) continue;
+      final primary = File(p.joinAll([dir, ...relative.split('/')]));
+      final source = !relative.endsWith('.json')
+          ? primary
+          : resolveSource == null
+          ? await _readableJsonFile(primary)
+          : await resolveSource(relative, primary);
+      if (source == null) {
+        if (!requireReadable) continue;
+        throw const ChatException(
+          'invalid_backup',
+          'Training data is unreadable',
+        );
+      }
+      selected.add((relative, source));
+    }
+    return selected;
+  }
+
+  static Future<File?> _readableJsonFile(File primary) async {
+    for (final file in [primary, File('${primary.path}.bak')]) {
+      if (await FileSystemEntity.type(file.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        continue;
+      }
+      try {
+        if (jsonDecode(await file.readAsString()) is Map<String, dynamic>) {
+          return file;
+        }
+      } on FormatException {
+        continue;
+      }
+    }
+    return null;
   }
 
   /// Size and modification time of every file read, for [verifyStable].

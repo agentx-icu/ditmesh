@@ -83,6 +83,8 @@ class _AppShellState extends State<AppShell> {
   IosMenuCommands? _menuCommands;
   NotificationCenter? _center;
   StreamSubscription<NotificationTapTarget>? _taps;
+  StreamSubscription<void>? _historyWriteFailures;
+  bool _historyNoticeVisible = false;
 
   /// Keeps the page stack mounted when the layout class flips. Rotating a
   /// phone to landscape (or unfolding a foldable) crosses the 600 px
@@ -118,12 +120,33 @@ class _AppShellState extends State<AppShell> {
     // NotificationCenter is null in tests and where notifications are off.
     _center = context.read<NotificationCenter?>();
     _taps = _center?.tapTargets.listen((_) => _routePendingTap());
+    if (context.read<ChatService?>()
+        case final ChatHistoryWriteNotices notices) {
+      _historyWriteFailures = notices.historyWriteFailures.listen(
+        (_) => _showHistoryWriteFailure(),
+      );
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _routePendingTap());
+  }
+
+  void _showHistoryWriteFailure() {
+    if (!mounted || _historyNoticeVisible) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    _historyNoticeVisible = true;
+    messenger
+        .showSnackBar(
+          SnackBar(content: Text(context.s.errorChatHistoryUnavailable)),
+        )
+        .closed
+        .whenComplete(() => _historyNoticeVisible = false)
+        .ignore();
   }
 
   @override
   void dispose() {
     unawaited(_taps?.cancel());
+    unawaited(_historyWriteFailures?.cancel());
     unawaited(_router.dispose());
     _menuCommands?.unbind(this);
     _commandFocus.dispose();

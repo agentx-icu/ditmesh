@@ -2,6 +2,12 @@ import 'message_search.dart';
 import 'models.dart';
 import 'keyed_recording.dart';
 
+/// Optional notification from a chat session that local history could not
+/// be written. A backend may continue retrying the write after this event.
+abstract interface class ChatHistoryWriteNotices {
+  Stream<void> get historyWriteFailures;
+}
+
 /// Local controls for receiving future applications from rejected senders.
 abstract interface class FriendRequestFilter {
   Future<List<String>> rejectedFriendRequestKeys();

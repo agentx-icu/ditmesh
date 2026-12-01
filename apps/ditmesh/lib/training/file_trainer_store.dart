@@ -28,6 +28,8 @@ final class FileTrainerStore implements TrainerStore {
   @override
   Future<TrainerProgress?> load() => _json.readDecoded(_decode);
 
+  Future<File?> backupSource() => _json.backupSource(_decode);
+
   static TrainerProgress _decode(Map<String, Object?> json) {
     final progress = TrainerProgress.fromJson(json);
     // Model constructors use assertions. Files must be validated in release

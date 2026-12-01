@@ -272,6 +272,12 @@ abstract class S {
   /// **'Sent'**
   String get messageStatusSent;
 
+  /// An interrupted send cannot safely be replayed automatically
+  ///
+  /// In en, this message translates to:
+  /// **'Send unconfirmed. Check with the recipient before sending again.'**
+  String get messageStatusUnconfirmed;
+
   /// Chat: tooltip/semantics of the status icon on an outgoing message that could not be delivered
   ///
   /// In en, this message translates to:
@@ -320,6 +326,18 @@ abstract class S {
   /// **'Message is too long for one Tox message.'**
   String get errorMessageTooLong;
 
+  /// Chat history storage write failure
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history could not be saved. Check device storage.'**
+  String get errorChatHistoryUnavailable;
+
+  /// The transport may have accepted a message whose local write failed
+  ///
+  /// In en, this message translates to:
+  /// **'The message may have been sent, but history could not be saved. Confirm before sending again.'**
+  String get errorChatSendHistoryUnconfirmed;
+
   /// Fallback for any other ChatException code
   ///
   /// In en, this message translates to:
@@ -331,6 +349,12 @@ abstract class S {
   /// In en, this message translates to:
   /// **'The previous Tox session has not fully stopped. Try again in a moment, or restart the app.'**
   String get errorTeardownUnconfirmed;
+
+  /// Deletion committed but local file cleanup has not completed
+  ///
+  /// In en, this message translates to:
+  /// **'The identity was removed. Local file cleanup is pending. Check device storage and retry.'**
+  String get errorIdentityDeletionPending;
 
   /// ChatException code identity_recovery_pending: create() refused because a previous identity from an interrupted restore is still waiting in staging
   ///
@@ -5257,6 +5281,12 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Too large to include ({size})'**
   String backupXMediaTooLarge(String size);
+
+  /// Backup chat history excludes queued messages with unconfirmed delivery
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Chat history excludes 1 queued message with unconfirmed delivery.} other{Chat history excludes {count} queued messages with unconfirmed delivery.}}'**
+  String backupXUnconfirmedNote(int count);
 
   /// Backup: queued group invites are not carried
   ///

@@ -4,6 +4,14 @@ part of 'tim2tox_chat_service.dart';
 /// polling refresh round, and turning its message stream into contract
 /// events.
 extension _SessionBinding on Tim2ToxChatService {
+  PendingOutboxSummary? _pendingOutbox(String? conversationId) {
+    final svc = _service;
+    if (svc == null || !_isCurrent(svc)) return null;
+    return PendingMessageStatus(
+      svc.offlineMessageQueuePersistence,
+    ).summary(conversationId: conversationId);
+  }
+
   void _bindSession(FfiChatService? svc) {
     _unbindSession();
     _service = svc;
@@ -19,6 +27,9 @@ extension _SessionBinding on Tim2ToxChatService {
     }
     _serviceSubs.addAll([
       svc.messages.listen(_onEngineMessage),
+      svc.messageHistoryPersistence.writeFailures.listen((_) {
+        if (_isCurrent(svc)) _historyWriteFailures.add(null);
+      }),
       svc.nicknameUpdated.listen(
         (_) => unawaited(
           _friendsPart.refresh(svc).catchError((Object e, StackTrace st) {
