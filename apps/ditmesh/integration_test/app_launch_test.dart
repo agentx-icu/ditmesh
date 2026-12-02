@@ -165,6 +165,16 @@ void main() {
     // so subsequent device probe commands act on the requested conversation.
     final probe = DeviceProbe(tester);
     final otherPeer = 'CD' * 32;
+    // Keep the other peer outside the first viewport on both the compact
+    // layout and the desktop layout with separate requests and friends lists.
+    for (var i = 0; i < 48; i++) {
+      chat.addFakeFriend(
+        Friend(
+          publicKey: i.toRadixString(16).toUpperCase().padLeft(64, 'F'),
+          displayName: 'A contact $i',
+        ),
+      );
+    }
     await chat.addFriend('$otherPeer${'0' * 12}');
     expect(await probe.execute('open', [kFriendPublicKey]), 'already open');
     expect(await probe.execute('open', [otherPeer]), 'opened');

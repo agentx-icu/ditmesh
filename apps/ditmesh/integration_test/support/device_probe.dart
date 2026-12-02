@@ -14,6 +14,7 @@ import 'package:ditmesh/lifecycle/app_lifecycle_coordinator.dart';
 import 'package:ditmesh/notifications/notification_center.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/local_message_sends.dart';
+import 'package:ditmesh/ui/contacts/contacts_page.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:path/path.dart' as p;
@@ -359,6 +360,10 @@ final class DeviceProbe with WidgetsBindingObserver {
       tester,
       find.byKey(ValueKey<String>('friend_$peer')),
       'friend row',
+      scrollable: find.descendant(
+        of: find.byKey(ContactsPage.friendsListKey),
+        matching: find.byType(Scrollable),
+      ),
     );
     await waitFor(tester, target);
     ScaffoldMessenger.of(tester.element(target)).clearSnackBars();
