@@ -21,15 +21,16 @@ bash tool/test_pyramid.sh --level e2e --device macos
 
 ## 平台端到端测试与设备探针
 
-E2E 工作流使用内存后端，覆盖 macOS、Linux、Windows、Android 模拟器（API 34，x86_64）和 iPhone 模拟器。可通过 PR 的 `ci:e2e` 或 `ci:full` 标签或手动触发，手动触发时也可选 `windows_only`。本地运行同一组界面测试时执行 `bash tool/ci/run_integration_tests.sh <device-id>`，每个文件单独启动一次应用。运行器需要 Python 3，默认每个文件最多运行 900 秒，CI 中的 iOS 分配 1500 秒。可通过 `DITMESH_E2E_TIMEOUT_SECONDS` 设置时限。界面走查使用预置会话。冷启动和交互用例使用独立的应用支持目录。持久化测试在真实应用支持目录和平台安全存储中使用临时文件及键。定位隐私界面测试使用可控的权限和位置数据。见 [E2E 工作流](../../.github/workflows/e2e.yml)。
+E2E 工作流使用内存后端，覆盖 macOS、Linux、Windows、Android 模拟器（API 34，x86_64）和 iPhone 模拟器。可通过 PR 的 `ci:e2e` 或 `ci:full` 标签或手动触发，手动触发时也可选 `windows_only`。本地运行同一组界面测试时执行 `bash tool/ci/run_integration_tests.sh <device-id>`，每个文件单独启动一次应用。运行器需要 Python 3，默认每个文件最多运行 900 秒，CI 中的 iOS 分配 1500 秒。可通过 `DITMESH_E2E_TIMEOUT_SECONDS` 设置时限。界面走查使用预置会话。冷启动和交互用例使用独立的应用支持目录。持久化测试在真实应用支持目录和平台安全存储中使用临时文件及键。定位隐私界面测试使用可控的权限和位置数据，并观测同意后发布发现信息、关闭后离开原发现范围。见 [E2E 工作流](../../.github/workflows/e2e.yml)。
 
 本地和 CI 共用的脚本不运行下表中的三个真实环境探针。请按需单独运行。运行真实网络探针前先暂存对应原生库。Flutter 集成测试的安装和卸载可能影响现有应用数据，请使用独立的测试设备或模拟器。
 
 | `apps/ditmesh/integration_test/` 中的探针 | 运行方式 |
 |---|---|
-| `network_device_test.dart` | 在对应 `flutter test` 命令中加 `--dart-define=DITMESH_NETWORK_DEVICE_TEST=true`。用临时身份检查原生冷启动和重启后的网络连接。 |
+| `network_device_test.dart` | 在对应 `flutter test` 命令中加 `--dart-define=DITMESH_NETWORK_DEVICE_TEST=true`。连接临时身份，再在同一进程中用新的后端读取磁盘身份并重连。 |
 | `location_device_test.dart` | 在对应 `flutter test` 命令中加 `--dart-define=DITMESH_LOCATION_DEVICE_TEST=true`。检查真实系统权限和定位提供方，报告不记录坐标。见[定位探针与互通记录](NEARBY_INTEROP.zh-CN.md)。 |
 | `device_matrix_test.dart` | 手动运行的真实后端探针，观察生命周期、连接和消息事件。见[模拟器与仿真器证据](../VALIDATION.zh-CN.md#模拟器--仿真器证据2026-10-10)。 |
+| `manual/media_device_test.dart` | 在目标设备上单独运行。相机用例检查停止和释放。使用 `DITMESH_MEDIA_AUDIO_ROUTE_TEST=true` 时，两次听到声音后都需确认，并按提示说话。探针测量输入信号，具体物理路由需用系统音频诊断确认。 |
 
 ## 原生节点集成测试
 
@@ -46,7 +47,7 @@ python3 packages/ditmesh_chat/test/helpers/run_real_peers.py \
 
 视觉工作流渲染 34 个配置、68 张 PNG，覆盖十种语言、四种风格、浅深色及手机/桌面布局。捕获命令见[截图指南](../../tool/screenshots/README.zh-CN.md)。
 
-Layout 工作流在手动触发时分四个分片运行，也适用于目标为 `main` 或 `master` 且带有 `ci:layout` 或 `ci:full` 标签的非草稿 PR。该工作流运行 `apps/ditmesh/test/layout/layout_crawl_test.dart`：以截图演示数据启动应用，从外壳的四个标签页以及聊天打开的两个练习界面（抄收练习、群组练习）出发，有界遍历可达控件、界面及覆层：递归深度 2，每次界面遍历至多 60 次点击和 20 次长按，每个动作至多 12 次重开；不声称穷举全部产品路由。采用 17 个代表窗口配置：小屏与常规手机（竖屏、横屏、横屏弹出键盘、2 倍字号、德语、俄语）、Android 分屏半屏、iPad 分屏 1/3、平板横竖屏，以及从 360 x 640 最小窗口到 3440 px 超宽屏的桌面窗口，设备像素比 1 到 3（含 1.25、1.5、2.625）。任何溢出或约束错误、落在刘海 / 状态栏 / 主屏指示条下的文字、被截断的界面文字（应用栏标题、输入框提示 / 标签、按钮 / 标签页文字）、宽于 1100 px 的列表行 / 输入框 / 按钮都会失败。它使用 Noto 字体测量（测试字体的方块字形会让拉丁文字宽得多）。本地运行请传入 `--dart-define=DITMESH_LAYOUT_CRAWL=true`，需要真实文字宽度时再传 `--dart-define=DITMESH_MATRIX_FONT=<字体>`；`DITMESH_CRAWL_ONLY=<配置,...>` 可缩小范围，`DITMESH_CRAWL_OUT=<目录>` 为每个配置写出问题清单。未传 `DITMESH_LAYOUT_CRAWL` 时该测试跳过。它发现的每个缺陷各有一个快速用例，在 `test/layout/layout_regressions_test.dart` 中随 widget 测试运行。 下述 51 个明确目标断言仅覆盖扫码、WAV 导入和按键编辑三条路径；全部有界检查无异常也不表示所有产品或原生功能通过。
+Layout 工作流在手动触发时分四个分片运行，也适用于目标为 `main` 或 `master` 且带有 `ci:layout` 或 `ci:full` 标签的非草稿 PR。该工作流运行 `apps/ditmesh/test/layout/layout_crawl_test.dart`：以截图演示数据启动应用，从外壳的四个标签页以及聊天打开的两个练习界面（抄收练习、群组练习）出发，有界遍历可达控件、界面及覆层：递归深度 2，每次界面遍历至多 60 次点击和 20 次长按，每个动作至多 12 次重开；不声称穷举全部产品路由。采用 17 个代表窗口配置：小屏与常规手机（竖屏、横屏、横屏弹出键盘、2 倍字号、德语、俄语）、Android 分屏半屏、iPad 分屏 1/3、平板横竖屏，以及从 360 x 640 最小窗口到 3440 px 超宽屏的桌面窗口，设备像素比 1 到 3（含 1.25、1.5、2.625）。任何溢出或约束错误、落在刘海 / 状态栏 / 主屏指示条下的文字、被截断的界面文字（应用栏标题、输入框提示 / 标签、按钮 / 标签页文字）、宽于 1100 px 的列表行 / 输入框 / 按钮都会失败。它使用 Noto 字体测量（测试字体的方块字形会让拉丁文字宽得多）。本地运行请传入 `--dart-define=DITMESH_LAYOUT_CRAWL=true`，需要真实文字宽度时再传 `--dart-define=DITMESH_MATRIX_FONT=<字体>`；`DITMESH_CRAWL_ONLY=<配置,...>` 可缩小范围，`DITMESH_CRAWL_OUT=<目录>` 为每个配置写出问题清单。未传 `DITMESH_LAYOUT_CRAWL` 时该测试跳过。它发现的每个缺陷各有一个快速用例，在 `test/layout/layout_regressions_test.dart` 中随 widget 测试运行。 共 68 个目标断言，覆盖扫码、WAV 导入、按键编辑和有待投递消息的发件箱。报告分别列出无法操作的控件和成功的交互。
 
 ## 布局宿主覆盖补充（2026-10-26）
 

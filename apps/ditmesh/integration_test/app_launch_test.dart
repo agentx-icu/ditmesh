@@ -19,7 +19,11 @@ import 'package:ditmesh/ui/reference/morse_pattern_text.dart';
 import 'package:ditmesh/ui/reference/text_to_morse_view.dart';
 import 'package:ditmesh/ui/reference/translator_screen.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
+import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
+import 'package:ditmesh_chat_api/testing.dart';
+import 'package:provider/provider.dart';
 
+import 'support/device_probe.dart';
 import 'support/isolated_launch.dart';
 import 'support/scene_walk.dart';
 import 'support/shot_harness.dart';
@@ -98,29 +102,77 @@ void main() {
       find.byKey(ValueKey<String>('friend_$kFriendPublicKey')),
       'friend row',
     );
-    expect(find.byType(ConversationScreen), findsOneWidget);
+    final conversation = find.byType(ConversationScreen);
+    expect(conversation, findsOneWidget);
+    final conversationId = 'c2c_$kFriendPublicKey';
+    expect(
+      tester.widget<ConversationScreen>(conversation).target.id,
+      conversationId,
+    );
+    final chat =
+        tester.element(conversation).read<ChatService>() as FakeChatService;
+    expect(
+      chat.friends.singleWhere((f) => f.publicKey == kFriendPublicKey).online,
+      isFalse,
+    );
     // The "request sent" SnackBar sits over the send button for 4 s; clear
     // it so the tap lands on the button and not on the toast.
-    ScaffoldMessenger.of(
-      tester.element(find.byType(ConversationScreen)),
-    ).clearSnackBars();
+    ScaffoldMessenger.of(tester.element(conversation)).clearSnackBars();
     await settle(tester);
     await keyIntoComposer(tester, 'CQ CQ DE ANN');
     await settle(tester);
     await tapTooltip(tester, s().chatSend);
-    // Sent: one bubble with the text, and the composer is empty again.
-    expect(find.byType(MessageBubble), findsOneWidget);
+
+    final bubble = find.descendant(
+      of: conversation,
+      matching: find.byType(MessageBubble),
+    );
+    expect(bubble, findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byType(MessageBubble),
-        matching: find.text('CQ CQ DE ANN'),
-      ),
+      find.descendant(of: bubble, matching: find.text('CQ CQ DE ANN')),
       findsOneWidget,
+    );
+    final queued = tester.widget<MessageBubble>(bubble).message;
+    expect(queued.status, MessageStatus.pending);
+    expect(
+      find.descendant(of: bubble, matching: find.byIcon(Icons.schedule)),
+      findsOneWidget,
+    );
+    expect(
+      chat.pendingOutbox(conversationId: conversationId),
+      PendingOutboxSummary(count: 1, oldest: queued.timestamp),
     );
     expect(
       tester.widget<TextField>(find.byType(TextField).last).controller?.text,
       isEmpty,
     );
+
+    chat.setFriendOnline(kFriendPublicKey, true);
+    await settle(tester);
+    final sent = tester.widget<MessageBubble>(bubble).message;
+    expect(sent.id, queued.id);
+    expect(sent.status, MessageStatus.sent);
+    expect(
+      find.descendant(of: bubble, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+    expect(
+      chat.pendingOutbox(conversationId: conversationId),
+      PendingOutboxSummary.empty,
+    );
+
+    // Opening the same peer is idempotent. A different peer must replace it
+    // so subsequent device probe commands act on the requested conversation.
+    final probe = DeviceProbe(tester);
+    final otherPeer = 'CD' * 32;
+    await chat.addFriend('$otherPeer${'0' * 12}');
+    expect(await probe.execute('open', [kFriendPublicKey]), 'already open');
+    expect(await probe.execute('open', [otherPeer]), 'opened');
+    expect(
+      tester.widget<ConversationScreen>(conversation).target.peerId,
+      otherPeer,
+    );
+    expect(await probe.execute('open', [otherPeer]), 'already open');
     await popIfCan(tester);
 
     // Groups tab renders.

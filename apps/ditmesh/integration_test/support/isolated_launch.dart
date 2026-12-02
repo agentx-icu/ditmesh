@@ -67,5 +67,9 @@ final class _LaunchPathProvider extends PathProviderPlatform {
   final String support;
 
   @override
-  Future<String?> getApplicationSupportPath() async => support;
+  Future<String> getApplicationSupportPath() async => support;
+
+  @override
+  Future<String> getTemporaryPath() async =>
+      (await Directory(p.join(support, 'tmp')).create(recursive: true)).path;
 }

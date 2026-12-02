@@ -7,6 +7,7 @@ import '../message_search.dart';
 import '../models.dart';
 import '../keyed_recording.dart';
 import '../outbox.dart';
+import '../nearby_transport.dart';
 import '../tox_address.dart';
 import 'replay_stream.dart';
 
@@ -18,28 +19,23 @@ part 'fake_chat_service_rows.dart';
 part 'fake_chat_service_self.dart';
 part 'fake_chat_service_session.dart';
 
-/// In-memory [ChatService] for widget tests and UI development without a
-/// Tox node. Mirrors the Tox transport where the UI can tell: deterministic
-/// ids (`msg_1`, `tox_1`, `inv_1`); [sendText] to an offline friend is
-/// [MessageStatus.pending] until `setFriendOnline` flips it to `sent` (Tox has
-/// no server); [addFriend] adds the friend immediately, offline, like
-/// `tox_friend_add`; a `c2c_<pk>` / `group_<id>` conversation not yet in
-/// [conversations] is created on first send / draft; every friend and group
-/// has a row, like the Tox backend lists them. Given an [identity], the fake
-/// also follows its session the way the backend does
-/// (`fake_chat_service_session.dart`): without one (`connect` not called)
-/// operations other than pin / draft throw `not_connected` and the
-/// note-to-self row is not listed; replacing or deleting the identity
-/// empties everything. A fake without an identity is always "connected".
-/// Test hooks live in [FakeChatServiceTestHooks] (`fake_chat_service_hooks.dart`).
+/// In-memory [ChatService] for widget tests and UI development without Tox.
+/// IDs are deterministic. Adding a friend creates an offline entry, and
+/// sending to that friend stays [MessageStatus.pending] until they come online.
+/// Conversations appear for each friend/group and on first send or draft.
+/// With an identity, the fake follows its session, rejects disconnected
+/// mutations except pin/draft, and clears state on replacement or deletion.
+/// Without an identity it is always connected. Test hooks live in
+/// [FakeChatServiceTestHooks].
 final class FakeChatService
     with _FakeMessageManagement, _FakeBlocking
-    implements ChatService, FriendRequestFilter {
+    implements ChatService, FriendRequestFilter, NearbyTransportProvider {
   FakeChatService({
     String? selfPublicKey,
     IdentityService? identity,
     DateTime Function()? clock,
     this.maxMessageBytes = 1322,
+    this.nearbyTransport,
   }) : _selfKey = selfPublicKey ?? identity?.current?.publicKey ?? 'F' * 64,
        _clock = clock ?? DateTime.now {
     if (identity != null) {
@@ -48,6 +44,9 @@ final class FakeChatService
       _followSession(identity);
     }
   }
+
+  @override
+  final NearbyTransport? nearbyTransport;
 
   IdentityService? _identityService;
   StreamSubscription<ConnectionStatus>? _connectionSub;

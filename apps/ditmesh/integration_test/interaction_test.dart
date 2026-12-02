@@ -50,30 +50,31 @@ void main() {
     expect(straightKey, findsOneWidget, reason: 'straight key by default');
     await tester.ensureVisible(straightKey);
     await tester.pump();
+    expect(_draft(tester), isEmpty);
     final gesture = await tester.startGesture(tester.getCenter(straightKey));
     await _realWait(tester, const Duration(milliseconds: 600));
     await gesture.up();
-    // Let the character gap pass on the wall clock.
-    await _waitForDraft(tester, (t) => t.contains('T'), 'T keyed by touch');
+    await _expectKeyedWord(tester, before: '', expected: 'T', gesture: 'touch');
 
     // The same key from the hardware keyboard (Space, the default binding):
     // a second long press gives another T.
+    final afterTouch = _draft(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
     await _realWait(tester, const Duration(milliseconds: 600));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await _waitForDraft(
+    await _expectKeyedWord(
       tester,
-      (t) => 'T'.allMatches(t.replaceAll(' ', '')).length >= 2,
-      'T keyed by Space',
+      before: afterTouch,
+      expected: 'TT',
+      gesture: 'Space',
     );
-    final keyed = _draft(tester).trim();
     await tapTooltip(tester, s().chatSend);
     expect(
       find.byWidgetPredicate(
-        (w) => w is MessageBubble && w.message.text.trim() == keyed,
+        (w) => w is MessageBubble && _normalizedKeying(w.message.text) == 'TT',
       ),
       findsOneWidget,
-      reason: 'the keyed line "$keyed" was sent',
+      reason: 'the two keyed Ts were sent',
     );
     expect(_draft(tester), isEmpty);
     await popIfCan(tester);
@@ -200,15 +201,24 @@ void _setDraft(WidgetTester tester, String text) =>
       selection: TextSelection.collapsed(offset: text.length),
     );
 
-Future<void> _waitForDraft(
-  WidgetTester tester,
-  bool Function(String) done,
-  String what,
-) async {
+String _normalizedKeying(String text) => text.replaceAll(RegExp(r'\s+'), '');
+
+Future<void> _expectKeyedWord(
+  WidgetTester tester, {
+  required String before,
+  required String expected,
+  required String gesture,
+}) async {
+  // A word gap settles each gesture before the next one can contribute text.
   final end = DateTime.now().add(const Duration(seconds: 5));
-  while (!done(_draft(tester))) {
+  while (true) {
+    final draft = _draft(tester);
+    if (draft != before && draft.endsWith(' ')) {
+      expect(_normalizedKeying(draft), expected, reason: 'decoded by $gesture');
+      return;
+    }
     if (DateTime.now().isAfter(end)) {
-      fail('$what: draft is "${_draft(tester)}"');
+      fail('$gesture: no completed word, draft is "$draft"');
     }
     await _realWait(tester, const Duration(milliseconds: 100));
   }
