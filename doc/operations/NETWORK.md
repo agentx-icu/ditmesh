@@ -48,6 +48,8 @@ The app's overall connection indicator tracks Tox DHT connectivity. If a synced 
 
 The Chat pending-message list lets you inspect queued and failed history rows, cancel a queued send, or retry a failed send. Status details follow local connectivity and peer presence. A sent check means the local transport accepted the message; a delivered check requires the actual peer receipt. Group delivery confirms at least one member. Neither receipt proves reading or listening.
 
+If an interrupted send shows **Send unconfirmed**, the recipient may already have the message. Ask them before sending it again. DitMesh holds that message back when the app restarts or the peer reconnects. If DitMesh reports that it could not save chat history, check device storage. If the warning also says the message may have been sent, confirm with the recipient first.
+
 Optional original keying rhythm is carried with messages between compatible DitMesh clients and retained in the local queue. Other clients continue receiving ordinary text. Group rhythm is optional metadata on a private channel: a text receipt does not prove that its rhythm arrived. See the [rhythm protocol](../rfcs/2026-10-09-keyed-rhythm.md).
 
 Actual native/UI/CI evidence is recorded in [validation](../VALIDATION.md).

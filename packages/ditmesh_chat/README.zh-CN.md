@@ -72,6 +72,8 @@ PBKDF2-HMAC-SHA256 校验器（`flutter_secure_storage`：Keychain / Keystore / 
 已注册 `IdentityDataStore` 的写入。替换前先让这些存储停止旧身份的写入；身份流仅在替换成功后
 发布 `null`，再发布恢复后的身份，即使公钥相同也会重新发布。
 
+删除身份时，先移走原身份的文件，再清理该身份的偏好设置、数据存储和密码验证信息。如果清理失败，会返回 `identity_deletion_pending`。下次启动时会继续清理，清理完成后才能访问身份。
+
 磁盘布局（`IdentityPaths`，位于平台的 application-support 目录下）：
 
 ```
@@ -107,6 +109,8 @@ ditmesh/identity/
 | preferences | `prefs/app.json`：播放、译码、通知选项与免打扰、外观、语言——不含窗口位置、按键绑定或网络设置 |
 | media（可选） | `media/recordings/<name>`，未选择练习数据时另含 `media/materials.json` |
 | pendingMessages（可选） | `pending/outbox.json`，恢复后只作为待查看的条目，绝不放回实时发送队列 |
+
+如果排队消息在发送途中中断，送达状态可能无法确认。备份清单通过 `unconfirmedMessages` 统计这类条目。导出时会从聊天记录和待查看条目中排除这些消息，以免恢复后重复发送。[加密备份回归测试](test/encrypted_backup_test.dart)。
 
 `identity/backup_archive.dart` 在任何恢复步骤写盘之前打开整个归档并对照清单校验；
 `identity_backup_v2.dart` 生成预览并执行分阶段、事务式的恢复。
@@ -268,24 +272,18 @@ ToxAV 从不构建（`--toxav` 会被拒绝）。原生构建把[源码 overlay]
 
 `test/native_smoke_test.dart` 在单进程内驱动真实的库：创建身份 → 连接（会话建立，不等待网络）→
 向离线对端排队一条发送 → 创建 / 列出成员 / 退出一个群组（`DartGetGroupMemberList`、
-`DartQuitGroup`）→ 断开连接。设置 `DITMESH_PUBLIC_DHT_SMOKE=true` 时还会最多等待 90 s 接入公共 DHT。库无法打开时它会自行跳过；在 CI 中用
-`flutter test --exclude-tags=needs-native` 显式排除。在开发机上：
+`DartQuitGroup`）→ 断开连接。设置 `DITMESH_PUBLIC_DHT_SMOKE=true` 时还会最多等待 90 s 接入公共 DHT。冒烟测试在无法加载原生库时会跳过。持久化测试重新打开带密码的身份，验证好友、群组、排队消息、草稿和置顶数据。两项测试都可以在未连接公共 DHT 的情况下运行。
+
+在 Apple 芯片的 Mac 上，先运行 `bash tool/ci/build_tim2tox.sh --target macos-arm64 --mode release` 构建原生库。构建成功后，从仓库根目录运行以下命令，检查两项测试都已执行。
 
 ```bash
-bash tool/ci/build_tim2tox.sh --target macos-arm64 --mode release   # 或 linux-x86_64 …
-cd packages/ditmesh_chat && TIM2TOX_FFI_LIB=$PWD/../../build/native/macos-arm64/libtim2tox_ffi.dylib \
-  flutter test --tags needs-native test/native_smoke_test.dart
-```
-
-在 Mac 上约 10 s 通过（2026-09-30）：身份 → DHT → 好友请求（由路由过来的 `friendAddResult`
-即时返回）→ 离线发送入队 → 建群 / 列成员 / 退群 → 断开。
-
-`test/native_persistence_test.dart` 创建带密码的身份、更新档案、添加离线好友、建立 NGC、排队文本，
-保存草稿与置顶，再让相同路径上的全新后端恢复所有值并解密 savedata。测试无需等待 DHT 连接：
-
-```bash
-TIM2TOX_FFI_LIB=/absolute/path/to/libtim2tox_ffi.dylib \
-  flutter test --no-pub test/native_persistence_test.dart
+(
+  set -e
+  export TIM2TOX_FFI_LIB="$PWD/build/native/macos-arm64/libtim2tox_ffi.dylib"
+  test -s "$TIM2TOX_FFI_LIB"
+  cd packages/ditmesh_chat
+  flutter test --no-pub test/native_smoke_test.dart test/native_persistence_test.dart
+)
 ```
 
 其他 `needs-native` 文件覆盖静态加密、冷启动、身份归属、加密备份与群组备份、引导、探测隔离以及

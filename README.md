@@ -20,7 +20,7 @@ Choose an asset for your operating system and CPU. Check the release notes for i
 | Android | APK for direct installation. AAB is for distribution through a store. |
 | iPhone and iPad | The GitHub release provides an unsigned IPA that requires signing and provisioning before installation. |
 
-1. On the welcome screen, select **Create identity** or **Restore from backup**. For a new identity, enter a display name and optionally set an identity password. Follow the backup prompt and keep the file somewhere separate from the device.
+1. On the welcome screen, select **Create identity** or **Restore from backup**. For a new identity, enter a display name and optionally set an identity password. Keep a copy of the backup off the device. In the backup wizard, tick the acknowledgement and select **Continue to DitMesh**. If you leave before completing this step, the wizard reopens the next time you open the identity.
 2. In **Chat**, open **Your first Morse chat** and select **Try in my self chat**. Key `CQ` (`-.-. --.-`), preview the draft, and send it to yourself. The chat help button reopens the guide.
 3. Open **Chat → Contacts**, then scan your friend's QR code or enter their Tox ID. Once the request is accepted, keep both apps running and connected while you send and play back your first message.
 
@@ -52,6 +52,13 @@ New keyed drafts capture actual timings even with local sidetone disabled. Delet
 Automatic mode uses saved or default nodes and refreshes the [official Tox list](https://nodes.tox.chat/) in the background; manual node settings are preserved. Both peers must be running and reachable for delivery. Messages for an offline peer wait in the send queue until the peer reconnects. Keep the app running to receive messages.
 
 Tap an outgoing status icon for details. Queued means stored on this device; sent means accepted by the transport; delivered requires a peer receipt. A group receipt confirms at least one member, and does not imply that everybody has read or listened. Note-to-self is saved locally. Chat's pending-message list includes older queued/failed messages and offers cancellation or retry under the same message ID.
+
+## Back up and restore your identity
+
+1. In the first-run backup wizard, select **Save backup file** on desktop or **Share backup file** on mobile. You can also open **Me → Export backup**. Choose what to include and set a backup passphrase of at least eight characters. Keep it somewhere you can access if you lose the device. If **Chat history** shows a count of queued messages with unconfirmed delivery, check with the recipients before sending those messages again. The archive leaves those messages out. Select **Unsent messages** to carry other eligible queued items over for review. [See the backup options](doc/screenshots/desktop-layout/en/encrypted_backup.png).
+2. Save the `.mcqbackup` file. On desktop, the first-run wizard shows **Copy saved location** when the file picker returns a path. On Android or iOS, open the destination folder or receiving app and verify that the file is there.
+3. On the new device, choose **Restore from backup** on the welcome screen or **Restore from backup instead** on the unlock screen. Select the file and enter its backup passphrase to preview the archive. A password-protected identity also requires its identity password to finish restoring. If the destination already holds an identity, back it up first. **Replace and restore** replaces its identity and local data. Close DitMesh on the old device before confirming.
+4. If the restore report lists unsent messages, select the review action to open the copies. Check with the recipient before keying a message again in its original chat. Use **Ignore this copy** to dismiss an item.
 
 ## Screenshots
 

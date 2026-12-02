@@ -20,6 +20,10 @@ The gallery uses demo identities and conversations. Each platform has 13 scenes 
 | Me | [PNG](macos/en/me.png) | [PNG](ios/en/me.png) | [PNG](ipad/en/me.png) | [PNG](android/en/me.png) | [PNG](linux/en/me.png) | [PNG](windows/en/me.png) |
 | Network and bootstrap | [PNG](macos/en/network_bootstrap.png) | [PNG](ios/en/network_bootstrap.png) | [PNG](ipad/en/network_bootstrap.png) | [PNG](android/en/network_bootstrap.png) | [PNG](linux/en/network_bootstrap.png) | [PNG](windows/en/network_bootstrap.png) |
 
+### Encrypted backup
+
+The [encrypted backup screen](desktop-layout/en/encrypted_backup.png) shows one queued message with unconfirmed delivery that will be excluded from the archive. A separate item can be included for review by selecting **Unsent messages**, which is unchecked in the screenshot. It was rendered from the production Flutter page at `0156c57` in a 1120 × 800 desktop layout with synthetic backup counts and empty passphrase fields.
+
 ### Capture sources
 
 The 26 native-window captures for each of macOS, Linux and Windows come from the successful desktop jobs for DitMesh revision `c2cdf7d`. The captured Flutter content is 1280 × 645 on macOS and 1280 × 800 on Linux and Windows. [Desktop E2E run](https://github.com/agentx-icu/ditmesh/actions/runs/45850160991)
