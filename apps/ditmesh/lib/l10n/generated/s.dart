@@ -6572,6 +6572,12 @@ abstract class S {
   /// **'Keep both apps running and connected for messages to reach your friend.'**
   String get firstChatOnline;
 
+  /// Tooltip for reloading the pending and failed messages list.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh list'**
+  String get pendingMessagesRefresh;
+
   /// Chat interface: pendingMessagesTitle.
   ///
   /// In en, this message translates to:
@@ -7645,6 +7651,12 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Request filtering removed. Any separate contact block still applies.'**
   String get chatFutureRequestsAllowed;
+
+  /// Confirmation title when blocking the sender of a friend request.
+  ///
+  /// In en, this message translates to:
+  /// **'Block this requester?'**
+  String get moderationBlockRequestTitle;
 
   /// Blocking confirmation shown for a pending applicant who is not a friend.
   ///

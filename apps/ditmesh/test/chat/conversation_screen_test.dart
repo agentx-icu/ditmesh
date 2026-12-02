@@ -113,6 +113,40 @@ void main() {
     expect(find.text(s.chatBytesLeftCount(1322)), findsOneWidget);
   });
 
+  testWidgets('queued feedback follows the affected outgoing message', (
+    tester,
+  ) async {
+    final h = await pumpChat(tester, (h) {
+      h.addAnn(withMessage: false);
+      return ConversationScreen(target: _ann());
+    });
+    await _send(tester, 'FIRST');
+    await _send(tester, 'SECOND');
+    final first = (await h.service.loadHistory(
+      _ann().id,
+    )).singleWhere((message) => message.text == 'FIRST');
+    Finder noticeFor(String text) => find.descendant(
+      of: find.ancestor(
+        of: find.text(text),
+        matching: find.byType(MessageBubble),
+      ),
+      matching: find.text(s.messageStatusPending),
+    );
+
+    expect(noticeFor('FIRST'), findsOneWidget);
+    expect(noticeFor('SECOND'), findsOneWidget);
+    h.service.claimMessage(first.id);
+    await tester.pumpAndSettle();
+    expect(noticeFor('FIRST'), findsNothing);
+    expect(noticeFor('SECOND'), findsOneWidget);
+    h.service.failMessage(first.id);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.error_outline));
+    await tester.pumpAndSettle();
+    expect(find.text(s.deliveryFailedNext), findsOneWidget);
+    expect(find.text(s.chatDraftQueued), findsNothing);
+  });
+
   testWidgets('training mode hides inbound text until revealed', (
     tester,
   ) async {

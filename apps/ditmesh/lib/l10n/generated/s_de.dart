@@ -3548,6 +3548,9 @@ class SDe extends S {
   String get firstChatOnline => 'Für die Zustellung müssen beide Apps laufen und verbunden sein.';
 
   @override
+  String get pendingMessagesRefresh => 'Liste aktualisieren';
+
+  @override
   String get pendingMessagesTitle => 'Wartende und fehlgeschlagene Nachrichten';
 
   @override
@@ -4125,6 +4128,9 @@ class SDe extends S {
 
   @override
   String get chatFutureRequestsAllowed => 'Anfragefilter entfernt. Eine separate Sperre bleibt bestehen.';
+
+  @override
+  String get moderationBlockRequestTitle => 'Diese Person blockieren?';
 
   @override
   String get moderationBlockRequestBody => 'Die Anfrage wird abgelehnt. Weitere Direktnachrichten, Kontaktanfragen und Gruppeneinladungen dieser Person werden hier ausgeblendet. Sie wird nicht benachrichtigt.';

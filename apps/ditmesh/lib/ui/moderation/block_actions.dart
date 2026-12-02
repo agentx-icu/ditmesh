@@ -3,7 +3,9 @@ import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 
 import '../../i18n/chat_error_messages.dart';
 import '../../i18n/l10n_extension.dart';
+import '../account/account_widgets.dart';
 import '../chat/chat_layout.dart';
+import '../contacts/tox_id.dart' show shortKey;
 
 /// Who is being blocked, which decides what the confirmation explains.
 enum BlockScope {
@@ -25,18 +27,23 @@ Future<bool> confirmAndBlock(
   BuildContext context, {
   required ChatService service,
   required String publicKey,
-  required String name,
+  String? name,
   required BlockScope scope,
 }) async {
   final S s = context.s;
   final bool ok = await confirm(
     context,
-    title: s.moderationBlockTitle(name),
+    title: scope == BlockScope.friendRequest
+        ? s.moderationBlockRequestTitle
+        : s.moderationBlockTitle(name ?? shortKey(publicKey, length: 16)),
     body: switch (scope) {
       BlockScope.contact => s.moderationBlockFriendBody,
       BlockScope.friendRequest => s.moderationBlockRequestBody,
       BlockScope.groupMember => s.moderationBlockMemberBody,
     },
+    detail: scope == BlockScope.friendRequest
+        ? '${s.chatRequestPublicKey}\n${groupToxId(publicKey)}'
+        : null,
     confirmLabel: s.moderationBlock,
   );
   if (!ok || !context.mounted) return false;

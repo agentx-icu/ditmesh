@@ -658,7 +658,7 @@ class SZh extends S {
   String get chatLeaveGroupTitle => '退出这个群组？';
 
   @override
-  String get chatLeaveGroupBody => '你将不再收到消息。之后可凭 chat id 重新加入。';
+  String get chatLeaveGroupBody => '你将不再收到消息。之后可凭 群聊 ID 重新加入。';
 
   @override
   String get chatLeave => '退出';
@@ -772,7 +772,7 @@ class SZh extends S {
   String get chatRemove => '删除';
 
   @override
-  String get chatNoGroups => '还没有群组。创建一个，或凭 chat id 加入。';
+  String get chatNoGroups => '还没有群组。创建一个，或凭 群聊 ID 加入。';
 
   @override
   String get chatCreateGroup => '创建群组';
@@ -793,16 +793,16 @@ class SZh extends S {
   String get chatLegacyConference => '旧式会议群（兼容旧客户端）';
 
   @override
-  String get chatLegacyConferenceHint => '不推荐：没有固定 chat id，也没有莫尔斯元数据。';
+  String get chatLegacyConferenceHint => '不推荐：没有固定 群聊 ID，也没有莫尔斯元数据。';
 
   @override
   String get chatCreate => '创建';
 
   @override
-  String get chatChatIdLabel => 'Chat id（64 位十六进制字符）';
+  String get chatChatIdLabel => '群聊 ID（64 位十六进制字符）';
 
   @override
-  String get chatChatIdInvalid => 'Chat id 必须正好是 64 位十六进制字符';
+  String get chatChatIdInvalid => '群聊 ID 必须正好是 64 位十六进制字符';
 
   @override
   String get chatPassword => '密码（可选）';
@@ -817,7 +817,7 @@ class SZh extends S {
   String get chatConferenceBadge => '会议群';
 
   @override
-  String get chatCopyChatId => '复制 chat id';
+  String get chatCopyChatId => '复制 群聊 ID';
 
   @override
   String get learnContinueLesson => '继续课程';
@@ -3530,6 +3530,9 @@ class SZh extends S {
   String get firstChatOnline => '双方应用都保持运行且网络可达时，消息才能送到好友。';
 
   @override
+  String get pendingMessagesRefresh => '刷新列表';
+
+  @override
   String get pendingMessagesTitle => '待发送与失败消息';
 
   @override
@@ -4101,6 +4104,9 @@ class SZh extends S {
 
   @override
   String get chatFutureRequestsAllowed => '已移除申请过滤。若另有联系人屏蔽，该屏蔽仍有效。';
+
+  @override
+  String get moderationBlockRequestTitle => '屏蔽此申请者？';
 
   @override
   String get moderationBlockRequestBody => '这会拒绝当前申请，并在本机屏蔽此人之后的私聊、好友申请和群组邀请。对方不会收到通知。';
@@ -4805,7 +4811,7 @@ class SZhHant extends SZh {
   String get chatLeaveGroupTitle => '離開這個群組？';
 
   @override
-  String get chatLeaveGroupBody => '你將不再收到訊息。之後可憑 chat id 重新加入。';
+  String get chatLeaveGroupBody => '你將不再收到訊息。之後可憑 群聊 ID 重新加入。';
 
   @override
   String get chatLeave => '離開';
@@ -4919,7 +4925,7 @@ class SZhHant extends SZh {
   String get chatRemove => '刪除';
 
   @override
-  String get chatNoGroups => '還沒有群組。建立一個，或憑 chat id 加入。';
+  String get chatNoGroups => '還沒有群組。建立一個，或憑 群聊 ID 加入。';
 
   @override
   String get chatCreateGroup => '建立群組';
@@ -4940,16 +4946,16 @@ class SZhHant extends SZh {
   String get chatLegacyConference => '舊式會議群（相容舊客戶端）';
 
   @override
-  String get chatLegacyConferenceHint => '不推薦：沒有固定 chat id，也沒有摩斯中繼資料。';
+  String get chatLegacyConferenceHint => '不推薦：沒有固定 群聊 ID，也沒有摩斯中繼資料。';
 
   @override
   String get chatCreate => '建立';
 
   @override
-  String get chatChatIdLabel => 'Chat id（64 位十六進位字元）';
+  String get chatChatIdLabel => '群聊 ID（64 位十六進位字元）';
 
   @override
-  String get chatChatIdInvalid => 'Chat id 必須正好是 64 位十六進位字元';
+  String get chatChatIdInvalid => '群聊 ID 必須正好是 64 位十六進位字元';
 
   @override
   String get chatPassword => '密碼（可選）';
@@ -4964,7 +4970,7 @@ class SZhHant extends SZh {
   String get chatConferenceBadge => '會議群';
 
   @override
-  String get chatCopyChatId => '複製 chat id';
+  String get chatCopyChatId => '複製 群聊 ID';
 
   @override
   String get learnContinueLesson => '繼續課程';
@@ -7677,6 +7683,9 @@ class SZhHant extends SZh {
   String get firstChatOnline => '雙方應用程式都保持執行且網路可達時，訊息才能送到好友。';
 
   @override
+  String get pendingMessagesRefresh => '更新清單';
+
+  @override
   String get pendingMessagesTitle => '待傳送與失敗訊息';
 
   @override
@@ -8248,6 +8257,9 @@ class SZhHant extends SZh {
 
   @override
   String get chatFutureRequestsAllowed => '已移除申請篩選。若另有聯絡人封鎖，該封鎖仍有效。';
+
+  @override
+  String get moderationBlockRequestTitle => '封鎖此申請者？';
 
   @override
   String get moderationBlockRequestBody => '這會拒絕目前的申請，並在本機封鎖此人之後的私聊、好友申請和群組邀請。對方不會收到通知。';

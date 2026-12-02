@@ -3584,6 +3584,9 @@ class SRu extends S {
   String get firstChatOnline => 'Для доставки обе программы должны работать и быть подключены.';
 
   @override
+  String get pendingMessagesRefresh => 'Обновить список';
+
+  @override
   String get pendingMessagesTitle => 'Ожидающие сообщения и ошибки';
 
   @override
@@ -4155,6 +4158,9 @@ class SRu extends S {
 
   @override
   String get chatFutureRequestsAllowed => 'Фильтр запросов снят. Отдельная блокировка сохраняется.';
+
+  @override
+  String get moderationBlockRequestTitle => 'Заблокировать отправителя заявки?';
 
   @override
   String get moderationBlockRequestBody => 'Текущий запрос будет отклонён. Будущие личные сообщения, запросы и приглашения от этого человека будут заблокированы на этом устройстве. Он не получит уведомление.';

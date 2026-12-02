@@ -190,7 +190,6 @@ class _FriendRequestInboxState extends State<FriendRequestInbox> {
                                     context,
                                     service: service,
                                     publicKey: r.publicKey,
-                                    name: shortKey(r.publicKey, length: 16),
                                     scope: BlockScope.friendRequest,
                                   ),
                                 ),

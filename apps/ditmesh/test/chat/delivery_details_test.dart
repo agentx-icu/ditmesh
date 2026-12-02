@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,7 +166,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pending-messages-open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('pending-retry-${failed.id}')));
+    final retry = find.byKey(ValueKey('pending-retry-${failed.id}'));
+    expect(
+      find.descendant(of: retry, matching: find.text(s.chatRetrySend)),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Refresh list'));
+    await tester.pumpAndSettle();
+    expect(retry, findsOneWidget);
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     final rows = await h.service.loadHistory('c2c_$kPeerKey');
     expect(rows, hasLength(1));
@@ -194,6 +203,66 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, s.pendingMessagesTitle));
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('pending-retry-${failed.id}')), findsOneWidget);
+  });
+
+  testWidgets('unconfirmed delivery retains its distinct state and no retry', (
+    tester,
+  ) async {
+    final row = message(MessageStatus.unconfirmed, 'c2c_$kPeerKey');
+    await pumpChat(
+      tester,
+      (_) => Scaffold(
+        body: MessageStatusIcon(
+          row.status,
+          message: row,
+          showPendingLabel: true,
+        ),
+      ),
+    );
+    expect(find.text(s.messageStatusPending), findsNothing);
+    await tester.tap(find.byIcon(Icons.help_outline));
+    await tester.pumpAndSettle();
+
+    expect(find.text(s.messageStatusUnconfirmed), findsOneWidget);
+    expect(find.text(s.pendingMessagesTitle), findsNothing);
+    expect(find.text(s.chatRetrySend), findsNothing);
+  });
+
+  testWidgets('failed message retry stays usable on a narrow scaled screen', (
+    tester,
+  ) async {
+    final h = ChatHarness()..addAnn(withMessage: false);
+    final row = await h.service.sendText('c2c_$kPeerKey', 'CQ');
+    h.service.failMessage(row.id);
+    await pumpChat(
+      tester,
+      (_) => PendingMessagesPage(service: h.service),
+      harness: h,
+      locale: const Locale('pt'),
+      size: const Size(320, 740),
+      textScaler: const TextScaler.linear(2),
+    );
+    final strings = S.of(tester.element(find.byType(PendingMessagesPage)));
+    final retry = find.widgetWithText(TextButton, strings.chatRetrySend);
+    expect(retry.hitTestable(), findsOneWidget);
+    for (final label in [
+      strings.pendingMessagesRefresh,
+      strings.chatRetrySend,
+    ]) {
+      final node = find.bySemanticsLabel(label);
+      expect(node, findsOneWidget, reason: label);
+      expect(
+        tester
+            .getSemantics(node)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('pending-cancel-${row.id}')), findsOneWidget);
   });
 
   testWidgets('tapping a queued status opens accessible delivery details', (

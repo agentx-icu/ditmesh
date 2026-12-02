@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ditmesh/ui/account/account_widgets.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/conversation_target.dart';
 import 'package:ditmesh/ui/contacts/friend_request_inbox.dart';
@@ -134,6 +135,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.service.blockedPeers, {kPeerKey});
     expect(h.service.friendRequests, isEmpty);
+  });
+
+  testWidgets('large Chinese block confirmation keeps the key in the body', (
+    tester,
+  ) async {
+    final h = ChatHarness();
+    h.service.receiveFriendRequest(kPeerKey);
+    await pumpChat(
+      tester,
+      (h) => Scaffold(body: FriendRequestInbox(service: h.service)),
+      harness: h,
+      size: const Size(402, 874),
+      locale: const Locale('zh'),
+      textScaler: const TextScaler.linear(2),
+    );
+    await tester.tap(find.byKey(ValueKey<String>('req_block_$kPeerKey')));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect((dialog.title! as Text).data, '屏蔽此申请者？');
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(groupToxId(kPeerKey)),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('blocked people can be unblocked', (tester) async {

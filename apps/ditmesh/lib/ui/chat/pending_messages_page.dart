@@ -200,10 +200,16 @@ class _PendingMessagesPageState extends State<PendingMessagesPage> {
       appBar: AppBar(
         title: AppBarTitle(s.pendingMessagesTitle),
         actions: [
-          IconButton(
-            tooltip: s.actionRetry,
-            onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
+          Tooltip(
+            message: s.pendingMessagesRefresh,
+            excludeFromSemantics: true,
+            child: IconButton(
+              onPressed: _loading ? null : _load,
+              icon: Icon(
+                Icons.refresh,
+                semanticLabel: s.pendingMessagesRefresh,
+              ),
+            ),
           ),
         ],
       ),
@@ -241,38 +247,47 @@ class _PendingMessagesPageState extends State<PendingMessagesPage> {
 
   Widget _row(BuildContext context, ChatMessage m) {
     final s = context.s;
+    final controllable = widget.service.supportsSendControl;
+    final preview = Text(
+      m.isLocation ? s.chatLocationLabel : m.text,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
     return ListTile(
       key: ValueKey('pending-row-${m.id}'),
       title: Text(_title(m), maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        m.isLocation ? s.chatLocationLabel : m.text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
+      subtitle: controllable && m.status == MessageStatus.failed
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                preview,
+                TextButton(
+                  key: ValueKey('pending-retry-${m.id}'),
+                  onPressed: () => ConversationMenu.sendControl(
+                    context,
+                    widget.service,
+                    m,
+                    retry: true,
+                  ),
+                  child: Text(s.chatRetrySend),
+                ),
+              ],
+            )
+          : preview,
       leading: MessageStatusIcon(m.status, message: m),
-      trailing:
-          !widget.service.supportsSendControl ||
-              m.status == MessageStatus.sending
-          ? null
-          : IconButton(
-              key: ValueKey(
-                m.status == MessageStatus.failed
-                    ? 'pending-retry-${m.id}'
-                    : 'pending-cancel-${m.id}',
-              ),
-              tooltip: m.status == MessageStatus.failed
-                  ? s.chatRetrySend
-                  : s.chatCancelSend,
+      trailing: controllable && m.status == MessageStatus.pending
+          ? IconButton(
+              key: ValueKey('pending-cancel-${m.id}'),
+              tooltip: s.chatCancelSend,
               onPressed: () => ConversationMenu.sendControl(
                 context,
                 widget.service,
                 m,
-                retry: m.status == MessageStatus.failed,
+                retry: false,
               ),
-              icon: Icon(
-                m.status == MessageStatus.failed ? Icons.refresh : Icons.close,
-              ),
-            ),
+              icon: const Icon(Icons.close),
+            )
+          : null,
     );
   }
 }

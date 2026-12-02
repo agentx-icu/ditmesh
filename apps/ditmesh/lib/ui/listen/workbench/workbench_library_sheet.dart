@@ -133,7 +133,7 @@ class _LibrarySheetState extends State<_LibrarySheet> {
   List<(AudioMaterial, bool)>? _items;
   bool _loadFailed = false;
   bool _opening = false;
-  bool _deleting = false;
+  bool _editing = false;
   String? _error;
   String? _outcome;
 
@@ -162,7 +162,7 @@ class _LibrarySheetState extends State<_LibrarySheet> {
   }
 
   Future<void> _open(AudioMaterial m) async {
-    if (_opening || _deleting) return;
+    if (_opening || _editing) return;
     _opening = true;
     final route = ModalRoute.of<void>(context);
     final bool ok;
@@ -186,16 +186,24 @@ class _LibrarySheetState extends State<_LibrarySheet> {
   }
 
   Future<void> _relink(AudioMaterial m) async {
+    if (_editing || _opening) return;
     final s = context.s;
     final onChanged = widget.onChanged;
-    setState(() => _error = null);
+    final route = ModalRoute.of(context);
+    bool isActive() => mounted && route?.isActive == true;
+    setState(() {
+      _editing = true;
+      _error = null;
+      _outcome = null;
+    });
     try {
       final picked =
           await (widget.picker ??
                   PlatformRecordingPicker(dialogTitle: s.workbenchRelink))
               .pick();
-      if (picked == null || !mounted) return;
+      if (picked == null || !isActive()) return;
       final clips = await widget.training.loadAudioMaterials();
+      if (!isActive()) return;
       Duration minimum = m.end;
       for (final clip in clips) {
         if (clip.file == m.file && clip.end > minimum) minimum = clip.end;
@@ -204,10 +212,17 @@ class _LibrarySheetState extends State<_LibrarySheet> {
         picked,
         relativePath: m.file,
         minimumDuration: minimum,
+        beforeReplace: () async {
+          // Copying out of the picker can outlast this sheet. Commit only
+          // while the operation's original library is still active.
+          if (!isActive()) throw StateError('Recording library closed');
+        },
       );
       await closeReader(reader);
+      onChanged();
+      if (isActive()) await _reload();
     } on RecordingTooShortException catch (error) {
-      if (mounted) {
+      if (isActive()) {
         setState(() {
           _error = s.workbenchRelinkTooShort(
             formatClock(error.actualLength),
@@ -215,24 +230,23 @@ class _LibrarySheetState extends State<_LibrarySheet> {
           );
         });
       }
-      return;
     } on WavFormatException catch (error) {
-      if (mounted) setState(() => _error = workbenchWavError(s, error.error));
-      return;
+      if (isActive()) {
+        setState(() => _error = workbenchWavError(s, error.error));
+      }
     } on Object {
-      if (mounted) setState(() => _error = s.workbenchErrorIo);
-      return;
+      if (isActive()) setState(() => _error = s.workbenchErrorIo);
+    } finally {
+      if (mounted) setState(() => _editing = false);
     }
-    onChanged();
-    await _reload();
   }
 
   Future<void> _delete(AudioMaterial m) async {
-    if (_deleting || _opening) return;
+    if (_editing || _opening) return;
     final s = context.s;
     final onChanged = widget.onChanged;
     setState(() {
-      _deleting = true;
+      _editing = true;
       _error = null;
       _outcome = null;
     });
@@ -299,8 +313,8 @@ class _LibrarySheetState extends State<_LibrarySheet> {
     } finally {
       if (removed) onChanged();
       if (mounted) {
-        setState(() => _deleting = false);
         await _reload();
+        if (mounted) setState(() => _editing = false);
       }
     }
   }
@@ -360,14 +374,14 @@ class _LibrarySheetState extends State<_LibrarySheet> {
                             if (!present)
                               IconButton(
                                 tooltip: s.workbenchRelink,
-                                onPressed: _deleting
+                                onPressed: _editing
                                     ? null
                                     : () => unawaited(_relink(m)),
                                 icon: const Icon(Icons.link),
                               ),
                             IconButton(
                               tooltip: s.workbenchDelete,
-                              onPressed: _deleting
+                              onPressed: _editing
                                   ? null
                                   : () => unawaited(_delete(m)),
                               icon: const Icon(Icons.delete_outline),

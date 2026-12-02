@@ -122,7 +122,11 @@ final class ChatHarness {
   final FakeClock clock;
   final MorsePlaybackController playback;
 
-  Widget wrap(Widget child, {TextScaler? textScaler}) => MultiProvider(
+  Widget wrap(
+    Widget child, {
+    TextScaler? textScaler,
+    Locale locale = const Locale('en'),
+  }) => MultiProvider(
     providers: [
       Provider<ChatService>.value(value: service),
       Provider<IdentityService>.value(value: identity),
@@ -134,7 +138,7 @@ final class ChatHarness {
       debugShowCheckedModeBanner: false,
       localizationsDelegates: S.localizationsDelegates,
       supportedLocales: S.supportedLocales,
-      locale: const Locale('en'),
+      locale: locale,
       builder: textScaler == null
           ? null
           : (context, child) => MediaQuery(
@@ -173,6 +177,8 @@ Future<ChatHarness> pumpChat(
   Widget Function(ChatHarness h) build, {
   Size size = kPhone,
   ChatHarness? harness,
+  Locale locale = const Locale('en'),
+  TextScaler? textScaler,
 }) async {
   final ChatHarness h = harness ?? ChatHarness();
   tester.view.physicalSize = size;
@@ -180,7 +186,9 @@ Future<ChatHarness> pumpChat(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(h.dispose);
-  await tester.pumpWidget(h.wrap(build(h)));
+  await tester.pumpWidget(
+    h.wrap(build(h), locale: locale, textScaler: textScaler),
+  );
   await tester.pumpAndSettle();
   return h;
 }

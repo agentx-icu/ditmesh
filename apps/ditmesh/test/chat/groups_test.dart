@@ -8,6 +8,24 @@ import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'test_support.dart';
 
 void main() {
+  testWidgets('the Chinese join form uses the localized group ID term', (
+    tester,
+  ) async {
+    await pumpChat(
+      tester,
+      (_) => const GroupsPage(),
+      locale: const Locale('zh'),
+    );
+    final zh = S.of(tester.element(find.byType(GroupsPage)));
+    await tester.tap(find.byTooltip(zh.chatJoinGroup));
+    await tester.pumpAndSettle();
+
+    expect(find.text('群聊 ID（64 位十六进制字符）'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'abc');
+    await tester.pump();
+    expect(find.text('群聊 ID 必须正好是 64 位十六进制字符'), findsOneWidget);
+  });
+
   testWidgets('create group flow: NGC by default, opens the conversation', (
     tester,
   ) async {
