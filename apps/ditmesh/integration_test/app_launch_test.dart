@@ -176,6 +176,7 @@ void main() {
       );
     }
     await chat.addFriend('$otherPeer${'0' * 12}');
+    chat.receiveFriendRequest('DC' * 32);
     expect(await probe.execute('open', [kFriendPublicKey]), 'already open');
     expect(await probe.execute('open', [otherPeer]), 'opened');
     expect(

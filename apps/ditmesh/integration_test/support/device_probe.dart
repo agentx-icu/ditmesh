@@ -360,10 +360,13 @@ final class DeviceProbe with WidgetsBindingObserver {
       tester,
       find.byKey(ValueKey<String>('friend_$peer')),
       'friend row',
-      scrollable: find.descendant(
-        of: find.byKey(ContactsPage.friendsListKey),
-        matching: find.byType(Scrollable),
-      ),
+      // The list's Scrollable precedes any nested selectable request text.
+      scrollable: find
+          .descendant(
+            of: find.byKey(ContactsPage.friendsListKey),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await waitFor(tester, target);
     ScaffoldMessenger.of(tester.element(target)).clearSnackBars();
