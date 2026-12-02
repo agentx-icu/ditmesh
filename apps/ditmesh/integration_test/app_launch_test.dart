@@ -3,20 +3,15 @@
 // the product the way a first-time user does. This is the top of the test
 // pyramid; `test/` covers the same screens hermetically.
 //
-// Requires `--dart-define=DITMESH_FAKE_BACKEND=true`: the in-memory backend
-// keeps nothing on disk, so every launch starts at onboarding. With the Tox
-// backend a real identity would be created on the device.
+// Requires `--dart-define=DITMESH_FAKE_BACKEND=true`. The in-memory identity
+// and a fresh support directory make this an onboarding run every time.
 //
 //   flutter test integration_test/app_launch_test.dart -d macos \
 //       --dart-define=DITMESH_FAKE_BACKEND=true
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:ditmesh/di/backend_factory.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
-import 'package:ditmesh/main.dart' as app;
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/message_bubble.dart';
 import 'package:ditmesh/ui/contacts/add_friend_sheet.dart';
@@ -24,8 +19,8 @@ import 'package:ditmesh/ui/reference/morse_pattern_text.dart';
 import 'package:ditmesh/ui/reference/text_to_morse_view.dart';
 import 'package:ditmesh/ui/reference/translator_screen.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
-import 'package:ditmesh_chat_api/testing.dart';
 
+import 'support/isolated_launch.dart';
 import 'support/scene_walk.dart';
 import 'support/shot_harness.dart';
 
@@ -38,22 +33,11 @@ final String kFriendPublicKey = kFriendToxId.substring(0, 64);
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('cold start: identity setup, four tabs, Morse chat, translator', (
+  testLaunch('cold start: identity setup, four tabs, Morse chat, translator', (
     tester,
+    support,
   ) async {
-    expect(
-      kForceFakeBackend,
-      isTrue,
-      reason: 'run with --dart-define=DITMESH_FAKE_BACKEND=true',
-    );
-    // The fake's identities are deterministic, so their training data lands
-    // in the same folder every run; start from nothing, like a first launch.
-    final fakeRoot = Directory(FakeIdentityService.defaultDataRoot);
-    if (fakeRoot.existsSync()) fakeRoot.deleteSync(recursive: true);
-    await app.main();
-    await settle(tester, extra: const Duration(milliseconds: 500));
-
-    // Strings in whatever language the device's settings file selects.
+    // Strings in the locale resolved from the device.
     S s() => S.of(tester.element(find.byType(Scaffold).first));
 
     // Onboarding
@@ -71,6 +55,7 @@ void main() {
     );
     await tapText(tester, s().accountBackupContinue);
     expect(find.byType(AppShell), findsOneWidget);
+    await expectIsolatedIdentityStorage(tester, support);
 
     // Chat is the initial destination on every platform.
     expect(find.byIcon(Icons.school_outlined), findsNothing);

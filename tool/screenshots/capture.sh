@@ -127,21 +127,28 @@ if [[ "$LOCALES" != "$ALL_LOCALES" || "$STYLE" != white || "$THEME" != light ]];
     profile_out="$(cygpath -m "$profile_out")"
     profile_gallery="$(cygpath -m "$profile_gallery")"
   fi
-  python3 - "$profile_out" "$profile_gallery" <<'PROFILE' || exit 64
+  python3 - "$profile_out" "$profile_gallery" "$STYLE" "${SELECTED[@]}" <<'PROFILE' || exit 64
 import os, sys
 
 def canonical(path):
     value = os.path.normcase(os.path.realpath(path))
     return value.casefold() if sys.platform == "darwin" else value
 
-output, gallery = map(canonical, sys.argv[1:])
-try:
-    protected = os.path.commonpath([output, gallery]) == gallery
-except ValueError:  # Different Windows drives cannot be the gallery.
-    protected = False
-if protected:
-    print("custom captures cannot overwrite the canonical gallery", file=sys.stderr)
-    sys.exit(64)
+output, gallery_path, style, *platforms = sys.argv[1:]
+gallery = canonical(gallery_path)
+targets = [output]
+# With --style all, each child invocation checks the final platform paths.
+if style != "all":
+    targets.extend(os.path.join(output, platform) for platform in platforms)
+for target in targets:
+    resolved = canonical(target)
+    try:
+        protected = os.path.commonpath([resolved, gallery]) == gallery
+    except ValueError:  # Different Windows drives cannot be the gallery.
+        protected = False
+    if protected:
+        print("custom captures cannot overwrite the canonical gallery", file=sys.stderr)
+        sys.exit(64)
 PROFILE
 fi
 [[ -n "$OUT" ]] || { err "--out must not be empty"; exit 64; }
@@ -164,7 +171,8 @@ if [[ -n "$FROM" ]]; then
   [[ -d "$FROM" ]] || { err "--from directory does not exist: $FROM"; exit 64; }
   STAGING="$FROM"; KEEP=1
 elif [[ -n "${DITMESH_SHOT_STAGING:-}" ]]; then
-  STAGING="$DITMESH_SHOT_STAGING"; mkdir -p "$STAGING"
+  mkdir -p "$DITMESH_SHOT_STAGING"
+  STAGING="$(mktemp -d "$DITMESH_SHOT_STAGING/run.XXXXXX")"
 else
   STAGING="$(mktemp -d "${TMPDIR:-/tmp}/ditmesh_shots.XXXXXX")"
 fi
@@ -172,12 +180,12 @@ fi
 # from here; and in native form on Windows (`pwd -W` gives C:/..., which the
 # Dart driver understands and Git Bash accepts too).
 STAGING="$(cd "$STAGING" && { pwd -W 2>/dev/null || pwd; })"
-if [[ -n "$FROM" ]]; then
-  command -v python3 >/dev/null 2>&1 || { err "python3 is required to check import paths"; exit 64; }
+check_capture_paths() {
+  command -v python3 >/dev/null 2>&1 || { err "python3 is required to check capture paths"; exit 64; }
   IMPORT_OUT="$OUT"
   # Python on Windows needs native paths rather than Git Bash /c/... paths.
   if command -v cygpath >/dev/null 2>&1; then IMPORT_OUT="$(cygpath -m "$OUT")"; fi
-  python3 - "$STAGING" "$IMPORT_OUT" "$PLATFORMS" "$LOCALES" "${SCENES[@]}" <<'PY' || exit 64
+  python3 - "$STAGING" "$IMPORT_OUT" "$PLATFORMS" "$LOCALES" "${SCENES[@]}" <<'PY'
 import os, sys
 
 def canonical(path):
@@ -209,9 +217,13 @@ for target in targets:
     except ValueError:  # Different Windows drives cannot overlap.
         overlap = False
     if overlap:
-        print("--from and --out must be separate, non-overlapping directories", file=sys.stderr)
+        print("capture staging and --out must be separate, non-overlapping directories", file=sys.stderr)
         sys.exit(64)
 PY
+}
+if ! check_capture_paths; then
+  if [[ -z "$FROM" ]]; then rmdir "$STAGING"; fi
+  exit 64
 fi
 on_exit() {
   local rc="$1"
@@ -296,77 +308,57 @@ store_sizes() {  # <platform>
   esac
 }
 
-# Prints a PNG's WxH and colour type from its IHDR chunk, e.g. "1320x2868 2"
-# (2 = RGB, 6 = RGBA; App Store Connect refuses an alpha channel).
-png_size() {  # <file>
-  python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(26); print("%dx%d %d" % (struct.unpack(">II", d[16:24]) + (d[25],)))' "$1"
+# Validate the actual PNGs before replacing any locale for this platform.
+verify() {
+  local platform="$1"
+  python3 "$REPO_ROOT/tool/screenshots/verify_png.py" \
+    "$STAGING/$platform" "$(store_sizes "$platform")" "$MIN_BYTES" "$LOCALES" "${SCENES[@]}"
 }
 
-# ── verification: every scene of every locale present, non-trivial, distinct ─
-verify() {  # <platform>
-  local platform="$1" locale scene f size sum ok=1 sizes dims
-  local -a sums=()
-  sizes="$(store_sizes "$platform")"
-  for locale in "${SELECTED_LOCALES[@]}"; do
-    for scene in "${SCENES[@]}"; do
-      f="$STAGING/$platform/$locale/$scene.png"
-      if [[ ! -s "$f" ]]; then err "$platform/$locale/$scene.png missing"; ok=0; continue; fi
-      if [[ -n "$sizes" ]]; then
-        dims="$(png_size "$f")" || { err "cannot read size of $f"; return 1; }
-        if [[ " $sizes " != *" ${dims% *} "* ]]; then
-          err "$platform/$locale/$scene.png is ${dims% *}, not an App Store size ($sizes)"; ok=0
-        fi
-        if [[ "${dims#* }" != "2" ]]; then
-          err "$platform/$locale/$scene.png has PNG colour type ${dims#* }, not RGB (2): App Store Connect refuses alpha"; ok=0
-        fi
-      fi
-      size="$(wc -c < "$f")" || { err "cannot size $f"; return 1; }
-      size="${size// /}"
-      if [[ "$size" -lt "$MIN_BYTES" ]]; then err "$platform/$locale/$scene.png is only $size bytes"; ok=0; fi
-      sum="$(cksum < "$f")" || { err "cksum failed on $f"; return 1; }
-      sums+=("${sum%% *} $locale/$scene")
-    done
-  done
-  [[ "$ok" == "1" ]] || return 1
-  # Equal checksums are only a hint; two frames are "identical" when cmp says
-  # so. Identical frames mean the walk did not move between scenes.
-  local sorted prev="" prevname="" line csum name
-  sorted="$(printf '%s\n' "${sums[@]}" | sort)" || { err "sort failed"; return 1; }
-  while IFS= read -r line; do
-    csum="${line%% *}"; name="${line#* }"
-    if [[ "$csum" == "$prev" ]] && cmp -s "$STAGING/$platform/$prevname.png" "$STAGING/$platform/$name.png"; then
-      err "identical frames: $prevname == $name"; ok=0
-    fi
-    prev="$csum"; prevname="$name"
-  done <<< "$sorted"
-  [[ "$ok" == "1" ]]
-}
-
-# ── publish: assemble the complete replacement next to the target, then swap ─
-publish() {  # <platform>
-  local platform="$1" locale tmp dst scene
+# Assemble a complete replacement next to the destination. Keep the old
+# directory until the rename succeeds so a failed publish can restore it.
+publish() {
+  local platform="$1" locale work dst scene
+  mkdir -p "$OUT/$platform" || return 1
   for locale in "${SELECTED_LOCALES[@]}"; do
     dst="$OUT/$platform/$locale"
-    tmp="$OUT/$platform/.$locale.new.$$"
-    rm -rf "$tmp" || return 1
-    mkdir -p "$tmp" || return 1
+    work="$(mktemp -d "$OUT/$platform/.$locale.publish.XXXXXX")" || return 1
+    if ! mkdir "$work/new"; then
+      rmdir "$work"
+      return 1
+    fi
     for scene in "${SCENES[@]}"; do
-      cp "$STAGING/$platform/$locale/$scene.png" "$tmp/$scene.png" || { err "publish: copy of $locale/$scene failed"; rm -rf "$tmp"; return 1; }
+      if ! cp "$STAGING/$platform/$locale/$scene.png" "$work/new/$scene.png"; then
+        err "publish: copy of $locale/$scene failed"
+        rm -rf "$work"
+        return 1
+      fi
     done
-    rm -rf "$dst" || return 1
-    mv "$tmp" "$dst" || { err "publish: could not move $tmp into place"; return 1; }
-    # Post-condition on the result, not on the exit codes above.
-    local n; n="$(find "$dst" -maxdepth 1 -type f -name '*.png' | wc -l)"; n="${n// /}"
-    [[ "$n" == "${#SCENES[@]}" ]] || { err "publish: $dst holds $n frames, expected ${#SCENES[@]}"; return 1; }
+    if [[ -e "$dst" || -L "$dst" ]]; then
+      if ! mv "$dst" "$work/previous"; then
+        rm -rf "$work"
+        return 1
+      fi
+    fi
+    if ! mv "$work/new" "$dst"; then
+      err "publish: could not move $work/new into place"
+      if [[ -e "$work/previous" || -L "$work/previous" ]]; then
+        if ! mv "$work/previous" "$dst"; then
+          err "publish: previous gallery preserved at $work/previous"
+          return 1
+        fi
+      fi
+      rm -rf "$work"
+      return 1
+    fi
+    rm -rf "$work" || return 1
   done
   info "published $platform → $OUT/$platform/{${LOCALES}}/"
 }
 
-# Android: the Gradle build refuses to package without libtim2tox_ffi.so
-# unless ditmeshAllowMissingFfi is set; the screenshots run the in-memory
-# backend and never load the library, so allow the UI-only build here
-# (Gradle reads ORG_GRADLE_PROJECT_<name> as a project property).
-export ORG_GRADLE_PROJECT_ditmeshAllowMissingFfi=true
+# The screenshot app uses the fake backend on every platform. Native build
+# scripts should allow a UI-only bundle when the Tox library is absent.
+export DITMESH_ALLOW_MISSING_FFI=1
 
 capture_platform() {  # <platform>
   local platform="$1" device rc=0
@@ -414,6 +406,6 @@ done
 echo ""; info "════════ done ════════"
 [[ ${#OK[@]} -gt 0 ]] && info "succeeded: ${OK[*]}"
 if [[ ${#FAIL[@]} -gt 0 ]]; then
-  err "failed (committed frames untouched): ${FAIL[*]}"
+  err "failed: ${FAIL[*]}"
   exit 1
 fi

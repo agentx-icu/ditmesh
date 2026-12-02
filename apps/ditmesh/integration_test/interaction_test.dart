@@ -8,44 +8,33 @@
 //
 //   flutter test integration_test/interaction_test.dart -d <device> \
 //       --dart-define=DITMESH_FAKE_BACKEND=true
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:ditmesh/di/backend_factory.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
-import 'package:ditmesh/main.dart' as app;
 import 'package:ditmesh/ui/account/welcome_page.dart';
 import 'package:ditmesh/ui/appearance/appearance_page.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/message_bubble.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
-import 'package:ditmesh_chat_api/testing.dart';
 import 'package:morse_io/morse_io.dart';
 
+import 'support/isolated_launch.dart';
 import 'support/scene_walk.dart';
 import 'support/shot_harness.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('keying by touch and keyboard, a group, dark mode, delete', (
+  testLaunch('keying by touch and keyboard, a group, dark mode, delete', (
     tester,
+    support,
   ) async {
-    expect(
-      kForceFakeBackend,
-      isTrue,
-      reason: 'run with --dart-define=DITMESH_FAKE_BACKEND=true',
-    );
-    final fakeRoot = Directory(FakeIdentityService.defaultDataRoot);
-    if (fakeRoot.existsSync()) fakeRoot.deleteSync(recursive: true);
-    await app.main();
-    await settle(tester, extra: const Duration(milliseconds: 500));
     S s() => S.of(tester.element(find.byType(Scaffold).first));
 
     await _onboard(tester, s);
+    await expectIsolatedIdentityStorage(tester, support);
 
     // 1. Note to self, keyed on the on-screen straight key with real
     //    pointer timing: one long press is a dah, a dah alone is T.

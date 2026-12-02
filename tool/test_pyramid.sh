@@ -8,7 +8,7 @@
 #   widget  apps/ditmesh/test — hermetic widget tests (fake backend, no host)
 #   e2e     apps/ditmesh/integration_test on a real device/desktop window:
 #           the real main() click-through, real keying input, persistence
-#           and the screenshot scene walk (every *_test.dart, one per launch)
+#           and the screenshot scene walk (one launch per automated test file)
 #   all     every level in that order (default)
 #
 # Tests tagged needs-native are excluded at the unit/widget levels (they need
@@ -21,9 +21,12 @@ LEVEL="all"
 DEVICE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --level) LEVEL="${2:-}"; shift 2 ;;
+    --level|--device)
+      [[ -n ${2:-} && $2 != --* ]] || { echo "$1 requires a value" >&2; exit 64; }
+      if [[ $1 == --level ]]; then LEVEL="$2"; else DEVICE="$2"; fi
+      shift 2 ;;
+    --level=|--device=) echo "${1%=} requires a value" >&2; exit 64 ;;
     --level=*) LEVEL="${1#*=}"; shift ;;
-    --device) DEVICE="${2:-}"; shift 2 ;;
     --device=*) DEVICE="${1#*=}"; shift ;;
     --help|-h) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown flag: $1" >&2; exit 64 ;;
@@ -61,12 +64,16 @@ level_gates() {
 level_unit() {
   for dir in packages/*; do
     [[ -f "$dir/pubspec.yaml" && -d "$dir/test" ]] || continue
-    run_step "unit $dir" bash -c "cd '$dir' && flutter test --exclude-tags=needs-native"
+    run_step "unit $dir" run_flutter_tests "$dir"
   done
 }
 
+run_flutter_tests() (
+  cd "$1" && flutter test --exclude-tags=needs-native
+)
+
 level_widget() {
-  run_step "widget apps/ditmesh" bash -c "cd apps/ditmesh && flutter test --exclude-tags=needs-native"
+  run_step "widget apps/ditmesh" run_flutter_tests apps/ditmesh
 }
 
 host_device() {
@@ -77,22 +84,10 @@ host_device() {
 }
 
 level_e2e() {
-  # Android UI-only build (fake backend never loads libtim2tox_ffi.so); see
-  # tool/screenshots/capture.sh for the same export.
-  export ORG_GRADLE_PROJECT_ditmeshAllowMissingFfi=true
-  export DITMESH_ALLOW_MISSING_FFI=1
   local device="$DEVICE"
   [[ -z "$device" ]] && device="$(host_device)"
   [[ -z "$device" ]] && { echo "e2e: no device (use --device)" >&2; return 1; }
-  # One app launch per file (a desktop device does not attach to a second
-  # launch in the same run).
-  local f
-  for f in apps/ditmesh/integration_test/*_test.dart; do
-    # The device-matrix probe needs the real backend (doc/VALIDATION.md).
-    [[ "$f" != */device_matrix_test.dart ]] || continue
-    f="${f#apps/ditmesh/}"
-    run_step "e2e $(basename "$f" _test.dart) [$device]" bash -c "cd apps/ditmesh && flutter test '$f' -d '$device' --dart-define=DITMESH_FAKE_BACKEND=true"
-  done
+  run_step "e2e [$device]" bash tool/ci/run_integration_tests.sh "$device"
 }
 
 case "$LEVEL" in
