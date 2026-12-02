@@ -675,7 +675,19 @@ void main() {
       'First call',
     );
     await tester.tap(find.byKey(const ValueKey('workbench-save-confirm')));
-    await waitForWorkbench(tester, find.text(en.workbenchSaved));
+    final savedNotice = find.text(en.workbenchSaved);
+    await waitForWorkbench(tester, savedNotice);
+    final announcement = find.ancestor(
+      of: savedNotice,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    );
+    expect(announcement, findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(savedNotice, findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(savedNotice, findsNothing);
     final saved = await tester.runAsync(t.controller.loadAudioMaterials);
     expect(saved!.single.title, 'First call');
     expect(saved.single.end.inMilliseconds, closeTo(1500, 1));
@@ -695,6 +707,78 @@ void main() {
           .data,
       'First call',
     );
+  });
+
+  testWidgets('deleting a just-saved clip clears the prior save notice', (
+    tester,
+  ) async {
+    const clipTitle = 'Just saved call';
+    await pumpScreen(tester, size: const Size(1280, 800));
+    await tester.tap(find.byKey(const ValueKey('workbench-import-empty')));
+    final save = find.byKey(const ValueKey('workbench-save'));
+    await waitForWorkbench(tester, save, enabled: true);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('workbench-save-title')),
+      clipTitle,
+    );
+    await tester.tap(find.byKey(const ValueKey('workbench-save-confirm')));
+    final savedNotice = find.text(en.workbenchSaved);
+    await waitForWorkbench(tester, savedNotice);
+
+    await tester.tap(find.byTooltip(en.workbenchLibrary));
+    final sheet = find.byType(BottomSheet);
+    final delete = find.descendant(
+      of: sheet,
+      matching: find.byTooltip(en.workbenchDelete),
+    );
+    await waitForWorkbench(tester, delete);
+    expect(savedNotice, findsNothing);
+    await tester.tap(delete);
+    final confirm = find.byKey(const ValueKey('workbench-confirm-delete'));
+    await waitForWorkbench(tester, confirm);
+    await tester.tap(confirm);
+    await waitForWorkbench(tester, find.text(en.workbenchRemovedClipAndFile));
+    await waitForWorkbench(
+      tester,
+      find.descendant(of: sheet, matching: find.text(clipTitle)),
+      absent: true,
+    );
+    expect(savedNotice, findsNothing);
+  });
+
+  testWidgets('application history warnings stay visible on the workbench', (
+    tester,
+  ) async {
+    final training = await TestTraining.create();
+    await tester.pumpWidget(l10nApp(home: const Scaffold()));
+    final shell = tester.element(find.byType(Scaffold));
+    final messenger = ScaffoldMessenger.of(shell);
+    unawaited(
+      Navigator.of(shell).push<void>(
+        MaterialPageRoute(
+          builder: (_) => WorkbenchScreen(
+            player: FakeClipPlayer(),
+            profileRoot: () async => dataDir,
+            training: () async => training.controller,
+          ),
+        ),
+      ),
+    );
+    await waitForWorkbench(
+      tester,
+      find.byKey(const ValueKey('workbench-import-empty')),
+    );
+
+    final warning = en.errorChatHistoryUnavailable;
+    messenger.showSnackBar(SnackBar(content: Text(warning)));
+    await tester.pumpAndSettle();
+    expect(find.text(warning).hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byTooltip(en.workbenchLibrary));
+    await waitForWorkbench(tester, find.byType(BottomSheet));
+    expect(find.text(warning), findsOneWidget);
   });
 
   testWidgets('fits a 320 px phone with large text', (tester) async {

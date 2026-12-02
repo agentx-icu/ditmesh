@@ -85,6 +85,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
   bool _visible = true;
   bool _picking = false;
   bool _saving = false;
+  Timer? _savedNotice;
   Future<List<(AudioMaterial, bool)>>? _clips;
   bool get _mediaBusy => _picking || _saving || (_c?.busy ?? false);
   Object? _unavailableError;
@@ -194,6 +195,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _savedNotice?.cancel();
     _c?.dispose();
     unawaited(_player.dispose());
     super.dispose();
@@ -205,7 +207,10 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
     final picker =
         widget.picker ??
         PlatformRecordingPicker(dialogTitle: context.s.workbenchImport);
-    setState(() => _picking = true);
+    setState(() {
+      _clearSavedNotice();
+      _picking = true;
+    });
     final PickedRecording? picked;
     try {
       picked = await picker.pick();
@@ -234,6 +239,11 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
     )?.showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _clearSavedNotice() {
+    _savedNotice?.cancel();
+    _savedNotice = null;
+  }
+
   Future<void> _save() async {
     final c = _c;
     final training = _training;
@@ -244,7 +254,10 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
     final start = info.durationOf(c.start);
     final end = info.durationOf(c.end);
     var file = c.file;
-    setState(() => _saving = true);
+    setState(() {
+      _clearSavedNotice();
+      _saving = true;
+    });
     try {
       final entry = await showSaveSelectionDialog(context, name);
       if (entry == null || !mounted) return;
@@ -268,8 +281,12 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
         ),
       );
       if (mounted) {
-        setState(_updateClips);
-        _showError(s.workbenchSaved);
+        setState(() {
+          _updateClips();
+          _savedNotice = Timer(const Duration(seconds: 4), () {
+            if (mounted) setState(_clearSavedNotice);
+          });
+        });
       }
     } on Object {
       if (mounted) _showError(s.workbenchSaveFailed);
@@ -282,6 +299,7 @@ class _WorkbenchScreenState extends State<WorkbenchScreen>
     final c = _c;
     final training = _training;
     if (c == null || training == null || _mediaBusy) return;
+    if (_savedNotice != null) setState(_clearSavedNotice);
     await showWorkbenchLibrary(
       context,
       controller: c,
