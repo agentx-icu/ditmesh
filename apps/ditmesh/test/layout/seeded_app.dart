@@ -22,6 +22,7 @@ Future<SeededBackend> pumpSeededApp(
   String locale = 'en',
   Key? key,
   LayoutPluginHost? plugins,
+  bool withPendingMessages = false,
 }) async {
   final dir = await tester.runAsync(
     () => Directory.systemTemp.createTemp('ditmesh_layout_'),
@@ -31,6 +32,7 @@ Future<SeededBackend> pumpSeededApp(
     () => buildSeed(
       seedCopyFor(locale.startsWith('zh') ? 'zh' : 'en'),
       dataDir: dir!.path,
+      withPendingMessages: withPendingMessages,
     ),
   );
   final app = DitmeshApp(

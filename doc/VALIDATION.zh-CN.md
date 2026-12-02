@@ -161,8 +161,8 @@ DITMESH_ALLOW_MISSING_FFI=1 flutter test --no-pub -d macos \
 | W4、X6 — 正式商店分发 | **缺少签名材料。** 项目当前没有可用的商店签名环境。Apple 导出需要匹配的分发身份和描述文件，Play 需要项目维护者的上传证书，并另行核对分发签名。 [Apple 描述文件](https://developer.apple.com/help/account/provisioning-profiles/create-an-app-store-provisioning-profile/) · [Play 应用签名](https://support.google.com/googleplay/android-developer/answer/9842756) |
 
 在 macOS「声音」中选好输入和输出，再从 `apps/ditmesh` 运行音频路由探针。
-探针检查 PCM 是否持续到达以及结束采集后能否再次播放。对照操作系统中该测试
-进程的实际输入和输出解读日志。探针只统计字节数并丢弃样本。
+录音前后分别在听到提示音时确认。先保持安静，再按提示对选定的输入设备说话。
+探针对比安静和说话时的信号功率，随后丢弃样本。结合系统诊断确认实际音频路由。
 
 ```bash
 DITMESH_ALLOW_MISSING_FFI=1 flutter test --no-pub -d macos \

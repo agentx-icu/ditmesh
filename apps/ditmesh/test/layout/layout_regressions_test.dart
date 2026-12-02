@@ -38,6 +38,7 @@ import '../chat/test_support.dart' as chat;
 import '../learn/helpers/fake_playback.dart';
 import '../learn/helpers/test_controller.dart';
 import '../listen/fake_pcm_source.dart';
+import 'known_destinations.dart';
 import 'layout_profiles.dart';
 import 'seeded_app.dart';
 
@@ -460,15 +461,30 @@ void main() {
       }
     });
   });
+  testWidgets(
+    'queued and failed delivery controls are visible in the layout seed',
+    (tester) async {
+      applyProfile(tester, profileNamed('phone-small'));
+      final seed = await pumpSeededApp(tester, withPendingMessages: true);
+      final pending = seed.pendingMessages!;
+      await KnownLayoutDestinations(
+        tester,
+        settle: () => settle(tester),
+      ).pendingMessages(queued: pending.queued, failed: pending.failed);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   group('truncated text', () {
     /// Fails when [text]'s paragraph lost lines or ended in an ellipsis.
     void expectWhole(WidgetTester tester, Finder text) {
-      for (final Element e in text.evaluate()) {
-        final RenderObject? r = e.renderObject;
-        if (r is RenderParagraph) {
-          expect(r.didExceedMaxLines, isFalse, reason: r.text.toPlainText());
-        }
-      }
+      expect(text, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: paragraph.text.toPlainText(),
+      );
     }
 
     // 2x, not 3x: the test font's square glyphs make even "Search" wider
@@ -483,9 +499,8 @@ void main() {
       expect(tester.takeException(), isNull);
       final Finder hint = find.descendant(
         of: find.byType(SearchBar),
-        matching: find.byType(Text),
+        matching: find.text(lookupS(const Locale('en')).actionSearch),
       );
-      expect(hint, findsWidgets);
       expectWhole(tester, hint);
     });
 
@@ -535,6 +550,8 @@ void main() {
         const Scaffold(body: MorseToTextView()),
       );
       final S de = lookupS(const Locale('de'));
+      await tester.tap(find.byKey(MorseToTextView.inputKey));
+      await tester.pumpAndSettle();
       expectWhole(tester, find.text(de.referencePatternInputHint));
     });
 
@@ -558,11 +575,15 @@ void main() {
           hideText: false,
         ),
       );
+      final de = lookupS(const Locale('de'));
+      final field = tester.widget<TextField>(find.byType(TextField));
+      final hint = field.decoration?.hintText;
+      expect(hint, anyOf(de.chatSearchHint, de.actionSearch));
       expectWhole(
         tester,
         find.descendant(
           of: find.byType(InputDecorator),
-          matching: find.byType(Text),
+          matching: find.text(hint!),
         ),
       );
     });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ditmesh/ui/chat/pending_messages_page.dart';
 import 'package:ditmesh/ui/contacts/add_friend_sheet.dart';
 import 'package:ditmesh/ui/contacts/contacts_page.dart';
 import 'package:ditmesh/ui/contacts/qr_scan_page.dart';
@@ -9,7 +10,7 @@ import 'package:ditmesh/ui/listen/listen_screen.dart';
 import 'package:ditmesh/ui/listen/workbench/workbench_screen.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
 
-/// Explicit successful destinations for the three previously unverified paths.
+/// Explicit successful destinations for paths that need verified coverage.
 /// Every transition uses the existing shell affordance, not a replacement route.
 final class KnownLayoutDestinations {
   KnownLayoutDestinations(this.tester, {required this.settle});
@@ -72,6 +73,30 @@ final class KnownLayoutDestinations {
     );
     currentPage(QrScanPage);
     expect(find.byKey(const ValueKey('layout-camera-view')), findsOneWidget);
+  }
+
+  Future<void> pendingMessages({
+    required String queued,
+    required String failed,
+  }) async {
+    await tab(0);
+    await tap(find.byKey(const ValueKey('pending-messages-open')));
+    currentPage(PendingMessagesPage);
+    for (final id in ['pending-cancel-$queued', 'pending-retry-$failed']) {
+      final control = find.byKey(ValueKey(id));
+      await tester.scrollUntilVisible(
+        control,
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(PendingMessagesPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await settle();
+      expect(control.hitTestable(), findsOneWidget);
+    }
   }
 
   Future<void> recording({bool cancel = false}) async {

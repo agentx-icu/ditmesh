@@ -3,8 +3,8 @@ name: E2E
 # Top of the test pyramid (doc/testing/TEST_PYRAMID.md): the real app on
 # macOS, Linux and Windows runners, an Android emulator and an iOS simulator —
 # every fake-backend integration test (the real main() click-through, real
-# pointer and keyboard keying, persistence and the screenshot scene walk; the
-# manual real-backend device_matrix_test.dart probe is excluded); on the three
+# pointer and keyboard keying, persistence and the screenshot scene walk;
+# manual device probes are excluded); on the three
 # desktops then the screenshot pipeline itself with the frames as an artifact
 # (the only source of the Linux and Windows frames).
 # Opt-in: manual, or the `ci:e2e` label on a pull request.
@@ -42,6 +42,9 @@ jobs:
         with:
           submodules: true
 
+      - name: Screenshot import regression tests
+        run: python3 tool/screenshots/capture_import_test.py
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
@@ -64,14 +67,7 @@ jobs:
       # per file: several integration files in one `flutter test` run on a
       # desktop device fail to attach to the second launch.
       - name: Real-UI tests (fake backend)
-        run: |
-          set -euo pipefail
-          cd apps/ditmesh
-          for f in integration_test/*_test.dart; do
-            # The device-matrix probe needs the real backend (doc/VALIDATION.md).
-            [[ "$f" != */device_matrix_test.dart ]] || continue
-            flutter test "$f" -d macos --dart-define=DITMESH_FAKE_BACKEND=true
-          done
+        run: bash tool/ci/run_integration_tests.sh macos --no-pub
 
       # Staging inside the workspace so a failed run's frames are still
       # uploaded (the default staging is a temp dir the runner discards).
@@ -129,7 +125,6 @@ jobs:
         run: |
           set -euo pipefail
           flutter config --enable-linux-desktop
-          cd apps/ditmesh
           # The persistence test uses the real Secret Service. Keep its keyring
           # and support files separate from any existing runner user session.
           ditmesh_keyring_root="$(mktemp -d)"
@@ -142,12 +137,8 @@ jobs:
           printf '%s' 'ditmesh-ci-keyring' | \
             gnome-keyring-daemon --unlock --daemonize --components=secrets \
               --control-directory "$XDG_RUNTIME_DIR/keyring"
-          for f in integration_test/*_test.dart; do
-            # The device-matrix probe needs the real backend (doc/VALIDATION.md).
-            [[ "$f" != */device_matrix_test.dart ]] || continue
-            xvfb-run -a -s '-screen 0 1920x1080x24' \
-              flutter test "$f" -d linux --dart-define=DITMESH_FAKE_BACKEND=true
-          done
+          xvfb-run -a -s '-screen 0 1920x1080x24' \
+            bash tool/ci/run_integration_tests.sh linux --no-pub
           DITMESH_LINUX_E2E
 
       - name: Screenshots
@@ -204,11 +195,11 @@ jobs:
           Write-Host "primary screen: $($b.Width)x$($b.Height)"
           if ($b.Width -lt 1300 -or $b.Height -lt 900) { throw "display still $($b.Width)x$($b.Height)" }
 
-      # capture.sh reads `flutter devices --machine` with python3; the
-      # Windows image only has `python`.
+      # The E2E timeout runner and screenshot capture need Python 3.
       - name: Provide python3
         run: |
-          if ! command -v python3 >/dev/null 2>&1; then
+          if ! python3 -c 'import sys; sys.exit(sys.version_info.major != 3)' >/dev/null 2>&1; then
+            python -c 'import sys; sys.exit(sys.version_info.major != 3)'
             mkdir -p "$HOME/shim"
             printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/shim/python3"
             chmod +x "$HOME/shim/python3"
@@ -230,12 +221,7 @@ jobs:
         run: |
           set -euo pipefail
           flutter config --enable-windows-desktop
-          cd apps/ditmesh
-          for f in integration_test/*_test.dart; do
-            # The device-matrix probe needs the real backend (doc/VALIDATION.md).
-            [[ "$f" != */device_matrix_test.dart ]] || continue
-            flutter test "$f" -d windows --dart-define=DITMESH_FAKE_BACKEND=true
-          done
+          bash tool/ci/run_integration_tests.sh windows --no-pub
 
       - name: Screenshots
         env:
@@ -305,7 +291,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash tool/ci/run_integration_tests.sh emulator-5554
+          script: bash tool/ci/run_integration_tests.sh emulator-5554 --no-pub
 
   # The same integration tests on an iPhone simulator. Xcode 26 for the same
   # reason as native.yml's app-ios job (device_info_plus needs the iOS 26 SDK).
@@ -315,6 +301,9 @@ jobs:
       ((github.event_name == 'workflow_dispatch' && !inputs.windows_only) || (!github.event.pull_request.draft && (contains(github.event.pull_request.labels.*.name, 'ci:e2e') || contains(github.event.pull_request.labels.*.name, 'ci:full'))))
     timeout-minutes: 60
     runs-on: macos-26
+    env:
+      # Cold Xcode builds can exceed the runner's normal 15-minute deadline.
+      DITMESH_E2E_TIMEOUT_SECONDS: "1500"
     steps:
       - uses: actions/checkout@v6
         with:
@@ -341,5 +330,5 @@ jobs:
       - name: Real-UI tests on the simulator (fake backend)
         run: |
           set -euo pipefail
-          udid="$(bash tool/ci/boot_ios_simulator.sh)"
-          bash tool/ci/run_integration_tests.sh "$udid"
+          udid="$(python3 tool/ci/run_with_deadline.py 600 bash tool/ci/boot_ios_simulator.sh)"
+          bash tool/ci/run_integration_tests.sh "$udid" --no-pub

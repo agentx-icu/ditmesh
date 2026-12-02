@@ -1,4 +1,7 @@
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
+import 'package:ditmesh_chat_api/testing.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'app_features.dart';
 import 'fake_backend_factory.dart';
@@ -50,7 +53,14 @@ Future<BackendFactory> resolveBackendFactory(
   AppFeatures features, {
   BackendFactory? nativeFactory,
 }) async {
-  if (kForceFakeBackend) return FakeBackendFactory();
+  if (kForceFakeBackend) {
+    final support = await getApplicationSupportDirectory();
+    return FakeBackendFactory(
+      identityService: FakeIdentityService(
+        dataDirectoryPath: p.join(support.path, 'fake-identities'),
+      ),
+    );
+  }
   final real = nativeFactory ?? RealBackendFactory();
   await real.prepare();
   if (real.isAvailable) return real;

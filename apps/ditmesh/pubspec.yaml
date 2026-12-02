@@ -68,6 +68,8 @@ dev_dependencies:
   fake_async: ^1.3.3
   # Native persistence tests force an uncached read of backend preferences.
   shared_preferences: ^2.2.2
+  # Launch smoke tests redirect app support to a disposable directory.
+  path_provider_platform_interface: ^2.1.3
   # Tests observe URL launches without opening a browser.
   url_launcher_platform_interface: ^2.3.2
   plugin_platform_interface: ^2.1.8

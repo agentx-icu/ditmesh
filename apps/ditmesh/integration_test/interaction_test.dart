@@ -8,44 +8,33 @@
 //
 //   flutter test integration_test/interaction_test.dart -d <device> \
 //       --dart-define=DITMESH_FAKE_BACKEND=true
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:ditmesh/di/backend_factory.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
-import 'package:ditmesh/main.dart' as app;
 import 'package:ditmesh/ui/account/welcome_page.dart';
 import 'package:ditmesh/ui/appearance/appearance_page.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/message_bubble.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
-import 'package:ditmesh_chat_api/testing.dart';
 import 'package:morse_io/morse_io.dart';
 
+import 'support/isolated_launch.dart';
 import 'support/scene_walk.dart';
 import 'support/shot_harness.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('keying by touch and keyboard, a group, dark mode, delete', (
+  testLaunch('keying by touch and keyboard, a group, dark mode, delete', (
     tester,
+    support,
   ) async {
-    expect(
-      kForceFakeBackend,
-      isTrue,
-      reason: 'run with --dart-define=DITMESH_FAKE_BACKEND=true',
-    );
-    final fakeRoot = Directory(FakeIdentityService.defaultDataRoot);
-    if (fakeRoot.existsSync()) fakeRoot.deleteSync(recursive: true);
-    await app.main();
-    await settle(tester, extra: const Duration(milliseconds: 500));
     S s() => S.of(tester.element(find.byType(Scaffold).first));
 
     await _onboard(tester, s);
+    await expectIsolatedIdentityStorage(tester, support);
 
     // 1. Note to self, keyed on the on-screen straight key with real
     //    pointer timing: one long press is a dah, a dah alone is T.
@@ -61,30 +50,31 @@ void main() {
     expect(straightKey, findsOneWidget, reason: 'straight key by default');
     await tester.ensureVisible(straightKey);
     await tester.pump();
+    expect(_draft(tester), isEmpty);
     final gesture = await tester.startGesture(tester.getCenter(straightKey));
     await _realWait(tester, const Duration(milliseconds: 600));
     await gesture.up();
-    // Let the character gap pass on the wall clock.
-    await _waitForDraft(tester, (t) => t.contains('T'), 'T keyed by touch');
+    await _expectKeyedWord(tester, before: '', expected: 'T', gesture: 'touch');
 
     // The same key from the hardware keyboard (Space, the default binding):
     // a second long press gives another T.
+    final afterTouch = _draft(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
     await _realWait(tester, const Duration(milliseconds: 600));
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await _waitForDraft(
+    await _expectKeyedWord(
       tester,
-      (t) => 'T'.allMatches(t.replaceAll(' ', '')).length >= 2,
-      'T keyed by Space',
+      before: afterTouch,
+      expected: 'TT',
+      gesture: 'Space',
     );
-    final keyed = _draft(tester).trim();
     await tapTooltip(tester, s().chatSend);
     expect(
       find.byWidgetPredicate(
-        (w) => w is MessageBubble && w.message.text.trim() == keyed,
+        (w) => w is MessageBubble && _normalizedKeying(w.message.text) == 'TT',
       ),
       findsOneWidget,
-      reason: 'the keyed line "$keyed" was sent',
+      reason: 'the two keyed Ts were sent',
     );
     expect(_draft(tester), isEmpty);
     await popIfCan(tester);
@@ -211,15 +201,24 @@ void _setDraft(WidgetTester tester, String text) =>
       selection: TextSelection.collapsed(offset: text.length),
     );
 
-Future<void> _waitForDraft(
-  WidgetTester tester,
-  bool Function(String) done,
-  String what,
-) async {
+String _normalizedKeying(String text) => text.replaceAll(RegExp(r'\s+'), '');
+
+Future<void> _expectKeyedWord(
+  WidgetTester tester, {
+  required String before,
+  required String expected,
+  required String gesture,
+}) async {
+  // A word gap settles each gesture before the next one can contribute text.
   final end = DateTime.now().add(const Duration(seconds: 5));
-  while (!done(_draft(tester))) {
+  while (true) {
+    final draft = _draft(tester);
+    if (draft != before && draft.endsWith(' ')) {
+      expect(_normalizedKeying(draft), expected, reason: 'decoded by $gesture');
+      return;
+    }
     if (DateTime.now().isAfter(end)) {
-      fail('$what: draft is "${_draft(tester)}"');
+      fail('$gesture: no completed word, draft is "$draft"');
     }
     await _realWait(tester, const Duration(milliseconds: 100));
   }

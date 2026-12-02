@@ -163,9 +163,10 @@ a synthetic contact service.
 | W4, X6 — Store distribution | **Blocked on signing inputs.** The project has no available store signing environment for this run. Apple export needs a matching distribution identity and profile, and Play needs the owner's upload certificate plus separately verified delivery signing. [Apple provisioning](https://developer.apple.com/help/account/provisioning-profiles/create-an-app-store-provisioning-profile/) · [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756) |
 
 Select the intended devices in macOS Sound, then run the isolated route probe
-from `apps/ditmesh`. It checks that PCM keeps arriving and that playback works
-again after capture. Pair its markers with OS evidence of the active input and
-output of the test process. The probe counts bytes and discards the samples.
+from `apps/ditmesh`. Confirm the playback tone when prompted both before and
+after recording. Stay quiet until prompted to speak into the selected input.
+The probe compares quiet and speech signal power and discards the samples.
+Pair its markers with OS diagnostics to confirm the hardware route.
 
 ```bash
 DITMESH_ALLOW_MISSING_FFI=1 flutter test --no-pub -d macos \

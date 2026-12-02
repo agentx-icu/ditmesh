@@ -11,11 +11,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ditmesh/nearby/location_source.dart';
+import 'package:ditmesh/nearby/nearby_records.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:integration_test/integration_test.dart';
+
+bool _isFresh(int ageMs) =>
+    ageMs >= -const Duration(minutes: 1).inMilliseconds &&
+    ageMs <=
+        const Duration(seconds: NearbyLimits.presenceTtlSeconds).inMilliseconds;
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -163,7 +169,7 @@ void main() {
               position.longitude.abs() <= 180 &&
               position.accuracy.isFinite &&
               position.accuracy >= 0;
-          report['streamFixFresh'] = age >= -60000 && age <= 180000;
+          report['streamFixFresh'] = _isFresh(age);
           report['streamPositionAgeMs'] = age;
           report['streamAccuracyM'] = position.accuracy;
         } on Object catch (error) {
@@ -241,7 +247,15 @@ void main() {
               report['fixValid'] = fix?.isValid;
               report['accuracyM'] = fix?.accuracyM;
               report['fixAtUtc'] = fix?.at.toUtc().toIso8601String();
-              if (fix == null) {
+              final position = fix;
+              if (position != null) {
+                final age = DateTime.now()
+                    .difference(position.at)
+                    .inMilliseconds;
+                report['fixAgeMs'] = age;
+                report['fixFresh'] = _isFresh(age);
+              }
+              if (position == null) {
                 await Future<void>.delayed(const Duration(seconds: 2));
                 report['rawPermissionAfterDelay'] = (await stage(
                   'rawPermissionAfterDelay',
@@ -255,7 +269,9 @@ void main() {
                 ? 'permissionOrServiceBlocked'
                 : fix == null
                 ? 'positionUnavailable'
-                : 'positionObtained';
+                : report['fixFresh'] == true
+                ? 'positionObtained'
+                : 'positionStale';
           }
         } on Object catch (error) {
           report['errorType'] = error.runtimeType.toString();
@@ -290,6 +306,11 @@ void main() {
           reason: 'The real OS provider returned no position.',
         );
         expect(fix!.isValid, isTrue);
+        expect(
+          report['fixFresh'],
+          isTrue,
+          reason: 'The OS returned a position outside the freshness window.',
+        );
       }
     },
     skip: !enabled,

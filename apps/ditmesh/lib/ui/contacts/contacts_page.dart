@@ -41,6 +41,9 @@ class ContactsPage extends StatelessWidget {
   /// [RouteSettings.name] of the route [open] pushes.
   static const String routeName = 'contacts';
 
+  /// The list containing contact rows on both compact and wide layouts.
+  static const friendsListKey = ValueKey<String>('contacts-friends-list');
+
   static Future<void> open(
     BuildContext context, {
     required ChatService service,
@@ -190,6 +193,7 @@ class ContactsPage extends StatelessWidget {
                 const padding = EdgeInsets.all(16);
                 if (bounds.maxWidth < kMasterDetailMinWidth) {
                   return ListView(
+                    key: friendsListKey,
                     padding: padding,
                     children: [
                       requests,
@@ -217,6 +221,7 @@ class ContactsPage extends StatelessWidget {
                           Expanded(
                             flex: 4,
                             child: ListView(
+                              key: friendsListKey,
                               padding: padding.copyWith(right: 0),
                               children: friendEntries,
                             ),

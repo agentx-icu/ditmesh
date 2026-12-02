@@ -164,13 +164,14 @@ Future<void> tapHittable(
 Future<void> scrollToAndTap(
   WidgetTester tester,
   Finder finder,
-  String what,
-) async {
+  String what, {
+  Finder? scrollable,
+}) async {
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
       finder,
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: scrollable ?? find.byType(Scrollable).first,
     );
   }
   await tapHittable(tester, finder, what);

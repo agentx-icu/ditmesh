@@ -84,4 +84,4 @@ iOS 配置 Apple 分发证书和描述文件，macOS 配置 Developer ID 签名�
 
 构建结果应记录源码提交、Tim2Tox SHA、固定的 Flutter/Dart 版本和架构。`assert_no_test_hooks.sh` 检查发布用 FFI 库。
 
-原生构建在源码副本上应用[源码 overlay](../../tool/ci/tim2tox-overlays/README.zh-CN.md)（群组持久化、成员连接状态、隔离的节点探测），上游检出保持干净。Linux、两种 macOS 架构的 CI 都运行本机真实 UDP 节点测试；公网 DHT 探测单独按需启用。发布前应核对并更新[官方 Tox 节点列表](https://nodes.tox.chat/)中的内置引导节点。
+原生构建在源码副本上应用[源码 overlay](../../tool/ci/tim2tox-overlays/README.zh-CN.md)（群组持久化、成员连接状态、隔离的节点探测），上游检出保持干净。Linux x86_64 任务运行本机真实 UDP 节点测试。两种 macOS 架构在各自的构建任务启用时运行同一测试。公网 DHT 探测单独按需启用。发布前应核对并更新[官方 Tox 节点列表](https://nodes.tox.chat/)中的内置引导节点。

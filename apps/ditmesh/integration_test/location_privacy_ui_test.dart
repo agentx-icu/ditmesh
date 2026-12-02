@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:ditmesh/di/app_settings.dart';
 import 'package:ditmesh/di/fake_backend_factory.dart';
@@ -6,6 +8,7 @@ import 'package:ditmesh/i18n/key_value_store.dart';
 import 'package:ditmesh/i18n/locale_controller.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/main.dart';
+import 'package:ditmesh/nearby/nearby_service.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/location_message_bubble.dart';
 import 'package:ditmesh/ui/legal/legal_pages.dart';
@@ -35,7 +38,9 @@ void main() {
     tester,
   ) async {
     final location = _installLocationFixture();
-    await _openApp(tester);
+    final transport = _NearbyFixture();
+    addTearDown(transport.close);
+    await _openApp(tester, nearbyTransport: transport);
     final s = S.of(tester.element(find.byType(AppShell)));
 
     await selectTab(tester, ShellTab.me);
@@ -80,6 +85,7 @@ void main() {
     expect(find.text(s.locationPermissionDenied), findsOneWidget);
     expect(location.permissionRequests, 1);
     expect(location.positionRequests, 0);
+    expect(transport.joinRequests, 0);
 
     location.grantRequests = true;
     await _tapKey(tester, _locationSwitch);
@@ -92,17 +98,24 @@ void main() {
     expect(find.text(s.nearbyPrivacyBody), findsOneWidget);
     await tapText(tester, s.actionCancel);
     expect(_switch(tester, _visibilitySwitch).value, isFalse);
+    expect(transport.joinRequests, 0);
     await _tapKey(tester, _visibilitySwitch);
     await tapText(tester, s.nearbyPrivacyAccept);
     expect(_switch(tester, _visibilitySwitch).value, isTrue);
 
+    await transport.waitForPublication(tester);
+    final advertised = transport.published.toSet();
+    final beforeManualRead = location.positionRequests;
     await tapText(tester, s.locationUseCurrent);
     expect(find.text('39.904200, 116.407400'), findsOneWidget);
-    expect(location.positionRequests, 1);
+    expect(location.positionRequests, greaterThan(beforeManualRead));
     await _tapKey(tester, _locationSwitch);
     expect(_switch(tester, _visibilitySwitch).value, isFalse);
     expect(_switch(tester, _visibilitySwitch).onChanged, isNull);
     expect(find.text('39.904200, 116.407400'), findsNothing);
+    expect(transport.leaveAllCalls, greaterThan(0));
+    expect(transport.left, containsAll(advertised));
+    expect(transport.joined, isEmpty);
     await _back(tester);
     expect(find.text(s.nearbyOff), findsOneWidget);
   });
@@ -157,10 +170,17 @@ void main() {
   });
 }
 
-Future<SeededBackend> _openApp(WidgetTester tester) async {
+Future<SeededBackend> _openApp(
+  WidgetTester tester, {
+  NearbyTransport? nearbyTransport,
+}) async {
   final scratch = await Directory.systemTemp.createTemp('ditmesh_location_ui_');
   addTearDown(() => scratch.delete(recursive: true));
-  final seed = await buildSeed(seedCopyFor('en'), dataDir: scratch.path);
+  final seed = await buildSeed(
+    seedCopyFor('en'),
+    dataDir: scratch.path,
+    nearbyTransport: nearbyTransport,
+  );
   await tester.pumpWidget(
     DitmeshApp(
       backend: FakeBackendFactory(
@@ -205,6 +225,71 @@ _LocationFixture _installLocationFixture() {
   GeolocatorPlatform.instance = fixture;
   addTearDown(() => GeolocatorPlatform.instance = previous);
   return fixture;
+}
+
+// Simulates native cell-join callbacks while observing actual publications.
+class _NearbyFixture implements NearbyTransport {
+  final _events = StreamController<RendezvousEvent>.broadcast();
+  final joined = <String>{};
+  final left = <String>{};
+  final published = <String>[];
+  var joinRequests = 0;
+  var leaveAllCalls = 0;
+
+  @override
+  Stream<RendezvousEvent> get events => _events.stream;
+
+  @override
+  int join(Uint8List seed, {required String name, required String nick}) {
+    joinRequests++;
+    final generation = leaveAllCalls;
+    unawaited(() async {
+      final id = await NearbyService.chatIdForSeed(seed);
+      if (_events.isClosed || generation != leaveAllCalls) return;
+      joined.add(id);
+      _events.add(RendezvousJoined(id, founded: true));
+    }());
+    return 1;
+  }
+
+  @override
+  bool leave(String chatIdHex) {
+    left.add(chatIdHex);
+    return joined.remove(chatIdHex);
+  }
+
+  @override
+  int leaveAll() {
+    leaveAllCalls++;
+    final count = joined.length;
+    joined.clear();
+    return count;
+  }
+
+  @override
+  int send(String chatIdHex, Uint8List payload, {String? peerPkHex}) {
+    if (!joined.contains(chatIdHex) || payload.isEmpty || peerPkHex != null) {
+      return 0;
+    }
+    published.add(chatIdHex);
+    return 1;
+  }
+
+  @override
+  int peerCount(String chatIdHex) => 0;
+
+  @override
+  int dhtAnnounceCapableCount() => 1;
+
+  Future<void> close() => _events.close();
+
+  Future<void> waitForPublication(WidgetTester tester) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (published.isEmpty && DateTime.now().isBefore(deadline)) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(published, isNotEmpty, reason: 'Discovery never announced presence');
+  }
 }
 
 // Stub the OS provider while exercising the app's real permission adapter,

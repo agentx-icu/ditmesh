@@ -40,7 +40,11 @@ import 'ui/shell/ios_menu_host.dart';
 import 'ui/theme.dart';
 import 'training/guest_profile.dart';
 
-Future<void> main() async {
+/// Fake-backend smoke tests can stop the desktop shell and release its lock
+/// before removing their disposable support directory.
+Future<void> main({
+  void Function(Future<void> Function())? onFakeDesktopCleanup,
+}) async {
   applicationDiagnostics.installErrorHandlers();
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -55,18 +59,15 @@ Future<void> main() async {
   }
 
   if (isDesktopTarget(defaultTargetPlatform)) {
+    Future<Widget?> open() =>
+        _openDesktopApp(kForceFakeBackend ? onFakeDesktopCleanup : null);
     try {
-      final app = await _openDesktopApp();
+      final app = await open();
       if (app == null) exit(0);
       runApp(app);
     } on Object catch (error) {
       applicationDiagnostics.report(DiagnosticEvent.desktopStartup, error);
-      runApp(
-        DesktopStartupRecovery(
-          open: _openDesktopApp,
-          onSecondary: () => exit(0),
-        ),
-      );
+      runApp(DesktopStartupRecovery(open: open, onSecondary: () => exit(0)));
     }
     return;
   }
@@ -74,7 +75,9 @@ Future<void> main() async {
   runApp(_nativeStartup(await _openSettingsStore()));
 }
 
-Future<Widget?> _openDesktopApp() async {
+Future<Widget?> _openDesktopApp(
+  void Function(Future<void> Function())? onFakeDesktopCleanup,
+) async {
   final root = await getApplicationSupportDirectory();
   // Acquire ownership before opening preferences or starting the native backend.
   final instance = await DesktopInstance.acquire(root);
@@ -94,6 +97,14 @@ Future<Widget?> _openDesktopApp() async {
       ),
     );
     instance.onActivate = shell.showWindow;
+    onFakeDesktopCleanup?.call(() async {
+      try {
+        shell.dispose();
+        await shell.flushTrayUpdates();
+      } finally {
+        await instance.close();
+      }
+    });
     return _nativeStartup(settings, desktopShell: shell);
   } on Object {
     await instance.close();

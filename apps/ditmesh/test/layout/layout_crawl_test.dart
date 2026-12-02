@@ -42,6 +42,7 @@ import 'package:ditmesh/ui/shell/app_shell.dart';
 
 import '../../integration_test/support/seed_data.dart' show SeededBackend;
 import '../learn/helpers/fake_playback.dart';
+import 'crawl_controls.dart';
 import 'crawl_health.dart';
 import 'known_destinations.dart';
 import 'layout_profiles.dart';
@@ -70,7 +71,13 @@ const int _maxLongPressesPerScreen = 20;
 const int _maxReopen = 12;
 
 /// One gesture on one control of the top route.
-typedef _Control = ({Finder finder, String id, String label, bool long});
+typedef _Control = ({
+  Finder finder,
+  String id,
+  String label,
+  bool long,
+  String? conversation,
+});
 
 /// Where a crawl starts: the app shell with its tabs, or the training
 /// screens chat opens (copy practice, group practice).
@@ -113,6 +120,7 @@ class _Crawler {
   final CrawlRoot root;
   final List<String> problems = [];
   final Set<String> visited = {};
+  final Set<String> unreachable = {};
   final List<String> verifiedDestinations = [];
   String scene = 'boot';
   int boots = 0;
@@ -135,7 +143,9 @@ class _Crawler {
     }
     // ignore: avoid_print
     print(
-      '[crawl ${root.name} ${profile.name}] ${visited.length} attempted controls, $boots boot(s)'
+      '[crawl ${root.name} ${profile.name}] ${visited.length} exercised controls, $boots boot(s)'
+      '; ${unreachable.length} controls still obstructed after retry'
+      '${unreachable.isEmpty ? '' : ':\n${unreachable.join('\n')}'}'
       '; verified destinations: ${verifiedDestinations.join(', ')}'
       '${other.isEmpty ? '' : '; non-layout errors:\n${other.toSet().join('\n')}'}',
     );
@@ -144,6 +154,7 @@ class _Crawler {
       final lines = [
         ...unique.map((p) => 'LAYOUT $p'),
         ...other.toSet().map((p) => 'OTHER $p'),
+        ...unreachable.map((control) => 'UNREACHABLE $control'),
       ];
       await tester.runAsync(() async {
         await File(
@@ -191,6 +202,15 @@ class _Crawler {
       expect(plugins.sinks.last.prepareCalls, 1);
       verifiedDestinations.add(
         'current key editor with prepared key-test sink',
+      );
+      scene = 'required destination: queued and failed messages';
+      final pending = _seed.pendingMessages!;
+      await paths.pendingMessages(
+        queued: pending.queued,
+        failed: pending.failed,
+      );
+      verifiedDestinations.add(
+        'queued Cancel and failed Retry delivery controls',
       );
       await paths.root();
     }
@@ -296,6 +316,7 @@ class _Crawler {
       locale: profile.locale,
       key: ValueKey<int>(boots),
       plugins: plugins,
+      withPendingMessages: root == CrawlRoot.shell,
     );
   }
 
@@ -337,21 +358,24 @@ class _Crawler {
     for (final icon in [d.icon, d.selectedIcon]) {
       final f = find.descendant(of: _navHost, matching: find.byIcon(icon));
       if (f.evaluate().isNotEmpty) {
-        await tester.ensureVisible(f.first);
-        await tester.tap(f.first, warnIfMissed: false);
+        final hit = await findCrawlHit(tester, f.first);
+        if (hit == null) continue;
+        await tester.tap(hit);
         await _settle();
+        if (_activeDestination() != tab) continue;
         _checkSafeArea();
         _checkStretch();
         _checkTruncated();
         return;
       }
     }
+    _record('[$scene] did not select shell tab $tab');
   }
 
   /// Crawls the screen on top of the root navigator. [path] identifies it.
   /// Returns false when a tap closed the screen before every control was
   /// tried (a dialog's Close, a form's Save), so the caller reopens it.
-  Future<bool> _crawl(int depth, String path) async {
+  Future<bool> _crawl(int depth, String path, {String? conversation}) async {
     final Route<dynamic>? home = _top;
     final int tab = int.parse(path.split('>').first.substring(4));
     // Every tap first, then the long presses with their own budget: a list
@@ -360,7 +384,7 @@ class _Crawler {
       final int budget = long ? _maxLongPressesPerScreen : _maxTapsPerScreen;
       for (var n = 0; n < budget; n++) {
         if (home != null && !home.isActive) return false;
-        final next = _nextControl(long: long);
+        final next = _nextControl(tab, long: long, conversation: conversation);
         if (next == null) break;
         if (!await _try(next, depth, path, home, tab)) return false;
       }
@@ -376,14 +400,21 @@ class _Crawler {
     Route<dynamic>? home,
     int tab,
   ) async {
-    visited.add(next.id);
     if (!await _tap(next, '$path > ${next.label}', tab)) return true;
     var opened = _opened(home);
     for (var reopen = 0; opened && depth < _maxDepth; reopen++) {
-      final done = await _crawl(depth + 1, '$path>${next.label}');
+      final done = await _crawl(
+        depth + 1,
+        '$path>${next.label}',
+        conversation: next.conversation,
+      );
       if (done || reopen == _maxReopen) break;
       await _restore(home, tab);
-      final again = _nextControl(id: next.id);
+      final again = _nextControl(
+        tab,
+        id: next.id,
+        conversation: next.conversation,
+      );
       if (again == null || !await _tap(again, scene, tab)) break;
       opened = _opened(home);
     }
@@ -401,21 +432,25 @@ class _Crawler {
   Future<bool> _tap(_Control control, String where, int tab) async {
     scene = where;
     try {
-      await tester.ensureVisible(control.finder);
-      await tester.pump();
-      final hit = control.finder.hitTestable();
-      if (hit.evaluate().isEmpty) return false;
-      if (control.long) {
-        await tester.longPress(hit.first);
-      } else {
-        await tester.tap(hit.first);
+      final hit = await findCrawlHit(tester, control.finder);
+      if (hit == null) {
+        unreachable.add(control.id);
+        return false;
       }
+      if (control.long) {
+        await tester.longPress(hit);
+      } else {
+        await tester.tap(hit);
+      }
+      visited.add(control.id);
+      unreachable.remove(control.id);
       await _settle();
       _checkSafeArea();
       _checkStretch();
       _checkTruncated();
     } on Object catch (e, stack) {
       _record('[$scene] tap failed: ${_firstLine('$e')}', stack);
+      if (!visited.contains(control.id)) unreachable.add(control.id);
       return false;
     }
     if (_rootGone &&
@@ -597,8 +632,14 @@ class _Crawler {
   /// The first gesture on the top route not yet tried, or the one [id]: a
   /// tap, and a long press where the control has one (reference tiles open
   /// their detail dialog on a long press).
-  _Control? _nextControl({String? id, bool? long}) {
-    final screen = _screenSignature();
+  _Control? _nextControl(
+    int tab, {
+    String? id,
+    bool? long,
+    String? conversation,
+  }) {
+    final destination = _activeDestination() ?? tab;
+    final screen = '${root.name}:$destination:${_screenSignature()}';
     final Route<dynamic>? top = _top;
     for (final element
         in find.byWidgetPredicate(_isTappable, skipOffstage: true).evaluate()) {
@@ -607,23 +648,46 @@ class _Crawler {
       if (ModalRoute.of(element) != top) continue;
       final label = _labelOf(element);
       if (label.isEmpty) continue;
+      final target = crawlConversationId(element, inherited: conversation);
       final Widget w = element.widget;
       for (final bool gesture in <bool>[
         if (w is! InkResponse || w.onTap != null) false,
         if (w is InkResponse && w.onLongPress != null) true,
       ]) {
         if (long != null && gesture != long) continue;
-        final key = '$screen|$label${gesture ? ' (long press)' : ''}';
-        if (id != null ? key != id : visited.contains(key)) continue;
+        final key =
+            '$screen|${target ?? '-'}|$label${gesture ? ' (long press)' : ''}';
+        if (id != null
+            ? key != id
+            : visited.contains(key) || unreachable.contains(key)) {
+          continue;
+        }
         return (
           finder: find.byElementPredicate((e) => identical(e, element)),
           id: key,
           label: '${gesture ? 'long press ' : ''}$label',
           long: gesture,
+          conversation: target,
         );
       }
     }
     return null;
+  }
+
+  int? _activeDestination() {
+    final nav = find
+        .byWidgetPredicate(
+          (w) => w is NavigationRail || w is NavigationBar,
+          skipOffstage: false,
+        )
+        .evaluate()
+        .firstOrNull
+        ?.widget;
+    return switch (nav) {
+      NavigationBar(:final selectedIndex) => selectedIndex,
+      NavigationRail(:final selectedIndex) => selectedIndex,
+      _ => null,
+    };
   }
 
   String _screenSignature() {
