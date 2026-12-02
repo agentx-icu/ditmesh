@@ -43,7 +43,15 @@ class _NearbyPageState extends State<NearbyPage> {
   }
 
   Future<void> _refresh() async {
-    if (await _controller.startIfEnabled()) await _controller.nearby?.refresh();
+    final nearby = _controller.nearby;
+    if (nearby == null) return;
+    final wasRunning = nearby.running;
+    if (await _controller.startIfEnabled() &&
+        wasRunning &&
+        mounted &&
+        identical(nearby, _controller.nearby)) {
+      await nearby.refresh();
+    }
   }
 
   @override
@@ -131,7 +139,7 @@ class _NearbyPageState extends State<NearbyPage> {
                   ),
                 for (final intent in incoming)
                   NearbyIncomingCard(
-                    key: ValueKey(intent.nonceHex),
+                    key: ValueKey((intent.fromSkHex, intent.nonceHex)),
                     intent: intent,
                     nearby: nearby,
                     service: chat,

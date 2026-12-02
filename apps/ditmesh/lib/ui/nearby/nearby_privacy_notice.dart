@@ -64,14 +64,24 @@ Future<bool> showNearbyPrivacyNotice(BuildContext context) async {
 }
 
 /// Consent before an intent discloses the user's Tox ID to one chosen peer.
-Future<bool> showNearbyConsent(BuildContext context, String peerName) async {
+Future<bool> showNearbyConsent(
+  BuildContext context,
+  String peerName, {
+  bool accepting = false,
+}) async {
   final l10n = context.s;
   final name = nearbyDisplayName(peerName, l10n.nearbyUnnamed);
   final accepted = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l10n.nearbyConsentTitle),
-      content: Text(l10n.nearbyConsentBody(name)),
+      title: Text(
+        accepting ? l10n.nearbyIncomingTitle : l10n.nearbyConsentTitle,
+      ),
+      content: Text(
+        accepting
+            ? l10n.nearbyIncomingBody(name)
+            : l10n.nearbyConsentBody(name),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),

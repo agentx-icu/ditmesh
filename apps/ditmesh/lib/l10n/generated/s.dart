@@ -7049,7 +7049,7 @@ abstract class S {
   /// Location and nearby discovery: nearbyIncomingBody.
   ///
   /// In en, this message translates to:
-  /// **'{name} wants to add you. Accepting sends them a friend request.'**
+  /// **'{name} wants to add you. Accepting sends them a friend request with your public key.'**
   String nearbyIncomingBody(String name);
 
   /// Location and nearby discovery: nearbyIncomingAccept.

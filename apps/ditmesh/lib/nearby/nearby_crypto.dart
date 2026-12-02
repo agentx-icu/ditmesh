@@ -113,15 +113,7 @@ class NearbyCrypto {
       return null;
     }
     try {
-      final shared = await _x25519.sharedSecretKey(
-        keyPair: recipientAgreement,
-        remotePublicKey: SimplePublicKey(epk, type: KeyPairType.x25519),
-      );
-      final key = await _hkdf.deriveKey(
-        secretKey: shared,
-        nonce: nonce24,
-        info: utf8.encode(intentInfo),
-      );
+      final key = await _deriveKey(recipientAgreement, epk, nonce24);
       final cipherText = box.sublist(0, box.length - macBytes);
       final mac = Mac(box.sublist(box.length - macBytes));
       final clear = await _aead.decrypt(
@@ -136,14 +128,19 @@ class NearbyCrypto {
   }
 
   static Future<SecretKey> _deriveKey(
-    SimpleKeyPair ephemeral,
-    Uint8List recipientEk,
+    SimpleKeyPair localKey,
+    Uint8List remoteKey,
     Uint8List n24,
   ) async {
     final shared = await _x25519.sharedSecretKey(
-      keyPair: ephemeral,
-      remotePublicKey: SimplePublicKey(recipientEk, type: KeyPairType.x25519),
+      keyPair: localKey,
+      remotePublicKey: SimplePublicKey(remoteKey, type: KeyPairType.x25519),
     );
+    // X25519 may return an all-zero result for invalid public keys.
+    final sharedBytes = await shared.extractBytes();
+    if (sharedBytes.fold<int>(0, (value, byte) => value | byte) == 0) {
+      throw const FormatException('Invalid X25519 shared secret');
+    }
     return _hkdf.deriveKey(
       secretKey: shared,
       nonce: n24,

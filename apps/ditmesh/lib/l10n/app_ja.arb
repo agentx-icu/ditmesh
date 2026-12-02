@@ -1156,7 +1156,7 @@
   "nearbyDistanceMeters": "約 {meters} m",
   "nearbyDistanceKm": "約 {km} km",
   "nearbyIncomingTitle": "近くからの友達リクエスト",
-  "nearbyIncomingBody": "{name} があなたを追加したいようです。承諾すると相手に友達リクエストを送信します。",
+  "nearbyIncomingBody": "{name} があなたを追加しようとしています。承諾すると、あなたの公開鍵を含むフレンド申請を相手に送ります。",
   "nearbyIncomingAccept": "承諾",
   "nearbyIncomingDecline": "拒否",
   "nearbyPaused": "一時停止中です。更新をタップして再検索します。",

@@ -56,8 +56,13 @@ class NearbyController extends ChangeNotifier
   StreamSubscription<Identity?>? _identitySub;
   StreamSubscription<bool>? _sessionSub;
   StreamSubscription<List<FriendRequest>>? _requestsSub;
-  final Map<String, PendingIntent> _replies = {};
-  PendingIntent? replyFor(String publicKey) => _replies[publicKey];
+  final Map<(String, String), PendingIntent> _replies = {};
+
+  static (String, String) _replyKey(FriendRequest request) =>
+      (request.publicKey, request.message);
+
+  PendingIntent? replyFor(FriendRequest request) =>
+      _replies[_replyKey(request)];
   String? _key;
   bool _disposed = false;
   bool _foreground = true;
@@ -181,11 +186,13 @@ class NearbyController extends ChangeNotifier
 
   void _matchReplies(List<FriendRequest> requests) {
     if (_disposed) return;
-    _replies.removeWhere((key, _) => !requests.any((r) => r.publicKey == key));
+    final current = requests.map(_replyKey).toSet();
+    _replies.removeWhere((key, _) => !current.contains(key));
     for (final request in requests) {
-      if (_replies.containsKey(request.publicKey)) continue;
+      final key = _replyKey(request);
+      if (_replies.containsKey(key)) continue;
       final intent = _nearby?.matchFriendApplication(request.message);
-      if (intent != null) _replies[request.publicKey] = intent;
+      if (intent != null) _replies[key] = intent;
     }
     _notify();
   }

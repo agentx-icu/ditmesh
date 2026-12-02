@@ -14,17 +14,13 @@ extension NearbyServiceIntents on NearbyService {
     if (!IntentBody.validMessage(message)) {
       return NearbyIntentFailure.messageTooLong;
     }
+    if (!_hasLivePeer(peer)) return NearbyIntentFailure.peerGone;
     final now = _clock();
     _intentsOut.removeWhere(
       (t) => now.difference(t) > const Duration(hours: 1),
     );
     if (_intentsOut.length >= NearbyService.maxIntentsOutPerHour) {
       return NearbyIntentFailure.rateLimited;
-    }
-    final chatId = peer.cellChatIdHex;
-    final peerKey = chatId == null ? null : peer.peerKeyForCell(chatId);
-    if (chatId == null || peerKey == null || !_joinedChatIds.contains(chatId)) {
-      return NearbyIntentFailure.peerGone;
     }
     // Reserve the slot before the async work (concurrent taps), give it
     // back on every failure path.
@@ -36,8 +32,20 @@ extension NearbyServiceIntents on NearbyService {
       return f;
     }
 
-    final address = (await _selfAddress()).toLowerCase();
+    final String address;
+    try {
+      address = (await _selfAddress()).toLowerCase();
+    } on Object {
+      return fail(NearbyIntentFailure.notRunning);
+    }
     if (!_live(gen)) return fail(NearbyIntentFailure.notRunning);
+    if (!_hasLivePeer(peer)) return fail(NearbyIntentFailure.peerGone);
+    if (!NearbyCrypto.isLowerHex(
+      address,
+      length: NearbyLimits.addressHexLength ~/ 2,
+    )) {
+      return fail(NearbyIntentFailure.notRunning);
+    }
     final nonceHex = NearbyCrypto.hex(
       NearbyCrypto.randomBytes(NearbyLimits.nonceBytes),
     );
@@ -47,19 +55,26 @@ extension NearbyServiceIntents on NearbyService {
       message: message,
       exp: now.millisecondsSinceEpoch ~/ 1000 + NearbyLimits.intentTtlSeconds,
     );
-    final bytes = await IntentRecord.encode(
-      keys: keys,
-      recipientEkHex: peer.ekHex,
-      body: body,
-    );
-    if (!_live(gen)) return fail(NearbyIntentFailure.notRunning);
-    if (bytes == null) return fail(NearbyIntentFailure.messageTooLong);
-    if (!_joinedChatIds.contains(chatId) ||
-        peer.peerKeyForCell(chatId) != peerKey) {
+    final recipient = peer.ekHex;
+    final Uint8List? bytes;
+    try {
+      bytes = await IntentRecord.encode(
+        keys: keys,
+        recipientEkHex: recipient,
+        body: body,
+      );
+    } on Object {
       return fail(NearbyIntentFailure.peerGone);
     }
-    final rc = _transport.send(chatId, bytes, peerPkHex: peerKey);
-    if (rc != 1) return fail(NearbyIntentFailure.peerGone);
+    if (bytes == null) return fail(NearbyIntentFailure.messageTooLong);
+    // A newly discovered peer may not have seen our periodic presence yet.
+    // Concurrent greetings to that peer share the same announcement.
+    await _intentAnnouncements.putIfAbsent(peer.skHex, _broadcastPresence);
+    if (!_live(gen)) return fail(NearbyIntentFailure.notRunning);
+    if (!_hasLivePeer(peer) || peer.ekHex != recipient) {
+      return fail(NearbyIntentFailure.peerGone);
+    }
+    if (!_sendToPeer(peer, bytes)) return fail(NearbyIntentFailure.peerGone);
     final pending = PendingIntent(
       nonceHex: nonceHex,
       expiresAt: now.add(
@@ -72,6 +87,29 @@ extension NearbyServiceIntents on NearbyService {
     _pendingByNonce[nonceHex] = pending;
     _notify();
     return pending;
+  }
+
+  bool _hasLivePeer(NearbyPeer peer) {
+    if (!identical(_peers[peer.skHex], peer) ||
+        peer.record.exp <= _clock().millisecondsSinceEpoch ~/ 1000) {
+      return false;
+    }
+    final distance = distanceTo(peer);
+    return distance != null && distance <= NearbyService._discoveryRadiusM;
+  }
+
+  bool _sendToPeer(NearbyPeer peer, Uint8List bytes) {
+    final preferred = peer.cellChatIdHex;
+    final routes = {?preferred, ...peer.cells};
+    for (final chatId in routes.where(_joinedChatIds.contains)) {
+      if (!_inWantedCell(chatId)) continue;
+      final key = peer.peerKeyForCell(chatId);
+      if (key == null || _bindingByNgcPk[key]?.sk != peer.skHex) continue;
+      final result = _transport.send(chatId, bytes, peerPkHex: key);
+      if (result == 1) return true;
+      if (result != -2 && result != -3) return false;
+    }
+    return false;
   }
 
   /// A friend application arrived; if its wording carries one of our pending

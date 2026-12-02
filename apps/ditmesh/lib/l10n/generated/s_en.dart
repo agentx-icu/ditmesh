@@ -3810,7 +3810,7 @@ class SEn extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name wants to add you. Accepting sends them a friend request.';
+    return '$name wants to add you. Accepting sends them a friend request with your public key.';
   }
 
   @override

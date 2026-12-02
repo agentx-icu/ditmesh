@@ -86,6 +86,7 @@ class IncomingIntent {
     required this.nonceHex,
     required this.message,
     required this.receivedAt,
+    required this.expiresAt,
   });
   final String fromSkHex;
   final String fromName;
@@ -93,6 +94,7 @@ class IncomingIntent {
   final String nonceHex;
   final String message;
   final DateTime receivedAt;
+  final DateTime expiresAt;
 
   String get requestWording => IntentBody(
     address: address,

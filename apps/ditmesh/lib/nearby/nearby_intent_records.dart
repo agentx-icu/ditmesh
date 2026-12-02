@@ -117,12 +117,17 @@ class IntentRecord {
     final aad = NearbyCanonicalJson.encode(
       aadOf(keys.skHex, recipientEkHex, epkHex),
     );
-    final sealed = await NearbyCrypto.seal(
-      recipientEk: recipientEk,
-      plaintext: plaintext,
-      aad: aad,
-      ephemeral: eph,
-    );
+    final SealedIntent sealed;
+    try {
+      sealed = await NearbyCrypto.seal(
+        recipientEk: recipientEk,
+        plaintext: plaintext,
+        aad: aad,
+        ephemeral: eph,
+      );
+    } on FormatException {
+      return null;
+    }
     final unsigned = <String, Object>{
       'box': NearbyCrypto.hex(sealed.box),
       'epk': epkHex,

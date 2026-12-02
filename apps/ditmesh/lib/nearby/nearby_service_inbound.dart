@@ -6,6 +6,7 @@ part of 'nearby_service.dart';
 /// peer key).
 extension _NearbyServiceInbound on NearbyService {
   Future<void> _onPacket(RendezvousPacket e) async {
+    if (!_joinedChatIds.contains(e.chatIdHex) || !_hasCurrentFix) return;
     final now = _clock();
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     final gen = _gen;
@@ -34,21 +35,35 @@ extension _NearbyServiceInbound on NearbyService {
       // Reserve the slot BEFORE the async verification so a burst from one
       // NGC key cannot pass the limit concurrently.
       _lastRecordByNgcPk[e.peerPkHex] = now;
-      final record = await PresenceRecord.decode(e.payload, nowS);
-      // The session and the cell must both still be current after the
-      // async verification: a cell left meanwhile must not come back.
-      if (record == null ||
-          !_live(gen) ||
-          !_joinedChatIds.contains(e.chatIdHex)) {
-        _dropped++;
-        return;
-      }
-      if (_acceptPresence(e, record, now)) {
-        _lastPayloadByNgcPk[e.peerPkHex] = e.payload;
+      final verification = PresenceRecord.decode(e.payload, nowS).then((
+        record,
+      ) {
+        if (record == null ||
+            !_live(gen) ||
+            !_hasCurrentFix ||
+            !_joinedChatIds.contains(e.chatIdHex)) {
+          _dropped++;
+          return;
+        }
+        if (_acceptPresence(e, record, now)) {
+          _lastPayloadByNgcPk[e.peerPkHex] = e.payload;
+        }
+      });
+      _presenceInFlight[e.peerPkHex] = verification;
+      try {
+        await verification;
+      } finally {
+        if (identical(_presenceInFlight[e.peerPkHex], verification)) {
+          unawaited(_presenceInFlight.remove(e.peerPkHex));
+        }
       }
       return;
     }
+    final presence = _presenceInFlight[e.peerPkHex];
     final intent = await IntentRecord.decode(e.payload);
+    // Presence and intent can arrive back-to-back while signature verification
+    // is still running. Let the preceding record establish the sender binding.
+    if (presence != null) await presence;
     if (intent == null || !_live(gen)) {
       _dropped++;
       return;
@@ -144,15 +159,27 @@ extension _NearbyServiceInbound on NearbyService {
       _dropped++;
       return;
     }
-    // Replay protection: one card per nonce, for as long as it is valid.
-    if (_seenIncomingNonces.containsKey(body.nonceHex)) {
+    // Recheck the binding and block after the async decryption.
+    if (_bindingByNgcPk[e.peerPkHex] != bound ||
+        _blockedSk.contains(intent.fromSkHex) ||
+        !_hasCurrentFix) {
       _dropped++;
       return;
     }
-    _seenIncomingNonces[body.nonceHex] = DateTime.fromMillisecondsSinceEpoch(
+    final expiresAt = DateTime.fromMillisecondsSinceEpoch(
       body.exp * 1000,
       isUtc: true,
     );
+    final replayKey = '${intent.fromSkHex}:${body.nonceHex}';
+    final currentTime = _clock();
+    _pruneIncoming(currentTime);
+    if (!expiresAt.isAfter(currentTime) ||
+        _seenIncomingNonces.containsKey(replayKey) ||
+        _seenIncomingNonces.length >= NearbyService.maxSeenNonces) {
+      _dropped++;
+      return;
+    }
+    _seenIncomingNonces[replayKey] = expiresAt;
     final fromName = _peers[intent.fromSkHex]?.name ?? '';
     _incoming.add(
       IncomingIntent(
@@ -162,6 +189,7 @@ extension _NearbyServiceInbound on NearbyService {
         nonceHex: body.nonceHex,
         message: body.message,
         receivedAt: now,
+        expiresAt: expiresAt,
       ),
     );
     _notify();

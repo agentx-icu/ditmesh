@@ -3804,7 +3804,7 @@ class SPt extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name quer adicionar você. Ao aceitar, você enviará uma solicitação de amizade.';
+    return '$name quer adicionar você. Ao aceitar, você enviará uma solicitação de amizade com sua chave pública.';
   }
 
   @override

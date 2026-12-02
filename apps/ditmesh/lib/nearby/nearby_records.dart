@@ -38,6 +38,21 @@ class NearbyLimits {
   static const int nonceBytes = 16;
   static const int addressHexLength = 76;
 
+  /// Fits a profile name into a presence without splitting a Unicode scalar.
+  static String presenceName(String name) {
+    final out = StringBuffer();
+    var bytes = 0;
+    var points = 0;
+    for (final unit in name.trim().runes) {
+      if (unit < 0x20) continue;
+      final character = String.fromCharCode(unit);
+      bytes += utf8.encode(character).length;
+      if (bytes > nameMaxBytes || ++points > nameMaxCodePoints) break;
+      out.write(character);
+    }
+    return out.toString();
+  }
+
   /// Friend-request wording prefix that carries the intent nonce.
   static const String requestTag = 'toxee-nearby:';
 }

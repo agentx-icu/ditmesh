@@ -3804,7 +3804,7 @@ class SFr extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name souhaite vous ajouter. En acceptant, vous lui envoyez une demande d’amitié.';
+    return '$name souhaite vous ajouter. En acceptant, vous lui envoyez une demande d’amitié contenant votre clé publique.';
   }
 
   @override

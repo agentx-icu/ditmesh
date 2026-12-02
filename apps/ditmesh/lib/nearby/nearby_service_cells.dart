@@ -1,44 +1,106 @@
 part of 'nearby_service.dart';
 
 extension _NearbyServiceCells on NearbyService {
+  Future<void> _applyPlan(LocationFix fix, int gen) async {
+    final plan = _planner.plan(fix.latitude, fix.longitude);
+    _wantedCells = plan.wanted.toSet();
+    for (final cell in plan.leave) {
+      final chatId = _chatIdByCell[cell];
+      if (chatId == null) continue;
+      _forgetCell(chatId, cell);
+      _transport.leave(chatId);
+    }
+    for (final cell in plan.join) {
+      final seed = NearbyCrypto.seedForCell(cell);
+      final chatId = await NearbyService.chatIdForSeed(seed);
+      if (!_live(gen)) return;
+      _cellByChatId[chatId] = cell;
+      _chatIdByCell[cell] = chatId;
+      _requestJoin(chatId, cell, seed);
+    }
+    _updateCellStatus();
+  }
+
+  bool _inWantedCell(String chatId) =>
+      _wantedCells.contains(_cellByChatId[chatId]);
+
+  void _requestJoin(String chatId, String cell, Uint8List seed) {
+    final rc = _transport.join(
+      seed,
+      name: 'toxee-nearby/v1/$cell',
+      nick: _nick!,
+    );
+    if (rc == 0) _forgetCell(chatId, cell);
+  }
+
+  void _forgetCell(String chatId, String cell) {
+    _cellByChatId.remove(chatId);
+    _chatIdByCell.remove(cell);
+    _joinedChatIds.remove(chatId);
+    _unavailableCells.remove(cell);
+    _planner.dropped(cell);
+    _dropPeersOfCell(chatId);
+  }
+
+  void _leaveCells() {
+    if (_cellByChatId.isNotEmpty) _transport.leaveAll();
+    _planner.reset();
+    _wantedCells.clear();
+    _joinedChatIds.clear();
+    _cellByChatId.clear();
+    _chatIdByCell.clear();
+    _unavailableCells.clear();
+    _peers.clear();
+  }
+
+  void _updateCellStatus() {
+    if (!_hasCurrentFix) return;
+    if (_joinedChatIds.any(_inWantedCell)) {
+      _setStatus(NearbyStatus.active);
+    } else if (_unavailableCells.any(_wantedCells.contains)) {
+      _setStatus(NearbyStatus.cellUnavailable);
+    } else {
+      _setStatus(
+        _transport.dhtAnnounceCapableCount() == 0
+            ? NearbyStatus.dhtNotReady
+            : NearbyStatus.joining,
+      );
+    }
+  }
+
   void _onEvent(RendezvousEvent e) {
     if (!running) return;
-    if (!_cellByChatId.containsKey(e.chatIdHex)) return; // not one of ours
+    final cell = _cellByChatId[e.chatIdHex];
+    if (cell == null) return;
+    if (!_hasCurrentFix) {
+      _checkFixExpiry();
+      return;
+    }
     switch (e) {
       case RendezvousJoined():
         _joinedChatIds.add(e.chatIdHex);
-        // A successful join clears an earlier "full" / "unavailable" of the
-        // same cell, so neither the precision-6 overflow cell nor the
-        // unavailable state outlives the recovery.
-        final joinedCell = _cellByChatId[e.chatIdHex];
-        if (joinedCell != null) {
-          _planner.clearFull(joinedCell);
-          _unavailableCells.remove(joinedCell);
-        }
-        // Joined is joined, whatever stage the planner was in (a cell can
-        // answer before the first fix's planning finished).
-        _setStatus(NearbyStatus.active);
+        _planner.clearFull(cell);
+        _unavailableCells.remove(cell);
+        _updateCellStatus();
         unawaited(_broadcastPresence());
         _notify();
       case RendezvousLeft():
         _joinedChatIds.remove(e.chatIdHex);
         _dropPeersOfCell(e.chatIdHex);
-        if (e.reason == 'full') {
-          final cell = _cellByChatId[e.chatIdHex];
-          if (cell != null) _planner.markFull(cell);
-        } else if (e.reason == 'failed' ||
-            e.reason == 'kicked' ||
-            e.reason == 'stale') {
-          // The native side backs off and retries by itself; the UI only
-          // needs to know the cell is not available right now.
-          final cell = _cellByChatId[e.chatIdHex];
-          if (cell != null) _unavailableCells.add(cell);
-          // Nothing joined and at least one cell failing: say so (plan §3.1
-          // "unavailable for 10 min and the UI says so").
-          if (_joinedChatIds.isEmpty && _unavailableCells.isNotEmpty) {
-            _setStatus(NearbyStatus.cellUnavailable);
+        if (e.reason == 'left') {
+          // A previous leave can complete after a rejoin has been accepted.
+          // Keep tracking the desired cell for the new Joined event.
+          _unavailableCells.remove(cell);
+          if (_wantedCells.contains(cell)) {
+            _requestJoin(e.chatIdHex, cell, NearbyCrypto.seedForCell(cell));
+          } else {
+            _forgetCell(e.chatIdHex, cell);
           }
+        } else {
+          _unavailableCells.add(cell);
+          if (e.reason == 'full') _planner.markFull(cell);
         }
+        _updateCellStatus();
         _notify();
       case RendezvousPeer():
         if (e.joined) {
@@ -56,8 +118,7 @@ extension _NearbyServiceCells on NearbyService {
       case RendezvousPeersChanged():
         _notify();
       case RendezvousFull():
-        final cell = _cellByChatId[e.chatIdHex];
-        if (cell != null) _planner.markFull(cell);
+        _planner.markFull(cell);
       case RendezvousPacket():
         unawaited(_onPacket(e));
     }
