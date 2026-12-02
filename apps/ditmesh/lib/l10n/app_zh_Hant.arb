@@ -1156,7 +1156,7 @@
   "nearbyDistanceMeters": "約 {meters} 公尺",
   "nearbyDistanceKm": "約 {km} 公里",
   "nearbyIncomingTitle": "來自附近的好友請求",
-  "nearbyIncomingBody": "{name} 想加你為好友。接受後將向對方傳送好友請求。",
+  "nearbyIncomingBody": "{name} 想加你為好友。接受後將向對方傳送好友請求，並分享你的公開金鑰。",
   "nearbyIncomingAccept": "接受",
   "nearbyIncomingDecline": "拒絕",
   "nearbyPaused": "已暫停，點擊重新整理重新尋找。",

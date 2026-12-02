@@ -3804,7 +3804,7 @@ class SEs extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name quiere añadirte. Al aceptar, le enviarás una solicitud de amistad.';
+    return '$name quiere añadirte. Al aceptar, le enviarás una solicitud de amistad con tu clave pública.';
   }
 
   @override

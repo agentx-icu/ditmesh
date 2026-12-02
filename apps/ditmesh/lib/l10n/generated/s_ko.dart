@@ -3786,7 +3786,7 @@ class SKo extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name님이 나를 추가하고 싶어 합니다. 수락하면 상대에게 친구 요청을 보냅니다.';
+    return '$name님이 나를 추가하고 싶어 합니다. 수락하면 내 공개 키가 포함된 친구 요청을 상대에게 보냅니다.';
   }
 
   @override

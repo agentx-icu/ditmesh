@@ -5234,7 +5234,7 @@
   "@nearbyIncomingTitle": {
     "description": "Location and nearby discovery: nearbyIncomingTitle."
   },
-  "nearbyIncomingBody": "{name} wants to add you. Accepting sends them a friend request.",
+  "nearbyIncomingBody": "{name} wants to add you. Accepting sends them a friend request with your public key.",
   "@nearbyIncomingBody": {
     "placeholders": {
       "name": {

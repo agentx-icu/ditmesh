@@ -1156,7 +1156,7 @@
   "nearbyDistanceMeters": "약 {meters} m",
   "nearbyDistanceKm": "약 {km} km",
   "nearbyIncomingTitle": "주변에서 온 친구 요청",
-  "nearbyIncomingBody": "{name}님이 나를 추가하고 싶어 합니다. 수락하면 상대에게 친구 요청을 보냅니다.",
+  "nearbyIncomingBody": "{name}님이 나를 추가하고 싶어 합니다. 수락하면 내 공개 키가 포함된 친구 요청을 상대에게 보냅니다.",
   "nearbyIncomingAccept": "수락",
   "nearbyIncomingDecline": "거절",
   "nearbyPaused": "일시 중지됨. 새로고침을 눌러 다시 찾습니다.",

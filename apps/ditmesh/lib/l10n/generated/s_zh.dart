@@ -3786,7 +3786,7 @@ class SZh extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name 想添加你为好友。接受后将向对方发送好友请求。';
+    return '$name 想添加你为好友。接受后将向对方发送好友请求，并分享你的公钥。';
   }
 
   @override
@@ -7939,7 +7939,7 @@ class SZhHant extends SZh {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name 想加你為好友。接受後將向對方傳送好友請求。';
+    return '$name 想加你為好友。接受後將向對方傳送好友請求，並分享你的公開金鑰。';
   }
 
   @override

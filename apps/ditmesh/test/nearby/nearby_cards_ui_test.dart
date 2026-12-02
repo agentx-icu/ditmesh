@@ -28,7 +28,7 @@ class _ReplyController extends NearbyController {
   final PendingIntent reply;
 
   @override
-  PendingIntent? replyFor(String publicKey) => reply;
+  PendingIntent? replyFor(FriendRequest request) => reply;
 }
 
 /// The SDK boundary records the exact friend-request wording and can hold a
@@ -321,7 +321,13 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
     await tester.pumpAndSettle();
-    expect(find.text(strings.nearbyConsentBody('BOB NORTH')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(strings.nearbyIncomingBody('BOB NORTH')),
+      ),
+      findsOneWidget,
+    );
     final intent = fixture.incoming;
     expect(intent.message, rawMessage);
     await tester.tap(find.widgetWithText(FilledButton, 'Send request'));
@@ -403,7 +409,8 @@ void main() {
       await _pump(tester, fixture, peer: false, incoming: true);
       await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
       await tester.pumpAndSettle();
-      expect(find.text('Share your Tox ID?'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('with your public key'), findsWidgets);
       expect(fixture.chat.requests, isEmpty);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

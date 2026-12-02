@@ -74,14 +74,14 @@ class _FriendRequestInboxState extends State<FriendRequestInbox> {
     }
 
     String requestText(FriendRequest request) {
-      final reply = nearby?.replyFor(request.publicKey);
+      final reply = nearby?.replyFor(request);
       return reply == null
           ? request.message
           : '${shortKey(request.publicKey, length: 16)}\n${s.nearbyReplyBody(replyName(reply.targetName))}';
     }
 
     String requestTitle(FriendRequest request) {
-      final reply = nearby?.replyFor(request.publicKey);
+      final reply = nearby?.replyFor(request);
       return reply == null
           ? shortKey(request.publicKey, length: 16)
           : replyName(reply.targetName);

@@ -1156,7 +1156,7 @@
   "nearbyDistanceMeters": "unos {meters} m",
   "nearbyDistanceKm": "unos {km} km",
   "nearbyIncomingTitle": "Solicitud de amistad de alguien cercano",
-  "nearbyIncomingBody": "{name} quiere añadirte. Al aceptar, le enviarás una solicitud de amistad.",
+  "nearbyIncomingBody": "{name} quiere añadirte. Al aceptar, le enviarás una solicitud de amistad con tu clave pública.",
   "nearbyIncomingAccept": "Aceptar",
   "nearbyIncomingDecline": "Rechazar",
   "nearbyPaused": "En pausa. Pulsa actualizar para volver a buscar.",

@@ -3804,7 +3804,7 @@ class SDe extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name möchte dich hinzufügen. Wenn du annimmst, wird eine Freundschaftsanfrage an diese Person gesendet.';
+    return '$name möchte dich hinzufügen. Wenn du annimmst, erhält die Person eine Freundschaftsanfrage mit deinem öffentlichen Schlüssel.';
   }
 
   @override

@@ -1169,7 +1169,7 @@
   "nearbyDistanceMeters": "约 {meters} 米",
   "nearbyDistanceKm": "约 {km} 公里",
   "nearbyIncomingTitle": "来自附近的好友请求",
-  "nearbyIncomingBody": "{name} 想添加你为好友。接受后将向对方发送好友请求。",
+  "nearbyIncomingBody": "{name} 想添加你为好友。接受后将向对方发送好友请求，并分享你的公钥。",
   "nearbyIncomingAccept": "接受",
   "nearbyIncomingDecline": "拒绝",
   "nearbyPaused": "已暂停，点击刷新重新查找。",

@@ -3786,7 +3786,7 @@ class SJa extends S {
 
   @override
   String nearbyIncomingBody(String name) {
-    return '$name があなたを追加したいようです。承諾すると相手に友達リクエストを送信します。';
+    return '$name があなたを追加しようとしています。承諾すると、あなたの公開鍵を含むフレンド申請を相手に送ります。';
   }
 
   @override

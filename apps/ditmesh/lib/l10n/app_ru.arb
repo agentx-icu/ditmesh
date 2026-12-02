@@ -1156,7 +1156,7 @@
   "nearbyDistanceMeters": "около {meters} м",
   "nearbyDistanceKm": "около {km} км",
   "nearbyIncomingTitle": "Запрос в друзья от человека рядом",
-  "nearbyIncomingBody": "{name} хочет добавить вас в друзья. Если вы согласитесь, этому человеку будет отправлен запрос в друзья.",
+  "nearbyIncomingBody": "{name} хочет добавить вас в друзья. Если вы согласитесь, собеседник получит запрос в друзья с вашим открытым ключом.",
   "nearbyIncomingAccept": "Принять",
   "nearbyIncomingDecline": "Отклонить",
   "nearbyPaused": "Приостановлено. Нажмите «Обновить», чтобы повторить поиск.",

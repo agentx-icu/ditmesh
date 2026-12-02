@@ -221,7 +221,9 @@ class _NearbyIncomingCardState extends State<NearbyIncomingCard> {
   /// nonce in its wording; the initiator confirms on its side.
   Future<void> _accept(BuildContext context) async {
     final l10n = context.s;
-    if (!await showNearbyConsent(context, intent.fromName)) return;
+    if (!await showNearbyConsent(context, intent.fromName, accepting: true)) {
+      return;
+    }
     if (!context.mounted ||
         !nearby.running ||
         !nearby.incomingIntents.contains(intent)) {

@@ -323,6 +323,9 @@ void main() {
       final pending = result as PendingIntent;
       expect(pending.targetSkHex, bob.skHex);
       expect(pending.targetEkHex, bob.ekHex);
+      final preceding = wire.sends[wire.sends.length - 2];
+      expect(preceding.peer, isNull);
+      expect(await PresenceRecord.decode(preceding.payload, nowS()), isNotNull);
       final sent = wire.sends.last;
       expect(sent.peer, bobNgc);
       // Bob can open it and finds our address + the nonce.
@@ -548,6 +551,7 @@ void main() {
       expect(wire.sends.length, 1, reason: 'no presence with a 200 s old fix');
       // Permission revoked: the session ends.
       revocable.granted = false;
+      revocable.fix = fix;
       await svc.refresh();
       expect(svc.running, isFalse);
       expect(svc.status, NearbyStatus.noLocation);
@@ -691,12 +695,26 @@ void main() {
     // A failed send gives its slot back.
     wire.sendRc = 0;
     nowMs += 3600 * 1000 + 1;
+    await service.refresh();
+    wire.emit(
+      RendezvousPacket(
+        chat,
+        peerPkHex: 'dd' * 32,
+        isPrivate: false,
+        payload: await presenceFrom(bob, seq: 2),
+      ),
+    );
+    await settle();
+    final currentPeer = service.peers.single;
     expect(
-      await service.sendIntent(peer, 'again'),
+      await service.sendIntent(currentPeer, 'again'),
       NearbyIntentFailure.peerGone,
     );
     wire.sendRc = 1;
-    expect(await service.sendIntent(peer, 'again'), isA<PendingIntent>());
+    expect(
+      await service.sendIntent(currentPeer, 'again'),
+      isA<PendingIntent>(),
+    );
   });
 
   test(
@@ -819,6 +837,7 @@ void main() {
       await settle();
       expect(service.peers.length, 1);
       nowMs += 181 * 1000; // the presence record expired
+      await service.refresh();
       expect(service.peers, isEmpty);
       final me = service.sessionKeys!;
       final intent = (await IntentRecord.encode(

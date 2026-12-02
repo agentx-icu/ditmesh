@@ -66,6 +66,7 @@ class NearbyService extends ChangeNotifier {
   static const int maxIntentsInPerHour = 3;
   static const int maxIntentsOutPerHour = 5;
   static const int maxSeenNonces = 2048;
+  static const double _discoveryRadiusM = 5000;
 
   NearbyStatus _status = NearbyStatus.idle;
   NearbyStatus get status => _status;
@@ -97,6 +98,7 @@ class NearbyService extends ChangeNotifier {
   final Map<String, String> _cellByChatId = <String, String>{};
   final Map<String, String> _chatIdByCell = <String, String>{};
   final Set<String> _joinedChatIds = <String>{};
+  Set<String> _wantedCells = {};
   final Set<String> _unavailableCells = <String>{};
   Set<String> get joinedCells =>
       _joinedChatIds.map((c) => _cellByChatId[c] ?? c).toSet();
@@ -104,25 +106,29 @@ class NearbyService extends ChangeNotifier {
   final Map<String, NearbyPeer> _peers = <String, NearbyPeer>{};
   List<NearbyPeer> get peers {
     _pruneExpired(_clock());
-    final list = _peers.values
-        .where((p) => !_blockedSk.contains(p.skHex))
-        .toList();
-    final fix = _lastFix;
-    if (fix != null) {
-      list.sort((a, b) => (distanceTo(a) ?? 0).compareTo(distanceTo(b) ?? 0));
+    final nearby = <({NearbyPeer peer, double distance})>[];
+    for (final peer in _peers.values) {
+      if (_blockedSk.contains(peer.skHex)) continue;
+      final distance = distanceTo(peer);
+      if (distance != null && distance <= _discoveryRadiusM) {
+        nearby.add((peer: peer, distance: distance));
+      }
     }
-    return list;
+    nearby.sort((a, b) => a.distance.compareTo(b.distance));
+    return nearby.map((entry) => entry.peer).toList();
   }
 
   // Bindings and rates are keyed by the toxcore-authenticated NGC peer key.
   final Map<String, ({String sk, String ek})> _bindingByNgcPk = {};
   final Map<String, List<DateTime>> _rebindsByNgcPk = {};
   final Map<String, DateTime> _lastRecordByNgcPk = {};
+  final Map<String, Future<void>> _presenceInFlight = {};
   // The last accepted presence bytes per NGC key: the same record arrives
   // once per shared cell (identical bytes and seq); copies only add a cell.
   final Map<String, Uint8List> _lastPayloadByNgcPk = {};
   final Map<String, List<DateTime>> _intentsInByNgcPk = {};
   final List<DateTime> _intentsOut = <DateTime>[];
+  final Map<String, Future<void>> _intentAnnouncements = {};
   DateTime? _lastPeerJoinPresence;
 
   final Map<String, PendingIntent> _pendingByNonce = <String, PendingIntent>{};
@@ -131,7 +137,12 @@ class NearbyService extends ChangeNotifier {
   final Map<String, DateTime> _seenIncomingNonces = <String, DateTime>{};
   final Set<String> _blockedSk = <String>{};
   final List<IncomingIntent> _incoming = <IncomingIntent>[];
-  List<IncomingIntent> get incomingIntents => List.unmodifiable(_incoming);
+  List<IncomingIntent> get incomingIntents {
+    final now = _clock();
+    _pruneIncoming(now);
+    return List.unmodifiable(_incoming);
+  }
+
   Map<String, PendingIntent> get pendingIntents =>
       Map.unmodifiable(_pendingByNonce);
 
@@ -144,8 +155,8 @@ class NearbyService extends ChangeNotifier {
   /// (the cancelled start exits at its next generation check) and lets the
   /// next [start] begin its own session at once.
   Future<void> start() {
-    if (running) return Future<void>.value();
     if (_startFuture != null) return _startFuture!;
+    if (_disposed || running) return Future<void>.value();
     late final Future<void> mine;
     mine = _startImpl().whenComplete(() {
       if (identical(_startFuture, mine)) _startFuture = null;
@@ -176,27 +187,26 @@ class NearbyService extends ChangeNotifier {
 
   /// Leaves every cell, forgets peers, cancels intents. Idempotent.
   Future<void> stop() async {
+    _stop();
+  }
+
+  void _stop() {
     _running = false;
     ++_gen;
     _startFuture = null; // a start in flight is cancelled; the next one is new
     _fixTimer?.cancel();
     _fixTimer = null;
-    for (final cell in _planner.leaveAll()) {
-      final chatId = _chatIdByCell[cell];
-      if (chatId != null) _transport.leave(chatId);
-    }
-    _transport.leaveAll();
-    _joinedChatIds.clear();
-    _cellByChatId.clear();
-    _chatIdByCell.clear();
-    _unavailableCells.clear();
-    _peers.clear();
+    _leaveCells();
+    _lastPresenceAt = null;
+    _lastPeerJoinPresence = null;
     _bindingByNgcPk.clear();
     _rebindsByNgcPk.clear();
     _lastRecordByNgcPk.clear();
+    _presenceInFlight.clear();
     _lastPayloadByNgcPk.clear();
     _intentsInByNgcPk.clear();
     _pendingByNonce.clear();
+    _intentAnnouncements.clear();
     _incoming.clear();
     _keys = null;
     _lastFix = null;
@@ -210,11 +220,9 @@ class NearbyService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _running = false;
-    ++_gen;
+    _stop();
     unawaited(_sub?.cancel());
     _sub = null;
-    _fixTimer?.cancel();
     super.dispose();
   }
 
@@ -234,6 +242,13 @@ class NearbyService extends ChangeNotifier {
         return;
       }
       _pruneExpired(_clock());
+      final permission = await _location.permissionState();
+      if (!_live(gen)) return;
+      if (permission != LocationPermissionState.granted) {
+        _stop();
+        _setStatus(NearbyStatus.noLocation);
+        return;
+      }
       final fix = await _location.currentFix();
       if (!_live(gen)) return;
       if (fix == null || !fix.isValid) {
@@ -243,25 +258,24 @@ class NearbyService extends ChangeNotifier {
         final permission = await _location.permissionState();
         if (!_live(gen)) return;
         if (permission != LocationPermissionState.granted) {
-          await stop();
+          _stop();
           _setStatus(NearbyStatus.noLocation);
           return;
         }
-        if (_lastFix == null) _setStatus(NearbyStatus.noLocation);
+        _checkFixExpiry();
         _notify();
         return;
       }
       // A cached provider fix is only as fresh as its own timestamp.
       final now = _clock();
-      final age = now.difference(fix.at);
-      if (age.inSeconds > NearbyLimits.presenceTtlSeconds) {
-        if (_lastFix == null) _setStatus(NearbyStatus.noLocation);
+      if (_fixExpiration(fix.at) <= now.millisecondsSinceEpoch ~/ 1000) {
+        _checkFixExpiry();
         _notify();
         return;
       }
       final previous = _lastFix;
       _lastFix = fix;
-      _lastFixAt = age.isNegative ? now : fix.at;
+      _lastFixAt = fix.at.isAfter(now) ? now : fix.at;
       final moved =
           previous == null ||
           Geohash.distanceM(
@@ -281,53 +295,28 @@ class NearbyService extends ChangeNotifier {
     }
   }
 
+  static int _fixExpiration(DateTime at) =>
+      at.millisecondsSinceEpoch ~/ 1000 + NearbyLimits.presenceTtlSeconds;
+
+  bool get _hasCurrentFix {
+    final at = _lastFixAt;
+    return at != null &&
+        _fixExpiration(at) > _clock().millisecondsSinceEpoch ~/ 1000;
+  }
+
+  void _checkFixExpiry() {
+    if (_hasCurrentFix) return;
+    _lastFix = null;
+    _lastFixAt = null;
+    _leaveCells();
+    _setStatus(NearbyStatus.noLocation);
+  }
+
   DateTime? _lastPresenceAt;
   bool _dueForPresence() {
     final last = _lastPresenceAt;
     return last == null ||
         _clock().difference(last).inSeconds >= presenceIntervalSeconds;
-  }
-
-  Future<void> _applyPlan(LocationFix fix, int gen) async {
-    final plan = _planner.plan(fix.latitude, fix.longitude);
-    for (final cell in plan.leave) {
-      final chatId = _chatIdByCell.remove(cell);
-      if (chatId != null) {
-        _transport.leave(chatId);
-        _cellByChatId.remove(chatId);
-        _joinedChatIds.remove(chatId);
-        _dropPeersOfCell(chatId);
-      }
-    }
-    for (final cell in plan.join) {
-      if (_unavailableCells.contains(cell)) continue;
-      final seed = NearbyCrypto.seedForCell(cell);
-      final chatId = await chatIdForSeed(seed);
-      if (!_live(gen)) return;
-      _cellByChatId[chatId] = cell;
-      _chatIdByCell[cell] = chatId;
-      final rc = _transport.join(
-        seed,
-        name: 'toxee-nearby/v1/$cell',
-        nick: _nick ?? 'toxee',
-      );
-      if (rc == 0) {
-        // Refused outright (e.g. transport not ready): forget it so the next
-        // fix asks again instead of believing the cell is on its way.
-        _cellByChatId.remove(chatId);
-        _chatIdByCell.remove(cell);
-        _planner.dropped(cell);
-      }
-    }
-    if (_joinedChatIds.isEmpty &&
-        (_status == NearbyStatus.locating ||
-            _status == NearbyStatus.noLocation)) {
-      _setStatus(
-        _transport.dhtAnnounceCapableCount() == 0
-            ? NearbyStatus.dhtNotReady
-            : NearbyStatus.joining,
-      );
-    }
   }
 
   /// The Chat ID (ed25519 public key) of a seed — what the transport reports.
@@ -351,27 +340,35 @@ class NearbyService extends ChangeNotifier {
     }
     final now = _clock();
     final gen = _gen;
-    // Never advertise a position older than the record it would carry.
-    if (now.difference(fixAt).inSeconds > NearbyLimits.presenceTtlSeconds) {
-      return;
-    }
+    final exp = _fixExpiration(fixAt);
+    if (exp <= now.millisecondsSinceEpoch ~/ 1000) return;
+    final chats = _joinedChatIds.where(_inWantedCell).toList();
+    if (chats.isEmpty) return;
+    final avatar = _avatarHex().toLowerCase();
     final record = PresenceRecord(
       skHex: keys.skHex,
       ekHex: keys.ekHex,
       seq: ++_seq,
-      exp: now.millisecondsSinceEpoch ~/ 1000 + NearbyLimits.presenceTtlSeconds,
-      name: _displayName(),
-      avatarHex: _avatarHex(),
+      exp: exp,
+      name: NearbyLimits.presenceName(_displayName()),
+      avatarHex: NearbyCrypto.isLowerHex(avatar, length: 32) ? avatar : '',
       latE3: (fix.latitude * 1000).round(),
-      lonE3: (fix.longitude * 1000).round(),
-      cells: joinedCells.toList()..sort(),
+      lonE3: ((fix.longitude * 1000).round() + 180000) % 360000 - 180000,
+      cells: chats.map((chat) => _cellByChatId[chat]!).toList()..sort(),
     );
     final bytes = await PresenceRecord.encode(record, keys);
-    if (bytes == null || !_live(gen)) return;
-    for (final chatId in _joinedChatIds) {
-      _transport.send(chatId, bytes);
+    if (bytes == null ||
+        !_live(gen) ||
+        !_hasCurrentFix ||
+        !identical(fix, _lastFix)) {
+      return;
     }
-    _lastPresenceAt = now;
+    var sent = false;
+    for (final chatId in chats) {
+      if (!_joinedChatIds.contains(chatId) || !_inWantedCell(chatId)) continue;
+      sent = _transport.send(chatId, bytes) == 1 || sent;
+    }
+    if (sent) _lastPresenceAt = now;
   }
 
   // --- events -----------------------------------------------------------------
@@ -381,6 +378,7 @@ class NearbyService extends ChangeNotifier {
   void _pruneExpired(DateTime now) {
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     _peers.removeWhere((_, p) => p.record.exp <= nowS);
+    _intentAnnouncements.removeWhere((key, _) => !_peers.containsKey(key));
     // A binding outlives the displayed record: an intent may follow a
     // presence that just expired. It goes once the key was silent for an
     // hour (the intent rate window) and has no peer on display.
@@ -406,18 +404,14 @@ class NearbyService extends ChangeNotifier {
           now.difference(t) > const Duration(hours: 1) &&
           !_bindingByNgcPk.containsKey(pk),
     );
-    _consumedNonces.removeWhere((_, exp) => exp.isBefore(now));
-    _seenIncomingNonces.removeWhere((_, exp) => exp.isBefore(now));
-    if (_seenIncomingNonces.length > maxSeenNonces) {
-      final byExpiry = _seenIncomingNonces.entries.toList()
-        ..sort((a, b) => a.value.compareTo(b.value));
-      for (final e in byExpiry.take(
-        _seenIncomingNonces.length - maxSeenNonces,
-      )) {
-        _seenIncomingNonces.remove(e.key);
-      }
-    }
-    _pendingByNonce.removeWhere((_, p) => p.expiresAt.isBefore(now));
+    _consumedNonces.removeWhere((_, exp) => !exp.isAfter(now));
+    _pruneIncoming(now);
+    _pendingByNonce.removeWhere((_, p) => !p.expiresAt.isAfter(now));
+  }
+
+  void _pruneIncoming(DateTime now) {
+    _incoming.removeWhere((intent) => !intent.expiresAt.isAfter(now));
+    _seenIncomingNonces.removeWhere((_, exp) => !exp.isAfter(now));
   }
 
   /// notifyListeners for the inbound part file (protected member).
@@ -454,7 +448,7 @@ class NearbyService extends ChangeNotifier {
   /// position, or null without a fix.
   double? distanceTo(NearbyPeer peer) {
     final fix = _lastFix;
-    if (fix == null) return null;
+    if (fix == null || !_hasCurrentFix) return null;
     return Geohash.distanceM(
       fix.latitude,
       fix.longitude,
