@@ -3548,6 +3548,9 @@ class SPt extends S {
   String get firstChatOnline => 'Os dois aplicativos devem estar abertos e conectados para entregar mensagens.';
 
   @override
+  String get pendingMessagesRefresh => 'Atualizar lista';
+
+  @override
   String get pendingMessagesTitle => 'Mensagens pendentes e com falha';
 
   @override
@@ -4119,6 +4122,9 @@ class SPt extends S {
 
   @override
   String get chatFutureRequestsAllowed => 'Filtro removido. Um bloqueio separado continua valendo.';
+
+  @override
+  String get moderationBlockRequestTitle => 'Bloquear quem enviou esta solicitação?';
 
   @override
   String get moderationBlockRequestBody => 'O pedido atual será recusado. Mensagens diretas, pedidos e convites de grupo desta pessoa serão bloqueados neste aparelho. Ela não será notificada.';

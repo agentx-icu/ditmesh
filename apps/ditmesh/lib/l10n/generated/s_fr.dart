@@ -3548,6 +3548,9 @@ class SFr extends S {
   String get firstChatOnline => 'Les deux applications doivent fonctionner et être connectées pour livrer les messages.';
 
   @override
+  String get pendingMessagesRefresh => 'Actualiser la liste';
+
+  @override
   String get pendingMessagesTitle => 'Messages en attente et en échec';
 
   @override
@@ -4119,6 +4122,9 @@ class SFr extends S {
 
   @override
   String get chatFutureRequestsAllowed => 'Filtre retiré. Les blocages distincts restent en vigueur.';
+
+  @override
+  String get moderationBlockRequestTitle => 'Bloquer cette personne ?';
 
   @override
   String get moderationBlockRequestBody => 'La demande sera refusée. Les futurs messages privés, demandes et invitations de cette personne seront bloqués sur cet appareil. Elle ne sera pas avertie.';

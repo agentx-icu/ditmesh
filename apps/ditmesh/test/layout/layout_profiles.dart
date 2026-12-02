@@ -1,6 +1,8 @@
 // Window profiles for the layout tests: every form factor DitMesh ships on,
 // in logical pixels, with the device pixel ratio, safe-area padding,
 // soft-keyboard inset and text scale a real device of that class reports.
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -129,7 +131,14 @@ void applyProfile(WidgetTester tester, LayoutProfile profile) {
     right: p.right * profile.dpr,
     bottom: p.bottom * profile.dpr,
   );
-  view.padding = physical(profile.padding);
+  view.padding = physical(
+    FakeViewPadding(
+      left: profile.padding.left,
+      top: profile.padding.top,
+      right: profile.padding.right,
+      bottom: math.max(0, profile.padding.bottom - profile.keyboard),
+    ),
+  );
   view.viewPadding = physical(profile.padding);
   view.viewInsets = physical(FakeViewPadding(bottom: profile.keyboard));
   tester.platformDispatcher.textScaleFactorTestValue = profile.textScale;

@@ -275,10 +275,14 @@ void main() {
     h.service.failMessage(b.id);
     await tester.pumpAndSettle();
     await _menu(tester, 'SECOND', s.chatRetrySend);
-    expect(find.text(s.chatRetryQueued), findsOneWidget);
+    expect(find.text(s.messageStatusPending), findsOneWidget);
+    h.service.failMessage(b.id);
+    await tester.pumpAndSettle();
+    expect(find.text(s.chatRetryQueued), findsNothing);
+    expect(find.text(s.messageStatusPending), findsNothing);
     final after = await h.service.loadHistory(_id);
     expect(after.where((m) => m.text == 'SECOND'), hasLength(1));
-    expect(after.firstWhere((m) => m.id == b.id).status, MessageStatus.pending);
+    expect(after.firstWhere((m) => m.id == b.id).status, MessageStatus.failed);
   });
 
   testWidgets('the note to self offers no retry or cancel', (tester) async {

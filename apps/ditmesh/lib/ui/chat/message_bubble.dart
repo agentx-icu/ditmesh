@@ -260,7 +260,11 @@ class MessageBubble extends StatelessWidget {
                         ),
                       ],
                       if (mine) ...[
-                        MessageStatusIcon(message.status, message: message),
+                        MessageStatusIcon(
+                          message.status,
+                          message: message,
+                          showPendingLabel: true,
+                        ),
                       ],
                     ],
                   ),

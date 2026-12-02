@@ -48,8 +48,8 @@ final class FakeIdentityService
        );
 
   /// Where [dataDirectory] puts per-identity folders when no
-  /// `dataDirectoryPath` is given. Tests that boot the app with the default
-  /// fake (e.g. the launch integration test) clear it to start clean.
+  /// `dataDirectoryPath` is given. Use a disposable directory in tests that
+  /// exercise identity data on disk.
   static String get defaultDataRoot =>
       '${Directory.systemTemp.path}${Platform.pathSeparator}ditmesh_fake';
 

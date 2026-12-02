@@ -329,9 +329,6 @@ class _MessageInputState extends State<MessageInput>
       // write supersedes the send's intent.
       unawaited(_persistDraft());
       widget.onSent?.call(sent);
-      if (sent.status == MessageStatus.pending) {
-        showSnack(context, context.s.chatDraftQueued);
-      }
     } else if (unchanged) {
       // This editor left during the send (route popped, pane collapsed) and
       // the sent text is still stored. An editor still sharing the text

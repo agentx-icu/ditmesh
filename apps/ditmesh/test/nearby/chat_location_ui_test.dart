@@ -4,7 +4,11 @@ import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-ChatMessage locationMessage([String? text]) => ChatMessage(
+ChatMessage locationMessage({
+  String? text,
+  bool isMine = false,
+  MessageStatus status = MessageStatus.received,
+}) => ChatMessage(
   id: 'location',
   conversationId: 'c2c_peer',
   senderId: 'peer',
@@ -17,8 +21,8 @@ ChatMessage locationMessage([String? text]) => ChatMessage(
         description: 'Station',
       ).encode(),
   timestamp: DateTime(2026, 11, 12, 12, 30),
-  status: MessageStatus.received,
-  isMine: false,
+  status: status,
+  isMine: isMine,
 );
 
 void main() {
@@ -93,12 +97,34 @@ void main() {
     await pump(
       tester,
       LocationMessageBubble(
-        message: locationMessage('__location__:{"latitude":91,"longitude":0}'),
+        message: locationMessage(
+          text: '__location__:{"latitude":91,"longitude":0}',
+        ),
       ),
     );
     expect(find.text('This location message is invalid.'), findsOneWidget);
     expect(find.byKey(const Key('location_bubble_open_maps')), findsNothing);
     expect(find.textContaining('latitude'), findsNothing);
+  });
+
+  testWidgets('outgoing position shows the queue status only while pending', (
+    tester,
+  ) async {
+    final pending = locationMessage(
+      isMine: true,
+      status: MessageStatus.pending,
+    );
+    await pump(tester, LocationMessageBubble(message: pending));
+    final label = lookupS(const Locale('en')).messageStatusPending;
+    expect(find.text(label), findsOneWidget);
+
+    await pump(
+      tester,
+      LocationMessageBubble(
+        message: pending.copyWith(status: MessageStatus.failed),
+      ),
+    );
+    expect(find.text(label), findsNothing);
   });
   for (final locale in S.supportedLocales) {
     testWidgets(

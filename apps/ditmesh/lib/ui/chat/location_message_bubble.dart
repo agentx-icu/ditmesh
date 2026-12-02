@@ -174,7 +174,11 @@ class LocationMessageBubble extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (message.isMine)
-                        MessageStatusIcon(message.status, message: message),
+                        MessageStatusIcon(
+                          message.status,
+                          message: message,
+                          showPendingLabel: true,
+                        ),
                       if (onBookmark != null)
                         IconButton(
                           tooltip: bookmarked

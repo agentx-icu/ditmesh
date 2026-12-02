@@ -100,11 +100,11 @@ const Map<String, SeedCopy> seedCopies = <String, SeedCopy>{
   ),
 };
 
-SeedCopy seedCopyFor(String locale) =>
-    seedCopies[locale] ?? seedCopies['en']!;
+SeedCopy seedCopyFor(String locale) => seedCopies[locale] ?? seedCopies['en']!;
 
 /// Deterministic 64-hex public key `n`.
-String seedKey(int n) => (n.toRadixString(16).padLeft(2, '0') * 32).toUpperCase();
+String seedKey(int n) =>
+    (n.toRadixString(16).padLeft(2, '0') * 32).toUpperCase();
 
 /// Services pre-filled from a [SeedCopy], ready for `FakeBackendFactory`.
 class SeededBackend {
@@ -113,12 +113,14 @@ class SeededBackend {
     required this.chat,
     required this.copy,
     required this.groupId,
+    this.pendingMessages,
   });
 
   final FakeIdentityService identity;
   final FakeChatService chat;
   final SeedCopy copy;
   final String groupId;
+  final ({String queued, String failed})? pendingMessages;
 
   String get firstFriendKey => seedKey(1);
   String get qsoConversationId =>
@@ -153,6 +155,8 @@ Future<SeededBackend> buildSeed(
   SeedCopy copy, {
   required String dataDir,
   DateTime? now,
+  NearbyTransport? nearbyTransport,
+  bool withPendingMessages = false,
 }) async {
   final anchor = seedAnchor(now ?? DateTime.now());
   final identity = FakeIdentityService.withProfile(
@@ -178,6 +182,7 @@ Future<SeededBackend> buildSeed(
   final chat = FakeChatService(
     selfPublicKey: identity.current!.publicKey,
     clock: () => clock,
+    nearbyTransport: nearbyTransport,
   );
   for (var i = 0; i < copy.friends.length; i++) {
     final f = copy.friends[i];
@@ -241,10 +246,21 @@ Future<SeededBackend> buildSeed(
 
   chat.receiveFriendRequest(seedKey(9), message: copy.requestMessage);
 
+  ({String queued, String failed})? pendingMessages;
+  if (withPendingMessages) {
+    final offline = copy.friends.indexWhere((friend) => !friend.online);
+    if (offline < 0) throw StateError('The layout seed needs an offline peer');
+    final target = FakeChatService.c2cConversationId(seedKey(offline + 1));
+    final queued = await chat.sendText(target, 'CQ WAITING FOR LINK');
+    final failed = await chat.sendText(target, 'CQ RETRY THIS MESSAGE');
+    chat.failMessage(failed.id);
+    pendingMessages = (queued: queued.id, failed: failed.id);
+  }
   return SeededBackend(
     identity: identity,
     chat: chat,
     copy: copy,
     groupId: group.id,
+    pendingMessages: pendingMessages,
   );
 }

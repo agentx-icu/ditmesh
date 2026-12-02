@@ -3530,6 +3530,9 @@ class SKo extends S {
   String get firstChatOnline => '메시지를 전달하려면 양쪽 앱이 실행 중이고 연결되어 있어야 합니다.';
 
   @override
+  String get pendingMessagesRefresh => '목록 새로 고침';
+
+  @override
   String get pendingMessagesTitle => '대기 및 실패 메시지';
 
   @override
@@ -4101,6 +4104,9 @@ class SKo extends S {
 
   @override
   String get chatFutureRequestsAllowed => '요청 필터가 해제되었습니다. 별도로 차단했다면 차단은 유지됩니다.';
+
+  @override
+  String get moderationBlockRequestTitle => '이 요청을 보낸 사람을 차단할까요?';
 
   @override
   String get moderationBlockRequestBody => '현재 요청을 거절하고 이 기기에서 이 사람의 이후 개인 메시지, 친구 요청과 그룹 초대를 차단합니다. 상대에게 알림을 보내지 않습니다.';

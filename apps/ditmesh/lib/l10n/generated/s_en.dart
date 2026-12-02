@@ -3554,6 +3554,9 @@ class SEn extends S {
   String get firstChatOnline => 'Keep both apps running and connected for messages to reach your friend.';
 
   @override
+  String get pendingMessagesRefresh => 'Refresh list';
+
+  @override
   String get pendingMessagesTitle => 'Pending and failed messages';
 
   @override
@@ -4131,6 +4134,9 @@ class SEn extends S {
 
   @override
   String get chatFutureRequestsAllowed => 'Request filtering removed. Any separate contact block still applies.';
+
+  @override
+  String get moderationBlockRequestTitle => 'Block this requester?';
 
   @override
   String get moderationBlockRequestBody => 'This rejects the pending request and blocks future direct messages, friend requests and group invitations from this person on this device. They will not be notified.';

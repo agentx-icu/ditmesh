@@ -14,6 +14,7 @@ import 'package:ditmesh/lifecycle/app_lifecycle_coordinator.dart';
 import 'package:ditmesh/notifications/notification_center.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/local_message_sends.dart';
+import 'package:ditmesh/ui/contacts/contacts_page.dart';
 import 'package:ditmesh/ui/shell/app_shell.dart';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:path/path.dart' as p;
@@ -335,20 +336,40 @@ final class DeviceProbe with WidgetsBindingObserver {
   );
 
   Future<String> _open(String publicKey) async {
-    if (find.byType(ConversationScreen).evaluate().isNotEmpty) {
-      return 'already open';
+    final peer = publicKey.toUpperCase();
+    final target = find.byWidgetPredicate(
+      (widget) =>
+          widget is ConversationScreen &&
+          widget.target.kind == ConversationKind.c2c &&
+          !widget.target.isSelf &&
+          widget.target.peerId == peer,
+      description: 'conversation for $peer',
+    );
+    if (target.evaluate().isNotEmpty) return 'already open';
+
+    // A pushed conversation hides the shell navigation. A desktop pane is
+    // already exposed and selecting the friend will replace its target.
+    final current = find.byType(ConversationScreen);
+    if (current.evaluate().isNotEmpty &&
+        !tester.widget<ConversationScreen>(current).embedded) {
+      await popIfCan(tester);
     }
     await selectTab(tester, ShellTab.chat);
-    await tapTooltip(tester, _s.chatContacts);
-    await tapHittable(
+    await openContacts(tester);
+    await scrollToAndTap(
       tester,
-      find.byKey(ValueKey<String>('friend_$publicKey')),
+      find.byKey(ValueKey<String>('friend_$peer')),
       'friend row',
+      // The list's Scrollable precedes any nested selectable request text.
+      scrollable: find
+          .descendant(
+            of: find.byKey(ContactsPage.friendsListKey),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
-    await waitFor(tester, find.byType(ConversationScreen));
-    ScaffoldMessenger.of(
-      tester.element(find.byType(ConversationScreen)),
-    ).clearSnackBars();
+    await waitFor(tester, target);
+    ScaffoldMessenger.of(tester.element(target)).clearSnackBars();
     await settle(tester);
     return 'opened';
   }

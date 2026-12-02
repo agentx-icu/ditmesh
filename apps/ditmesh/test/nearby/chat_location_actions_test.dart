@@ -104,10 +104,33 @@ void main() {
       await tester.pumpAndSettle();
       final rows = await chat.loadHistory(target.id);
       expect(rows, hasLength(1));
+      expect(rows.single.status, MessageStatus.sent);
+      expect(
+        find.text(lookupS(const Locale('en')).chatLocationSent),
+        findsOneWidget,
+      );
       expect(rows.single.location!.latitude, 39.9);
       expect(rows.single.location!.longitude, 116.4);
     },
   );
+
+  testWidgets('sharing a queued position does not report it was sent', (
+    tester,
+  ) async {
+    await pump(tester);
+    chat.setFriendOnline(peer, false);
+    await tester.tap(find.text('share'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat-location-share-confirm')));
+    await tester.pumpAndSettle();
+
+    final row = (await chat.loadHistory(target.id)).single;
+    expect(row.status, MessageStatus.pending);
+    expect(
+      find.text(lookupS(const Locale('en')).chatLocationSent),
+      findsNothing,
+    );
+  });
 
   testWidgets('disabling location while confirming prevents disclosure', (
     tester,

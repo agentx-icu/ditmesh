@@ -12,6 +12,7 @@ import 'package:ditmesh/ui/listen/record_pcm_source.dart';
 import 'package:ditmesh/ui/listen/workbench/workbench_controller.dart';
 import 'package:ditmesh_chat_api/testing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -23,17 +24,19 @@ const _qrAddress = String.fromEnvironment('DITMESH_MEDIA_QR_ADDRESS');
 const _selectedRoute = bool.fromEnvironment('DITMESH_MEDIA_AUDIO_ROUTE_TEST');
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   if (_selectedRoute) {
+    binding.shouldPropagateDevicePointerEvents = true;
     _testSelectedRoute();
     return;
   }
 
-  testWidgets('the contact scanner opens and closes the native preview', (
+  testWidgets('the scanner releases and reopens the native preview', (
     tester,
   ) async {
     final service = FakeChatService();
     addTearDown(service.dispose);
+    final nativeStops = _observeCameraStops(tester);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
@@ -53,22 +56,33 @@ void main() {
     await tester.pumpAndSettle();
     final strings = S.of(tester.element(find.byType(AddFriendForm)));
     final scan = find.text(strings.chatScanQr);
-    await tester.ensureVisible(scan);
-    await tester.tap(scan);
-    await tester.pump();
-    expect(find.byType(QrScanPage), findsOneWidget);
     final camera = find.byType(MobileScanner);
     final preview = find.descendant(of: camera, matching: find.byType(Texture));
-    final cameraError = find.descendant(
-      of: camera,
-      matching: find.byType(QrScanErrorView),
-    );
-    await _waitFor(
-      tester,
-      () => preview.evaluate().isNotEmpty,
-      reason: 'Native camera preview did not start.',
-    );
-    expect(cameraError, findsNothing);
+
+    Future<bool Function()> openPreview() async {
+      await tester.ensureVisible(scan);
+      await tester.tap(scan);
+      await tester.pump();
+      expect(find.byType(QrScanPage), findsOneWidget);
+      await _waitFor(
+        tester,
+        () => preview.evaluate().isNotEmpty,
+        reason: 'Native camera preview did not start.',
+      );
+      expect(find.byType(QrScanErrorView), findsNothing);
+      final controller = tester.widget<MobileScanner>(camera).controller!;
+      expect(controller.value.isRunning, isTrue);
+      var disposed = false;
+      final subscription = controller.barcodes.listen(
+        (_) {},
+        onDone: () => disposed = true,
+      );
+      addTearDown(subscription.cancel);
+      return () => disposed;
+    }
+
+    final isDisposed = await openPreview();
+    final stopsAtOpen = nativeStops();
     debugPrint('MEDIA_CAMERA_EVIDENCE preview=true');
 
     if (_qrAddress.isEmpty) {
@@ -105,9 +119,32 @@ void main() {
       );
       debugPrint('MEDIA_CAMERA_EVIDENCE toxQrPopulated=true');
     }
-    await tester.pumpAndSettle();
-    expect(preview, findsNothing);
-    expect(find.byType(AddFriendForm), findsOneWidget);
+    Future<void> checkRelease(
+      int previousStops,
+      bool Function() disposed,
+    ) async {
+      await _waitFor(
+        tester,
+        () => nativeStops() > previousStops && disposed(),
+        reason:
+            'The camera did not acknowledge stop and dispose its controller.',
+      );
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing);
+      expect(find.byType(AddFriendForm), findsOneWidget);
+    }
+
+    await checkRelease(stopsAtOpen, isDisposed);
+    debugPrint(
+      'MEDIA_CAMERA_EVIDENCE nativeStopped=true controllerDisposed=true',
+    );
+    if (_qrAddress.isEmpty) {
+      final isDisposedAgain = await openPreview();
+      final beforeSecondStop = nativeStops();
+      await tester.pageBack();
+      await checkRelease(beforeSecondStop, isDisposedAgain);
+      debugPrint('MEDIA_CAMERA_EVIDENCE previewReopened=true');
+    }
   }, skip: !_enabled);
 
   testWidgets(
@@ -179,6 +216,30 @@ void main() {
   );
 }
 
+/// Observe the native reply without replacing scanner platform behavior.
+int Function() _observeCameraStops(WidgetTester tester) {
+  const channel = 'dev.steenbakker.mobile_scanner/scanner/method';
+  const codec = StandardMethodCodec();
+  final messenger = tester.binding.defaultBinaryMessenger;
+  var stops = 0;
+  messenger.setMockMessageHandler(channel, (message) async {
+    final reply = await messenger.delegate.send(channel, message);
+    if (message != null &&
+        reply != null &&
+        codec.decodeMethodCall(message).method == 'stop') {
+      try {
+        codec.decodeEnvelope(reply);
+        stops++;
+      } on PlatformException {
+        // Forward the native error to the caller and record no release.
+      }
+    }
+    return reply;
+  });
+  addTearDown(() => messenger.setMockMessageHandler(channel, null));
+  return () => stops;
+}
+
 void _testSelectedRoute() {
   testWidgets('the selected route plays, captures and returns to playback', (
     tester,
@@ -195,11 +256,27 @@ void _testSelectedRoute() {
     final wav = WorkbenchController.monoWav(samples, rate);
 
     Future<void> play(String stage) async {
-      await player.play(wav, length: length, loop: true);
-      expect(player.isPlaying, isTrue);
-      debugPrint('MEDIA_ROUTE_EVIDENCE playback=$stage');
-      await Future<void>.delayed(length);
-      await player.stop();
+      bool? heardOnExpectedOutput;
+      try {
+        await player.play(wav, length: length, loop: true);
+        expect(player.isPlaying, isTrue);
+        debugPrint('MEDIA_ROUTE_EVIDENCE playback=$stage');
+        await _audioPrompt(
+          tester,
+          'Listen for repeated beeps on the selected output ($stage).',
+          onAnswer: (heard) => heardOnExpectedOutput ??= heard,
+        );
+        await _waitFor(
+          tester,
+          () => heardOnExpectedOutput != null,
+          timeout: const Duration(minutes: 1),
+          reason: 'Confirm which output actually played the beeps.',
+        );
+        expect(heardOnExpectedOutput, isTrue, reason: 'Playback $stage');
+        debugPrint('MEDIA_ROUTE_EVIDENCE operatorHeard=$stage');
+      } finally {
+        await player.stop();
+      }
       expect(player.isPlaying, isFalse);
     }
 
@@ -208,24 +285,91 @@ void _testSelectedRoute() {
     addTearDown(source.dispose);
     await play('initial');
     expect(await source.hasPermission(), isTrue);
+    await _audioPrompt(
+      tester,
+      'Keep quiet while the input baseline is measured.',
+    );
     final pcm = await source.start(sampleRate: rate, channels: 1);
     var bytes = 0;
-    final capture = pcm.listen((chunk) => bytes += chunk.length);
+    var peakPower = 0.0;
+    final capture = pcm.listen((chunk) {
+      bytes += chunk.length;
+      peakPower = math.max(peakPower, _pcmSignalPower(chunk));
+    });
     try {
       debugPrint('MEDIA_ROUTE_EVIDENCE capture=active');
       final sampleWindow = length ~/ 2;
       await Future<void>.delayed(sampleWindow);
       final firstBytes = bytes;
       expect(firstBytes, greaterThan(0));
+      final roomPower = peakPower;
+      peakPower = 0;
+      await _audioPrompt(tester, 'Speak now into the selected microphone.');
       await Future<void>.delayed(sampleWindow);
       expect(bytes, greaterThan(firstBytes));
       debugPrint('MEDIA_ROUTE_EVIDENCE captureBytes=$bytes');
+      expect(
+        peakPower,
+        greaterThan(math.max(roomPower * 3, 1e-7)),
+        reason: 'The input did not pick up speech above its room baseline.',
+      );
+      debugPrint(
+        'MEDIA_ROUTE_EVIDENCE quietPower=$roomPower speechPower=$peakPower',
+      );
     } finally {
       await capture.cancel();
       await source.stop();
     }
     await play('afterCapture');
   }, skip: !_enabled);
+}
+
+Future<void> _audioPrompt(
+  WidgetTester tester,
+  String message, {
+  ValueChanged<bool>? onAnswer,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              if (onAnswer != null) ...[
+                FilledButton(
+                  onPressed: () => onAnswer(true),
+                  child: const Text('Heard on the selected output'),
+                ),
+                OutlinedButton(
+                  onPressed: () => onAnswer(false),
+                  child: const Text('Missing or wrong output'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+/// Mean square after removing DC, so silence or a frozen nonzero sample
+/// cannot count as an input signal. The waveform is discarded after this.
+double _pcmSignalPower(Uint8List bytes) {
+  final samples = Pcm.int16FromBytes(bytes);
+  if (samples.isEmpty) return 0;
+  var sum = 0.0;
+  var squares = 0.0;
+  for (final sample in samples) {
+    final normalized = sample * Pcm.int16Scale;
+    sum += normalized;
+    squares += normalized * normalized;
+  }
+  final mean = sum / samples.length;
+  return math.max(0, squares / samples.length - mean * mean);
 }
 
 Future<void> _waitFor(

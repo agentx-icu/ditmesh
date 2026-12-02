@@ -456,6 +456,126 @@ void main() {
     expect(await tester.runAsync(audio.exists), isFalse);
   });
 
+  testWidgets('relink feedback replaces another recording’s deletion notice', (
+    tester,
+  ) async {
+    final (t, picker, _) = await pumpScreen(tester);
+    final library = RecordingLibrary(dataDir);
+    final existing = library.fileFor('media/recordings/old.wav');
+    await tester.runAsync(() async {
+      await existing.parent.create(recursive: true);
+      await existing.writeAsBytes(cwWav('SOS'));
+    });
+    for (final (id, title, duration) in [
+      ('old', 'Deleted recording', const Duration(seconds: 1)),
+      ('missing', 'Missing recording', const Duration(seconds: 8)),
+    ]) {
+      await t.controller.upsertAudioMaterial(
+        AudioMaterial(
+          id: id,
+          title: title,
+          file: 'media/recordings/$id.wav',
+          originalName: '$id.wav',
+          start: Duration.zero,
+          end: duration,
+          sampleRate: 8000,
+          channels: 1,
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+    }
+    await tester.tap(find.byTooltip(en.workbenchLibrary));
+    await waitForWorkbench(tester, find.text('Deleted recording'));
+    final existingRow = find.byKey(const ValueKey('workbench-item-old'));
+    await tester.tap(
+      find.descendant(
+        of: existingRow,
+        matching: find.byTooltip(en.workbenchDelete),
+      ),
+    );
+    await waitForWorkbench(tester, find.byType(AlertDialog));
+    await tester.tap(find.byKey(const ValueKey('workbench-confirm-delete')));
+    final deleted = find.text(en.workbenchRemovedClipAndFile);
+    await waitForWorkbench(tester, deleted);
+    await waitForWorkbench(tester, existingRow, absent: true);
+
+    final pendingPick = Completer<void>();
+    picker.holdPick = pendingPick;
+    picker.next = PickedRecording(
+      name: 'too-short.wav',
+      bytes: wavOf(Int16List(8000), sampleRate: 8000),
+    );
+    final missingRow = find.byKey(const ValueKey('workbench-item-missing'));
+    await tester.tap(find.byTooltip(en.workbenchRelink));
+    await tester.pump();
+    expect(deleted, findsNothing);
+    final controls = tester.widgetList<IconButton>(
+      find.descendant(of: missingRow, matching: find.byType(IconButton)),
+    );
+    expect(controls, hasLength(2));
+    expect(controls.map((button) => button.onPressed), everyElement(isNull));
+    pendingPick.complete();
+    await waitForWorkbench(
+      tester,
+      find.text(en.workbenchRelinkTooShort('0:01.00', '0:08.00')),
+    );
+    expect(deleted, findsNothing);
+    expect(missingRow, findsOneWidget);
+  });
+
+  testWidgets('dismissing the library during relink leaves no recording', (
+    tester,
+  ) async {
+    final (t, picker, _) = await pumpScreen(tester);
+    const file = 'media/recordings/dismissed.wav';
+    final recording = RecordingLibrary(dataDir).fileFor(file);
+    await t.controller.upsertAudioMaterial(
+      AudioMaterial(
+        id: 'dismissed',
+        title: 'Missing after dismissal',
+        file: file,
+        originalName: 'dismissed.wav',
+        start: Duration.zero,
+        end: const Duration(milliseconds: 250),
+        sampleRate: 8000,
+        channels: 1,
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+    final releaseCopy = Completer<void>();
+    var copying = false;
+    picker.next = PickedRecording(
+      name: 'replacement.wav',
+      read: () async* {
+        copying = true;
+        await releaseCopy.future;
+        yield cwWav('SOS');
+      },
+    );
+    await tester.tap(find.byTooltip(en.workbenchLibrary));
+    await waitForWorkbench(tester, find.byTooltip(en.workbenchRelink));
+    await tester.tap(find.byTooltip(en.workbenchRelink));
+    await waitForWorkbenchCondition(
+      tester,
+      () => copying,
+      description: 'copy the replacement',
+    );
+    final sheet = find.byType(BottomSheet);
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    releaseCopy.complete();
+    await waitForWorkbenchCondition(
+      tester,
+      () => recording.parent.listSync().every(
+        (entry) => !p.basename(entry.path).startsWith('.import-'),
+      ),
+      description: 'finish copying and clean temporary recordings',
+    );
+    expect(recording.existsSync(), isFalse);
+    expect((await t.controller.loadAudioMaterials()).single.id, 'dismissed');
+  });
+
   testWidgets('recovering an older index keeps its missing WAVs on disk', (
     tester,
   ) async {

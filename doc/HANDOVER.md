@@ -29,9 +29,9 @@ Run strict analysis, package and app tests, and source guards with the `gates`, 
 | Workflow | Runs on | Covers |
 |---|---|---|
 | Analyze (`analyze.yml`) | Pushes to and pull requests targeting `main`/`master`; manual dispatch | Workflow/shell lint, strict analysis, complexity/import/UI-literal guards, release-version check, packaging and screenshot-import regressions, non-native tests |
-| Layout (`layout.yml`) | Every push to `master` and every pull request | The four-shard layout crawler |
+| Layout (`layout.yml`) | Manual dispatch or a non-draft PR with `ci:layout` or `ci:full` | The four-shard layout crawler |
 | Native (`native.yml`) | Pushes and pull requests that touch code, tools, workflows or the pin; every `v*` tag | Native libraries, application builds, real-peer tests, packages and the draft release |
-| E2E, Visual matrix (`e2e.yml`, `visual-matrix.yml`) | `ci:e2e` label or manual dispatch | Platform integration tests and screenshots; 34-profile visual matrix |
+| E2E, Visual matrix (`e2e.yml`, `visual-matrix.yml`) | `ci:e2e` or `ci:full` label on a non-draft PR, or manual dispatch | Platform integration tests and screenshots; 34-profile visual matrix |
 | Native experimental (`native-experimental.yml`) | `ci:arm` label or manual dispatch | Optional ARM host jobs |
 | Pages (`pages.yml`) | Pushes to `main`/`master` that touch `site/` or the workflow; manual dispatch | Public site deployment |
 

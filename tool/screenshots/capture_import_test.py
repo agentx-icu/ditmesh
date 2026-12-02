@@ -99,6 +99,29 @@ class CaptureImportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
         self.assertIn("canonical gallery", result.stderr)
 
+    def test_custom_capture_cannot_alias_gallery_through_platform(self):
+        sandbox = self.root / "checkout"
+        tool = sandbox / "tool/screenshots"
+        tool.mkdir(parents=True)
+        for name in ("capture.sh", "verify_png.py"):
+            source = SCRIPT.with_name(name)
+            if source.exists():
+                shutil.copyfile(source, tool / name)
+        gallery = sandbox / "doc/screenshots/macos"
+        gallery.mkdir(parents=True)
+        (gallery / "marker").write_text("canonical", encoding="utf-8")
+        before = snapshot(gallery)
+        self.output.mkdir()
+        (self.output / "macos").symlink_to(gallery, target_is_directory=True)
+        result = subprocess.run(
+            ["bash", str(tool / "capture.sh"), "--from", str(self.source),
+             "--out", str(self.output), "--style", "radio"],
+            cwd=sandbox, text=True, capture_output=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
+        self.assertIn("canonical gallery", result.stderr)
+        self.assertEqual(snapshot(gallery), before)
+
     def test_invalid_locale_style_theme_and_environment_do_not_publish(self):
         for args in (("--locales", "en,en"), ("--locales", "en,"),
                      ("--locales", "unknown"), ("--style", "unknown"),
@@ -150,12 +173,123 @@ class CaptureImportTest(unittest.TestCase):
         self.run_import(expected=1)
         self.assertEqual(snapshot(self.output), before)
 
+    def test_non_png_payload_cannot_replace_gallery(self):
+        before = self.protect_destination()
+        frame = self.source / "macos/en/welcome.png"
+        frame.write_bytes(b"this is not a screenshot" * 500)
+        result = self.run_import(expected=1)
+        self.assertIn("invalid PNG", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+
+    def test_live_capture_cannot_reuse_stale_frames(self):
+        before = self.protect_destination()
+        staged_before = snapshot(self.source)
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        flutter = bin_dir / "flutter"
+        flutter.write_text(
+            """#!/bin/sh
+if [ "$1" = devices ]; then
+    echo '[{"id":"macos","targetPlatform":"darwin-arm64","isSupported":true}]'
+elif [ "$1" = drive ]; then
+    [ "$DITMESH_ALLOW_MISSING_FFI" = 1 ] || exit 73
+    echo "test driver ran without producing frames"
+fi
+""",
+            encoding="utf-8",
+        )
+        flutter.chmod(0o755)
+        result = subprocess.run(
+            ["bash", str(SCRIPT), "--platforms", "macos", "--out", str(self.output)],
+            env={
+                **os.environ,
+                "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
+                "DITMESH_SHOT_STAGING": str(self.source),
+            },
+            cwd=REPO, text=True, capture_output=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("test driver ran without producing frames", result.stdout)
+        self.assertIn("staging kept at", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+        self.assertEqual(snapshot(self.source), staged_before)
+
+    def test_truncated_png_cannot_replace_gallery(self):
+        before = self.protect_destination()
+        frame = self.source / "macos/en/welcome.png"
+        frame.write_bytes(frame.read_bytes()[:-12])
+        result = self.run_import(expected=1)
+        self.assertIn("invalid PNG", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+
+    def test_failed_rename_restores_previous_gallery(self):
+        before = self.protect_destination()
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        move = bin_dir / "mv"
+        move.write_text(
+            """#!/bin/sh
+case "$1" in
+    */.en.new.*|*/.en.publish.*/new) exit 1 ;;
+esac
+exec /bin/mv "$@"
+""",
+            encoding="utf-8",
+        )
+        move.chmod(0o755)
+        result = subprocess.run(
+            ["bash", str(SCRIPT), "--from", str(self.source), "--out", str(self.output)],
+            env={**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]},
+            cwd=REPO, text=True, capture_output=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("could not move", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+
     def test_duplicate_frames_keep_previous_gallery(self):
         before = self.protect_destination()
         shutil.copyfile(self.source / "macos/en/welcome.png",
                         self.source / "macos/en/create_identity.png")
         self.run_import(expected=1)
         self.assertEqual(snapshot(self.output), before)
+
+    def test_same_pixels_with_different_png_encoding_are_duplicate_frames(self):
+        before = self.protect_destination()
+        first = self.source / "macos/en/welcome.png"
+        second = self.source / "macos/en/create_identity.png"
+        def chunk(kind, payload):
+            return (struct.pack(">I", len(payload)) + kind + payload
+                    + struct.pack(">I", zlib.crc32(kind + payload)))
+
+        data = first.read_bytes()
+        length, kind = struct.unpack_from(">I4s", data, 33)
+        self.assertEqual(kind, b"IDAT")
+        rgb_rows = zlib.decompress(data[41:41 + length])
+        # The fixture uses unfiltered RGB rows. Encode the same image with
+        # the Sub filter and a different ancillary chunk.
+        sub_rows = []
+        for start in range(0, len(rgb_rows), 289):
+            row = rgb_rows[start + 1:start + 289]
+            differences = bytes((value - left) % 256 for value, left in
+                                zip(row, b"\x00" * 3 + row))
+            sub_rows.append(b"\x01" + differences)
+        second.write_bytes(data[:33] + chunk(b"IDAT", zlib.compress(b"".join(sub_rows)))
+                           + chunk(b"tEXt", b"Comment\x00different metadata") + data[-12:])
+        result = self.run_import(expected=1)
+        self.assertIn("identical frames", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+
+    def test_live_capture_staging_must_be_outside_output(self):
+        before = self.protect_destination()
+        result = subprocess.run(
+            ["bash", str(SCRIPT), "--out", str(self.output)],
+            env={**os.environ, "DITMESH_SHOT_STAGING": str(self.output)},
+            cwd=REPO, text=True, capture_output=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
+        self.assertIn("non-overlapping", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+        self.assertFalse(list(self.output.glob("run.*")))
 
     def test_source_and_output_cannot_overlap(self):
         before = snapshot(self.source)

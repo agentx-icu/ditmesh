@@ -20,11 +20,13 @@ class MessageStatusIcon extends StatelessWidget {
     super.key,
     this.size = 14,
     this.message,
+    this.showPendingLabel = false,
   });
 
   final MessageStatus status;
   final double size;
   final ChatMessage? message;
+  final bool showPendingLabel;
 
   bool get _self =>
       message != null &&
@@ -262,14 +264,30 @@ class MessageStatusIcon extends StatelessWidget {
       ),
       MessageStatus.received => (Icons.check, Colors.transparent, ''),
     };
+    final glyph = SizedBox.square(
+      dimension: 48,
+      child: Icon(icon, size: size, color: color, semanticLabel: tip),
+    );
     return Tooltip(
       message: tip,
       child: InkWell(
         onTap: () => _showDetail(context),
-        child: SizedBox.square(
-          dimension: 48,
-          child: Icon(icon, size: size, color: color, semanticLabel: tip),
-        ),
+        child: status == MessageStatus.pending && showPendingLabel
+            ? Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  glyph,
+                  ExcludeSemantics(
+                    child: Text(
+                      s.messageStatusPending,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(color: color),
+                    ),
+                  ),
+                ],
+              )
+            : glyph,
       ),
     );
   }

@@ -105,6 +105,8 @@ jobs:
           python3 tool/ci/macos_signing_test.py
           python3 tool/ci/store_preflight_test.py
           python3 tool/ci/windows_runtime_test.py
+          python3 tool/ci/windows_manifest_test.py
+          python3 tool/ci/windows_path_probe_test.py
           python3 tool/ci/apple_release_preflight_test.py
           python3 tool/ci/ios_store_export_test.py
           python3 tool/ci/desktop_jni_test.py
@@ -116,6 +118,9 @@ jobs:
 
       - name: Nearby verification runner regression tests
         run: python3 -m unittest discover -s tool -p 'test_nearby_real_location.py'
+
+      - name: Integration test runner regression tests
+        run: python3 tool/ci/run_integration_tests_test.py
 
       # Tests tagged `needs-native` require libtim2tox_ffi and run from the
       # native workflow instead.
