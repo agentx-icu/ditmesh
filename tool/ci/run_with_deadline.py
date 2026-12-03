@@ -12,6 +12,15 @@ def signal_group(process, sig):
         os.killpg(process.pid, sig)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        # macOS can reject a signal while the group's remaining members are
+        # already zombies. Treat the group as gone only if no live member remains.
+        listing = subprocess.check_output(
+            ["ps", "-A", "-o", "pgid=", "-o", "stat="], text=True, timeout=2,
+        )
+        if any(group == str(process.pid) and not status.startswith("Z")
+               for group, status in (line.split() for line in listing.splitlines())):
+            raise
 
 
 def stop_attempt(process):
