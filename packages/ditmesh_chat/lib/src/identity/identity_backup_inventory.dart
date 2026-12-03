@@ -35,7 +35,7 @@ extension _BackupInventory on Tim2ToxIdentityService {
     }
     final uncertain = queue.where((row) => row.deliveryUnconfirmed).toList();
     final delivered = <QueuedRow>{};
-    for (final (relative, file) in await BackupSnapshot.files(
+    for (final (relative, file) in await BackupSnapshot.historyFiles(
       _paths.historyDirectory,
     )) {
       add(BackupCategory.chatHistory, await file.length());
@@ -97,7 +97,7 @@ extension _BackupInventory on Tim2ToxIdentityService {
   Future<List<(String, File)>> _trainingBackupFiles({
     bool Function(String)? includes,
     bool Function(String)? requiresReadable,
-  }) => BackupSnapshot.trainingFiles(
+  }) => BackupSnapshot.versionedFiles(
     _paths.trainingDirectory,
     resolveSource: _trainingBackupSource,
     includes: includes,

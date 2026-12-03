@@ -306,7 +306,7 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
     if (cats.contains(BackupCategory.chatHistory) ||
         (cats.contains(BackupCategory.pendingMessages) &&
             queue.any((row) => row.sendable))) {
-      return BackupSnapshot.files(_paths.historyDirectory);
+      return BackupSnapshot.historyFiles(_paths.historyDirectory);
     }
     return const [];
   }

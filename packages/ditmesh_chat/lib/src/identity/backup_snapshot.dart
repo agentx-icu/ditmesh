@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:path/path.dart' as p;
+import 'package:tim2tox_dart/models/chat_message.dart';
+import 'package:tim2tox_dart/utils/conversation_id_utils.dart';
 import 'package:tim2tox_dart/utils/offline_message_queue_persistence.dart';
 
 import 'identity_paths.dart';
@@ -22,6 +24,7 @@ final class QueuedRow {
     this.msgId,
     this.recording,
     this.control,
+    this.contentKind = ChatMessageContentKind.normal,
   });
 
   /// Tim2Tox queue slot: a peer key, or `group:<id>`.
@@ -33,6 +36,7 @@ final class QueuedRow {
   final DateTime queuedAt;
   final String? msgId;
   final KeyedRecording? recording;
+  final ChatMessageContentKind contentKind;
 
   final String? control;
 
@@ -176,6 +180,7 @@ abstract final class BackupSnapshot {
               queuedAt: item.timestamp,
               msgId: id == null || id.isEmpty ? null : id,
               control: item.control,
+              contentKind: item.contentKind,
             ),
           );
         }
@@ -227,27 +232,37 @@ abstract final class BackupSnapshot {
 
   // ---- file walks ----------------------------------------------------------
 
-  /// Regular files under [dir] (no symlinks followed), sorted, as
-  /// '/'-separated paths relative to it. Transient `.tmp` / `.bak` files of
-  /// atomic writers are skipped.
-  static Future<List<(String, File)>> files(String dir) async {
-    final root = Directory(dir);
-    if (!await root.exists()) return const [];
-    final out = <(String, File)>[];
-    await for (final e in root.list(recursive: true, followLinks: false)) {
-      if (e is! File) continue;
-      final name = p.basename(e.path);
-      if (name.endsWith('.tmp') || name.endsWith('.bak')) continue;
-      final rel = p.url.joinAll(p.split(p.relative(e.path, from: dir)));
-      out.add((rel, e));
-    }
-    out.sort((a, b) => a.$1.compareTo(b.$1));
-    return out;
-  }
+  /// Read the same recoverable history as Tim2Tox without repairing live
+  /// files. An older backup cannot supply receipts for a readable primary.
+  static Future<List<(String, File)>> historyFiles(String dir) =>
+      versionedFiles(
+        dir,
+        requiresReadable: (_) => false,
+        resolveSource: (_, primary) async {
+          final hasPrimary =
+              await FileSystemEntity.type(primary.path, followLinks: false) ==
+              FileSystemEntityType.file;
+          final hasBackup =
+              await FileSystemEntity.type(
+                '${primary.path}.bak',
+                followLinks: false,
+              ) ==
+              FileSystemEntityType.file;
+          if (hasBackup) {
+            final source = await _readableJsonFile(
+              primary,
+              accepts: (doc) =>
+                  doc is List || (doc is Map && doc['messages'] is List),
+            );
+            if (source != null) return source;
+          }
+          return hasPrimary ? primary : null;
+        },
+      );
 
   /// Enumerates documents by logical path, including backup-only documents.
   /// Temporary and quarantined copies are not user content.
-  static Future<List<(String, File)>> trainingFiles(
+  static Future<List<(String, File)>> versionedFiles(
     String dir, {
     TrainingBackupSource? resolveSource,
     bool Function(String)? includes,
@@ -290,17 +305,23 @@ abstract final class BackupSnapshot {
     return selected;
   }
 
-  static Future<File?> _readableJsonFile(File primary) async {
+  static Future<File?> _readableJsonFile(
+    File primary, {
+    bool Function(Object?)? accepts,
+  }) async {
     for (final file in [primary, File('${primary.path}.bak')]) {
       if (await FileSystemEntity.type(file.path, followLinks: false) !=
           FileSystemEntityType.file) {
         continue;
       }
       try {
-        if (jsonDecode(await file.readAsString()) is Map<String, dynamic>) {
+        final doc = jsonDecode(await file.readAsString());
+        if (accepts?.call(doc) ?? doc is Map<String, dynamic>) {
           return file;
         }
       } on FormatException {
+        continue;
+      } on FileSystemException {
         continue;
       }
     }
@@ -344,8 +365,17 @@ abstract final class BackupSnapshot {
     Set<QueuedRow>? delivered,
   }) {
     if (queued.isEmpty) return (bytes, 0);
-    if (relPath.endsWith('.archive.jsonl')) {
-      return _filterJsonl(bytes, queued, delivered);
+    const archiveSuffix = '.archive.jsonl';
+    if (relPath.endsWith(archiveSuffix)) {
+      // Archive rows omit the C2C conversation, but each file belongs to
+      // exactly one conversation and uses its normalized history filename.
+      final name = p.url.basename(relPath);
+      final conversation = name.substring(
+        0,
+        name.length - archiveSuffix.length,
+      );
+      final mine = _queuedFor(conversation, queued, filename: true);
+      return mine.isEmpty ? (bytes, 0) : _filterJsonl(bytes, mine, delivered);
     }
     if (!relPath.endsWith('.json')) return (bytes, 0);
     final Object? decoded;
@@ -354,14 +384,27 @@ abstract final class BackupSnapshot {
     } on FormatException {
       return (bytes, 0);
     }
-    if (decoded is! Map || decoded['messages'] is! List) return (bytes, 0);
-    final conv = '${decoded['conversationId'] ?? ''}';
-    final mine = _queuedFor(conv, queued);
+    final (mine, rows) = switch (decoded) {
+      final List rows => (
+        _queuedFor(
+          p.url.basenameWithoutExtension(relPath),
+          queued,
+          filename: true,
+        ),
+        rows,
+      ),
+      final Map history when history['messages'] is List => (
+        _queuedFor('${history['conversationId'] ?? ''}', queued),
+        history['messages'] as List,
+      ),
+      _ => (const <QueuedRow>[], const <Object?>[]),
+    };
     if (mine.isEmpty) return (bytes, 0);
-    final rows = decoded['messages'] as List;
     final kept = rows.where((r) => !_isQueuedRow(r, mine, delivered)).toList();
     if (kept.length == rows.length) return (bytes, 0);
-    final out = Map<String, Object?>.from(decoded)..['messages'] = kept;
+    final out = decoded is Map
+        ? (Map<String, Object?>.from(decoded)..['messages'] = kept)
+        : kept;
     return (
       Uint8List.fromList(utf8.encode(jsonEncode(out))),
       rows.length - kept.length,
@@ -370,7 +413,7 @@ abstract final class BackupSnapshot {
 
   static (Uint8List, int) _filterJsonl(
     Uint8List bytes,
-    List<QueuedRow> all,
+    List<QueuedRow> queued,
     Set<QueuedRow>? delivered,
   ) {
     final String text;
@@ -388,9 +431,7 @@ abstract final class BackupSnapshot {
       } on FormatException {
         row = null;
       }
-      // Archive rows carry no conversation id for C2C; match on id/content
-      // across every queued row (ids are unique, legacy needs text + time).
-      if (_isQueuedRow(row, all, delivered)) {
+      if (_isQueuedRow(row, queued, delivered)) {
         removed++;
         continue;
       }
@@ -401,9 +442,18 @@ abstract final class BackupSnapshot {
     return (Uint8List.fromList(utf8.encode(joined)), removed);
   }
 
-  static List<QueuedRow> _queuedFor(String historyId, List<QueuedRow> all) {
-    final id = historyId.toUpperCase();
-    return all.where((q) => q.historyId.toUpperCase() == id).toList();
+  static List<QueuedRow> _queuedFor(
+    String historyId,
+    List<QueuedRow> all, {
+    bool filename = false,
+  }) {
+    final normalize = filename
+        ? ConversationIdUtils.sanitizeForFilename
+        : ConversationIdUtils.normalize;
+    final id = normalize(historyId).toUpperCase();
+    return all
+        .where((q) => normalize(q.historyId).toUpperCase() == id)
+        .toList();
   }
 
   static bool _isQueuedRow(
@@ -413,24 +463,31 @@ abstract final class BackupSnapshot {
   ) {
     if (row is! Map || row['isSelf'] != true) return false;
     final id = row['msgID'];
+    final exact = queued
+        .where((q) => q.msgId != null && q.msgId == id)
+        .toList();
     final at = DateTime.tryParse('${row['timestamp']}');
-    for (final q in queued) {
-      // Legacy queue items predate durable ids: same rule as the live
-      // PendingMessageStatus matcher (enqueue time and text).
-      final matches = q.msgId != null
-          ? id == q.msgId
-          : at != null &&
-                at.millisecondsSinceEpoch ==
-                    q.queuedAt.millisecondsSinceEpoch &&
-                row['text'] == q.text;
-      if (!matches) continue;
-      if (row['isReceived'] == true || row['isRead'] == true) {
-        delivered?.add(q);
-        return false;
-      }
-      return true;
+    final kind = chatMessageContentKindFromJson(row['contentKind']);
+    final matches = exact.isNotEmpty || at == null
+        ? exact
+        : queued
+              .where(
+                (q) =>
+                    q.msgId == null &&
+                    at.millisecondsSinceEpoch ==
+                        q.queuedAt.millisecondsSinceEpoch &&
+                    row['text'] == q.text &&
+                    kind == q.contentKind,
+              )
+              .toList();
+    if (matches.isEmpty) return false;
+    if (row['isReceived'] == true || row['isRead'] == true) {
+      // Exact IDs can represent duplicate copies of the same queue row, but
+      // a legacy receipt cannot disambiguate two same-instant messages.
+      if (exact.isNotEmpty || matches.length == 1) delivered?.addAll(matches);
+      return false;
     }
-    return false;
+    return true;
   }
 
   // ---- documents -------------------------------------------------------------
