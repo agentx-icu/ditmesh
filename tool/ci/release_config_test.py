@@ -12,25 +12,15 @@ import unittest
 from macos_components import configure_components
 
 TOOLS = Path(__file__).resolve().parent
-NATIVE_MANAGER_FIXTURE = (
-    "        tox_options_set_dht_announcements_enabled(opts, tox_options_get_dht_announcements_enabled(options));\n"
-    "    }\n"
-    "    \n"
-    "    if (savedata && savedata_length > 0) {\n"
-    "        tox_options_set_savedata_type(opts, TOX_SAVEDATA_TYPE_TOX_SAVE);\n"
-)
 
 
 class ReleaseValidationTests(unittest.TestCase):
     def copy_native_overlay_sources(self, source):
         upstream = TOOLS.parents[1] / "third_party" / "tim2tox"
-        for relative in ("source/V2TIMGroupManagerImpl.cpp", "ffi/dart_compat_group.cpp",
-                         "ffi/tim2tox_ffi.cpp", "ffi/tim2tox_ffi.h", "ffi/CMakeLists.txt",
-                         "source/V2TIMFriendshipManagerImpl.cpp",
-                         "source/V2TIMFriendshipManagerImpl.h", "source/V2TIMManagerImpl.cpp"):
-            destination = source / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(upstream / relative, destination)
+        # Keep the real patch context, without copying the native build or
+        # requiring a recursive c-toxcore checkout.
+        for directory in ("source", "ffi"):
+            shutil.copytree(upstream / directory, source / directory)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -160,15 +150,11 @@ class ReleaseValidationTests(unittest.TestCase):
         for script in ("build_tim2tox.sh", "common.sh", "prepare_native_source.py"):
             shutil.copyfile(TOOLS / script, scripts / script)
         shutil.copytree(TOOLS / "tim2tox-overlays", scripts / "tim2tox-overlays")
-        ffi = self.root / "third_party" / "tim2tox" / "ffi"
-        ffi.mkdir(parents=True)
-        toxcore = ffi.parent / "third_party" / "c-toxcore"
+        source = self.root / "third_party" / "tim2tox"
+        self.copy_native_overlay_sources(source)
+        toxcore = source / "third_party" / "c-toxcore"
         toxcore.mkdir(parents=True)
         (toxcore / "CMakeLists.txt").write_text("# Unused fixture\n")
-        source = ffi.parent / "source"
-        source.mkdir()
-        (source / "ToxManager.cpp").write_text(NATIVE_MANAGER_FIXTURE)
-        self.copy_native_overlay_sources(ffi.parent)
         flutter = self.root / "flutter"
         headers = flutter / "bin" / "cache" / "dart-sdk" / "include"
         headers.mkdir(parents=True)
@@ -203,11 +189,9 @@ class ReleaseValidationTests(unittest.TestCase):
 
     def test_native_overlay_preserves_upstream_and_rejects_source_drift(self):
         source = self.root / "tim2tox"
-        manager = source / "source" / "ToxManager.cpp"
-        manager.parent.mkdir(parents=True)
-        original = NATIVE_MANAGER_FIXTURE
-        manager.write_text(original)
         self.copy_native_overlay_sources(source)
+        manager = source / "source" / "ToxManager.cpp"
+        original = manager.read_bytes()
         (source / ".git").write_text("gitdir: /unused/upstream\n")
         destination = self.root / "staged"
 
@@ -232,7 +216,7 @@ class ReleaseValidationTests(unittest.TestCase):
             self.assertNotEqual(overlap.returncode, 0)
             self.assertIn("upstream", overlap.stderr.lower())
         self.assertTrue(manager.exists())
-        self.assertEqual(manager.read_text(), original)
+        self.assertEqual(manager.read_bytes(), original)
         self.assertFalse((destination / ".git").exists())
         modified = staged.stat().st_mtime_ns
         self.assertEqual(stage().returncode, 0)
@@ -248,9 +232,6 @@ class ReleaseValidationTests(unittest.TestCase):
         compiler = shutil.which("c++")
         self.assertIsNotNone(compiler, "A C++ compiler is required for the native-option regression")
         source = self.root / "tim2tox"
-        manager = source / "source" / "ToxManager.cpp"
-        manager.parent.mkdir(parents=True)
-        manager.write_text(NATIVE_MANAGER_FIXTURE)
         self.copy_native_overlay_sources(source)
         original = (source / "ffi" / "tim2tox_ffi.cpp").read_bytes()
         destination = self.root / "staged"
