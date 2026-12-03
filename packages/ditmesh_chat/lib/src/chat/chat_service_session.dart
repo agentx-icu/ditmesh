@@ -4,6 +4,19 @@ part of 'tim2tox_chat_service.dart';
 /// polling refresh round, and turning its message stream into contract
 /// events.
 extension _SessionBinding on Tim2ToxChatService {
+  /// [ConversationMetaStore.forget] with the session re-checked between
+  /// its writes: [_meta] follows the bound identity, so a detach or rebind
+  /// during the first write must not let the next ones land in another
+  /// identity's keys.
+  Future<void> _forgetMeta(FfiChatService svc, String conversationId) async {
+    await _meta.setPinned(conversationId, false);
+    _ensureCurrent(svc);
+    await _meta.setDraft(conversationId, '');
+    _ensureCurrent(svc);
+    await _meta.unhide(conversationId);
+    _ensureCurrent(svc);
+  }
+
   PendingOutboxSummary? _pendingOutbox(String? conversationId) {
     final svc = _service;
     if (svc == null || !_isCurrent(svc)) return null;
