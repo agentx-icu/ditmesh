@@ -11,7 +11,91 @@
    /// Whether a drain may hand an item with [control] to transport.
    static bool dispatchable(String? control) =>
        control == null || control == retry;
-@@ -367,14 +371,31 @@
+@@ -187,12 +191,13 @@
+       Future<Map<String, List<OfflineMessageItem>>> useSnapshot(
+         Map<String, List<OfflineMessageItem>> snapshot,
+       ) async {
+-        if (canonicalizeC2cKeys) {
+-          final canonical = _canonicalizeC2cQueue(snapshot);
+-          if (canonical != null) {
+-            await _writeSnapshot(canonical);
+-            snapshot = canonical;
+-          }
++        final canonical = _canonicalizeQueue(
++          snapshot,
++          mergeLegacyC2cKeys: canonicalizeC2cKeys,
++        );
++        if (canonical != null) {
++          await _writeSnapshot(canonical);
++          snapshot = canonical;
+         }
+         _replaceCache(snapshot);
+         return _snapshotQueue(snapshot);
+@@ -247,32 +252,28 @@
+     r'^[a-fA-F0-9]{64}(?:[a-fA-F0-9]{12})?$',
+   );
+
+-  /// Older builds used both the public key and the full Tox address as queue
+-  /// keys. Merge those buckets before the first drain can claim either one.
+-  static Map<String, List<OfflineMessageItem>>? _canonicalizeC2cQueue(
+-    Map<String, List<OfflineMessageItem>> snapshot,
+-  ) {
+-    String canonicalKey(String key) =>
+-        _c2cKeyPattern.hasMatch(key) ? key.substring(0, 64).toUpperCase() : key;
+-    final migratedKeys = {
+-      for (final key in snapshot.keys)
+-        if (canonicalKey(key) != key) canonicalKey(key),
+-    };
+-    if (migratedKeys.isEmpty) return null;
++  /// Keep only one record per durable message ID within its queue. Earlier
++  /// builds could leave a sendable duplicate behind a dispatch reservation.
++  /// Legacy public keys and full addresses can also refer to the same queue.
++  static Map<String, List<OfflineMessageItem>>? _canonicalizeQueue(
++    Map<String, List<OfflineMessageItem>> snapshot, {
++    required bool mergeLegacyC2cKeys,
++  }) {
++    var changed = false;
+     final merged = <String, List<OfflineMessageItem>>{};
+     final positions = <String, Map<String, int>>{};
+     int rank(String? control) => switch (control) {
+-      OfflineSendControl.cancelled => 3,
++      OfflineSendControl.cancelled => 4,
++      OfflineSendControl.dispatchUncertain => 3,
+       final value when !OfflineSendControl.dispatchable(value) => 2,
+       OfflineSendControl.retry => 1,
+       _ => 0,
+     };
+     for (final entry in snapshot.entries) {
+-      final key = canonicalKey(entry.key);
+-      if (!migratedKeys.contains(key)) {
+-        merged[key] = entry.value;
+-        continue;
+-      }
++      final key = mergeLegacyC2cKeys && _c2cKeyPattern.hasMatch(entry.key)
++          ? entry.key.substring(0, 64).toUpperCase()
++          : entry.key;
++      if (key != entry.key) changed = true;
+       final items = merged.putIfAbsent(key, () => []);
+       final byId = positions.putIfAbsent(key, () => {});
+       for (final item in entry.value) {
+@@ -285,12 +286,13 @@
+         if (at == null) {
+           byId[id] = items.length;
+           items.add(item);
+-        } else if (rank(item.control) > rank(items[at].control)) {
+-          items[at] = item;
++        } else {
++          changed = true;
++          if (rank(item.control) > rank(items[at].control)) items[at] = item;
+         }
+       }
+     }
+-    return merged;
++    return changed ? merged : null;
+   }
+
+   /// Add a message to the offline queue for a peer and wait until it is durable.
+@@ -367,14 +369,50 @@
    /// immediately. Completes with false (and writes nothing) when [old] is no
    /// longer queued, e.g. a drain removed it meanwhile.
    Future<bool> replaceItem(
@@ -23,36 +107,54 @@
 +  /// primary. Calling transport is safe only after both renames succeed.
 +  Future<bool> replaceItemWithRecoveryCopy(
 +      String peerId, OfflineMessageItem old, OfflineMessageItem updated) =>
-+      _replaceItem(peerId, old, updated, (snapshot) async {
-+        final file = await _getQueueFile();
-+        await _OfflineMessageQueueFileStore(file).writeRecoveryFirst(snapshot);
-+      });
++      _replaceItem(
++        peerId,
++        old,
++        updated,
++        (snapshot) async {
++          final file = await _getQueueFile();
++          await _OfflineMessageQueueFileStore(file).writeRecoveryFirst(snapshot);
++        },
++        reserveDispatch: true,
++      );
 +
 +  Future<bool> _replaceItem(
 +    String peerId,
 +    OfflineMessageItem old,
 +    OfflineMessageItem updated,
-+    Future<void> Function(Map<String, List<OfflineMessageItem>>) write,
-+  ) {
++    Future<void> Function(Map<String, List<OfflineMessageItem>>) write, {
++    bool reserveDispatch = false,
++  }) {
      return _runSerialized(() async {
        final snapshot = _snapshotQueue(_offlineQueue);
        final list = snapshot[peerId];
        final index = list?.indexOf(old) ?? -1;
        if (list == null || index < 0) return false;
-       list[index] = updated;
+-      list[index] = updated;
 -      await _writeSnapshot(snapshot);
++      final id = old.msgID;
++      if (reserveDispatch && id != null && id.isNotEmpty) {
++        if (list.any((item) =>
++            item.msgID == id && !OfflineSendControl.dispatchable(item.control))) {
++          return false;
++        }
++        list[index] = updated;
++        for (var i = list.length - 1; i >= 0; i--) {
++          if (i != index && list[i].msgID == id) list.removeAt(i);
++        }
++      } else {
++        list[index] = updated;
++      }
 +      await write(snapshot);
        _replaceCache(snapshot);
        return true;
      });
 --- a/lib/utils/_offline_message_queue_file_store.dart
 +++ b/lib/utils/_offline_message_queue_file_store.dart
-@@ -58,6 +58,19 @@
-       // The primary is already durable. A stale valid backup remains usable,
-       // and loadQueue removes a leftover backupTempFile before returning.
+@@ -60,6 +60,19 @@
      }
-+  }
-+
+   }
+
 +  /// For a dispatch reservation, a failed recovery write must leave the
 +  /// previous primary retryable. A failed primary write likewise leaves it
 +  /// authoritative on restart. If only the new backup remains readable,
@@ -64,9 +166,11 @@
 +    final content = jsonEncode(_toJson(snapshot));
 +    await _writeStringAtomically(backupFile, backupTempFile, content);
 +    await _writeStringAtomically(file, tempFile, content);
-   }
-
++  }
++
    /// Atomically replaces the primary queue with the empty queue snapshot.
+   ///
+   /// Callers treat this durable rename as the logical clear commit point. The
 --- a/lib/service/ffi_chat_service.dart
 +++ b/lib/service/ffi_chat_service.dart
 @@ -11690,6 +11690,14 @@
@@ -257,20 +361,20 @@
      // The drain trigger was an offline→online transition, but the friend
      // can flip back to offline before we reach this item. Pre-check the
      // cached online status (refreshed by the same getFriendList poll that
-@@ -13671,6 +13730,13 @@
-     }
+@@ -13672,6 +13731,13 @@
      if (_sessionClosed || _pollDisposed || _sessionEpoch != extensionEpoch) {
        throw const _OfflineDuringDrain();
-+    }
+     }
 +    if (extensionId == null && beforePlainDispatch != null) {
 +      if (!await beforePlainDispatch() ||
 +          _sessionClosed || _pollDisposed || _sessionEpoch != extensionEpoch ||
 +          _friendOnlineStatus[normalizedPeerId] == 'offline') {
 +        throw const _OfflineDuringDrain();
 +      }
-     }
++    }
      final alias = extensionId ?? _sendC2cTextByKindCheckedEx(
        normalizedPeerId, item.text, item.contentKind,
+     );
 @@ -13921,7 +13987,8 @@
          if (item.kind != 'text' ||
              item.text.isEmpty ||
