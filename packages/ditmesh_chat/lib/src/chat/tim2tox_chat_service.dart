@@ -107,10 +107,13 @@ class Tim2ToxChatService
   final ChatLogger _logger;
   final Duration _pollInterval;
 
+  @override
   late final _FriendsPart _friendsPart;
+  @override
   late final _GroupsPart _groupsPart;
   @override
   late final _ConversationsPart _conversationsPart;
+  @override
   late final _BlockingPart _blockingPart;
 
   @override
@@ -188,6 +191,7 @@ class Tim2ToxChatService
   /// something checks this before publishing: a tick or callback started on
   /// a session that has since been detached must not repopulate the lists
   /// that [_bindSession] just emptied (or write into a newer session's view).
+  @override
   bool _isCurrent(FfiChatService svc) => identical(_service, svc) && !_disposed;
 
   /// Mutation-side counterpart of [_isCurrent]: a mutation that awaited the

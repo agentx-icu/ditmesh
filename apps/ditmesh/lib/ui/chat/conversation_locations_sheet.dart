@@ -98,8 +98,9 @@ class _ConversationLocationsSheetState
       return;
     }
     final key = message.senderId.toUpperCase();
-    if (!_subjects.containsKey(key) || _service.blockedPeers.contains(key))
+    if (!_subjects.containsKey(key) || _service.blockedPeers.contains(key)) {
       return;
+    }
     final previous = _snapshots[key];
     if (message.location == null) {
       if (previous?.id == message.id) _refresh().ignore();
@@ -145,7 +146,7 @@ class _ConversationLocationsSheetState
               subjects.keys.toSet(),
               cancel: search,
             );
-        if (current())
+        if (current()) {
           setState(() {
             for (final entry in matches.entries) {
               final previous = _snapshots[entry.key];
@@ -155,6 +156,7 @@ class _ConversationLocationsSheetState
               }
             }
           });
+        }
         return;
       }
       MessageSearchCursor? cursor;

@@ -58,14 +58,14 @@ class GroupMemberLocationMapPanel extends StatelessWidget {
             ),
           ),
         ),
-        if (details case final content?) content,
+        ?details,
       ],
     );
   }
 }
 
 class LiveLocationPoint extends StatelessWidget {
-  const LiveLocationPoint({required this.sample});
+  const LiveLocationPoint({super.key, required this.sample});
 
   final ChatLiveLocationSample sample;
 
@@ -99,7 +99,7 @@ class LiveLocationPoint extends StatelessWidget {
 }
 
 class LocationViewerAudience extends StatefulWidget {
-  const LocationViewerAudience({required this.members});
+  const LocationViewerAudience({super.key, required this.members});
 
   final Map<String, String> members;
 
