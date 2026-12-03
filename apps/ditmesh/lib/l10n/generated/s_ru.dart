@@ -4294,4 +4294,37 @@ class SRu extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => 'Ожидание, пока получатель откроет страницу геопозиции.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Сначала откроются Карты Apple. Запасной вариант — OpenStreetMap.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Сначала откроется приложение карт по умолчанию. Запасной вариант — OpenStreetMap.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap откроется в вашем браузере.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Геопозиции участников на карте';
+
+  @override
+  String get chatMemberMapView => 'Карта';
+
+  @override
+  String get chatMemberListView => 'Список';
+
+  @override
+  String get chatMemberMapFit => 'Показать все геопозиции';
+
+  @override
+  String get chatMemberMapAccessibility => 'Карта геопозиций, которыми поделились участники группы';
+
+  @override
+  String get chatMemberMapEmpty => 'Никто из текущих участников группы не поделился геопозицией.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Приблизить';
+
+  @override
+  String get chatMemberMapZoomOut => 'Отдалить';
 }

@@ -1296,5 +1296,16 @@
   "chatLiveLocationGroupAudience": "La composition du groupe peut changer. Seules les personnes confirmées reçoivent cette position en direct.",
   "chatLiveLocationView": "Voir la position en direct",
   "chatLiveLocationUpdateSent": "Mise à jour de position envoyée.",
-  "chatLiveLocationWaitingForViewer": "En attente qu’un destinataire ouvre la page de position."
+  "chatLiveLocationWaitingForViewer": "En attente qu’un destinataire ouvre la page de position.",
+  "chatLocationMapsAppleProviders": "Plans d’Apple s’ouvre en premier. OpenStreetMap sert de solution de repli.",
+  "chatLocationMapsSystemProviders": "Votre application de cartographie par défaut s’ouvre en premier. OpenStreetMap sert de solution de repli.",
+  "chatLocationMapsWebProvider": "OpenStreetMap s’ouvre dans votre navigateur.",
+  "chatMemberLocationsOnMap": "Positions des membres sur la carte",
+  "chatMemberMapView": "Carte",
+  "chatMemberListView": "Liste",
+  "chatMemberMapFit": "Afficher toutes les positions",
+  "chatMemberMapAccessibility": "Carte des positions partagées par les membres du groupe",
+  "chatMemberMapEmpty": "Aucun membre actuel du groupe n’a partagé sa position.",
+  "chatMemberMapZoomIn": "Agrandir",
+  "chatMemberMapZoomOut": "Réduire"
 }

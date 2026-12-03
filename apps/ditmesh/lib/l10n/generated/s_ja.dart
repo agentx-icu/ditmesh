@@ -4240,4 +4240,37 @@ class SJa extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => '相手が位置情報画面を開くまでお待ちください。';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'まず Apple マップを開きます。開けない場合は OpenStreetMap を使用します。';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'まず既定の地図アプリを開きます。開けない場合は OpenStreetMap を使用します。';
+
+  @override
+  String get chatLocationMapsWebProvider => 'ブラウザで OpenStreetMap を開きます。';
+
+  @override
+  String get chatMemberLocationsOnMap => 'メンバーの位置を地図で表示';
+
+  @override
+  String get chatMemberMapView => '地図';
+
+  @override
+  String get chatMemberListView => '一覧';
+
+  @override
+  String get chatMemberMapFit => 'すべての位置を表示';
+
+  @override
+  String get chatMemberMapAccessibility => 'グループメンバーの共有位置を表示する地図';
+
+  @override
+  String get chatMemberMapEmpty => '現在のグループメンバーはまだ位置を共有していません。';
+
+  @override
+  String get chatMemberMapZoomIn => '拡大';
+
+  @override
+  String get chatMemberMapZoomOut => '縮小';
 }

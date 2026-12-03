@@ -1,8 +1,11 @@
 import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/ui/chat/location_message_bubble.dart';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
+import 'package:ditmesh_chat_api/testing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 ChatMessage locationMessage({
   String? text,
@@ -93,6 +96,99 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'the snapshot preview opens maps on tap and keyboard activation',
+    (tester) async {
+      final launched = <Uri>[];
+      await pump(
+        tester,
+        LocationMessageBubble(
+          message: locationMessage(),
+          launcher: (uri) async {
+            launched.add(uri);
+            return true;
+          },
+        ),
+      );
+      final confirm = find.byKey(const Key('location_bubble_confirm_maps'));
+      final disclosure = find.text(
+        lookupS(const Locale('en')).chatLocationMapsConfirm,
+      );
+
+      await tester.tap(find.text('39.90420, 116.40740'));
+      await tester.pumpAndSettle();
+      expect(disclosure, findsOneWidget);
+      expect(launched, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(launched, isEmpty);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(disclosure, findsOneWidget);
+      expect(launched, isEmpty);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(launched, hasLength(1));
+    },
+  );
+
+  testWidgets('a still-mounted bubble cannot launch an old account location', (
+    tester,
+  ) async {
+    final identity = FakeIdentityService(connectDelay: Duration.zero);
+    await identity.create(displayName: 'Old identity');
+    addTearDown(identity.dispose);
+    final launched = <Uri>[];
+
+    await pump(
+      tester,
+      Provider<IdentityService>.value(
+        value: identity,
+        child: LocationMessageBubble(
+          message: locationMessage(),
+          launcher: (uri) async {
+            launched.add(uri);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('39.90420, 116.40740'));
+    await tester.pumpAndSettle();
+    await identity.deleteIdentity();
+    await identity.create(displayName: 'New identity');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('location_bubble_confirm_maps')));
+    await tester.pumpAndSettle();
+    expect(launched, isEmpty);
+  });
+
+  testWidgets('losing group member scope cancels an open map confirmation', (
+    tester,
+  ) async {
+    var current = true;
+    final launched = <Uri>[];
+    await pump(
+      tester,
+      LocationMessageBubble(
+        message: locationMessage(),
+        isCurrent: () => current,
+        launcher: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const Key('location_bubble_open_maps')));
+    await tester.pumpAndSettle();
+    current = false;
+    await tester.tap(find.byKey(const Key('location_bubble_confirm_maps')));
+    await tester.pumpAndSettle();
+    expect(launched, isEmpty);
+  });
 
   testWidgets('malformed position has no map/copy actions or raw payload', (
     tester,

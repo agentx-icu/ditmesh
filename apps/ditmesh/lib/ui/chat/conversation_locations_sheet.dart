@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../../i18n/chat_error_messages.dart';
 import '../../i18n/l10n_extension.dart';
 import '../../nearby/chat_location_controller.dart';
+import 'conversation_location_widgets.dart';
 import 'conversation_target.dart';
 import 'live_location_actions.dart';
 import 'local_message_sends.dart';
 import 'location_message_bubble.dart';
+import 'member_location_map.dart';
 
 /// Only reads the current conversation. Position history never consults the
 /// device's location provider.
@@ -43,6 +45,8 @@ class _ConversationLocationsSheetState
   Object? _viewKey;
   bool _hadLive = false;
   int? _membershipRevision;
+  bool _showMap = true;
+  String? _selectedMember;
 
   ChatService get _service => widget.service;
   ConversationTarget get _target => widget.target;
@@ -212,7 +216,7 @@ class _ConversationLocationsSheetState
       if (!_current || !mounted) return;
       final choice = await showDialog<Set<String>>(
         context: context,
-        builder: (_) => _LocationViewerAudience(members: members),
+        builder: (_) => LocationViewerAudience(members: members),
       );
       if (choice == null) return;
       selected = choice;
@@ -255,7 +259,10 @@ class _ConversationLocationsSheetState
     final live =
         _live?.locations(_viewKey) ?? const <String, ChatLiveLocationSample>{};
     final supported = _current && _live?.roomFor(_target) != null;
-    final entries = _subjects.entries.toList(growable: false);
+    final blocked = _service.blockedPeers;
+    final entries = _subjects.entries
+        .where((entry) => !blocked.contains(entry.key))
+        .toList(growable: false);
     final commonNames = <String, int>{};
     if (_isGroup) {
       for (final entry in entries) {
@@ -266,6 +273,13 @@ class _ConversationLocationsSheetState
         );
       }
     }
+    final onMap = _isGroup && _showMap;
+    final points = onMap
+        ? _mapPoints(entries, live, commonNames)
+        : const <MemberMapPoint>[];
+    final selected = points
+        .where((point) => point.id == _selectedMember)
+        .firstOrNull;
     return SafeArea(
       child: FractionallySizedBox(
         heightFactor: 0.82,
@@ -274,7 +288,7 @@ class _ConversationLocationsSheetState
           child: !_current
               ? const SizedBox.shrink()
               : ListView.builder(
-                  itemCount: entries.length + 1,
+                  itemCount: onMap ? 2 : entries.length + 1,
                   itemBuilder: (context, index) => index == 0
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,6 +299,30 @@ class _ConversationLocationsSheetState
                                   : s.chatLocationLabel,
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
+                            if (_isGroup)
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  ChoiceChip(
+                                    key: const Key(
+                                      'chat-member-location-map-view',
+                                    ),
+                                    label: Text(s.chatMemberMapView),
+                                    selected: onMap,
+                                    onSelected: (_) =>
+                                        setState(() => _showMap = true),
+                                  ),
+                                  ChoiceChip(
+                                    key: const Key(
+                                      'chat-member-location-list-view',
+                                    ),
+                                    label: Text(s.chatMemberListView),
+                                    selected: !onMap,
+                                    onSelected: (_) =>
+                                        setState(() => _showMap = false),
+                                  ),
+                                ],
+                              ),
                             if (_loading) const LinearProgressIndicator(),
                             if (_error case final error?)
                               Text(describeChatError(s, error)),
@@ -301,15 +339,90 @@ class _ConversationLocationsSheetState
                               ),
                             ] else if (_isGroup)
                               Text(s.chatLiveLocationUnsupported),
-                            if (entries.isEmpty && !_loading && _error == null)
+                            if (!onMap &&
+                                entries.isEmpty &&
+                                !_loading &&
+                                _error == null)
                               Text(s.chatLocationNotShared),
                           ],
+                        )
+                      : onMap
+                      ? GroupMemberLocationMapPanel(
+                          points: points,
+                          selectedId: selected?.id,
+                          loading: _loading,
+                          showEmpty: _error == null,
+                          onSelected: (point) =>
+                              setState(() => _selectedMember = point.id),
+                          details: selected == null
+                              ? null
+                              : _mapDetails(context, selected, live),
                         )
                       : _entry(context, entries[index - 1], live, commonNames),
                 ),
         ),
       ),
     );
+  }
+
+  List<MemberMapPoint> _mapPoints(
+    List<MapEntry<String, String>> entries,
+    Map<String, ChatLiveLocationSample> live,
+    Map<String, int> commonNames,
+  ) {
+    final points = <MemberMapPoint>[];
+    for (final subject in entries) {
+      final sample = live[subject.key.toLowerCase()];
+      final snapshot = _snapshots[subject.key]?.location;
+      final lat = sample?.fix.latitude ?? snapshot?.latitude;
+      final lon = sample?.fix.longitude ?? snapshot?.longitude;
+      if (lat == null || lon == null) continue;
+      points.add(
+        MemberMapPoint(
+          id: subject.key,
+          label: _memberName(subject, commonNames),
+          latitude: lat,
+          longitude: lon,
+          live: sample != null,
+        ),
+      );
+    }
+    return points;
+  }
+
+  Widget _mapDetails(
+    BuildContext context,
+    MemberMapPoint selected,
+    Map<String, ChatLiveLocationSample> live,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(selected.label, style: Theme.of(context).textTheme.titleMedium),
+      if (live[selected.id.toLowerCase()] case final sample?)
+        LiveLocationPoint(sample: sample)
+      else if (_snapshots[selected.id] case final message?)
+        _snapshotBubble(selected.id, message),
+    ],
+  );
+
+  Widget _snapshotBubble(String key, ChatMessage message) =>
+      LocationMessageBubble(
+        message: message,
+        isCurrent: () =>
+            _current &&
+            _subjects.containsKey(key) &&
+            !_service.blockedPeers.contains(key) &&
+            _snapshots[key]?.id == message.id,
+      );
+
+  static String _memberName(
+    MapEntry<String, String> subject,
+    Map<String, int> commonNames,
+  ) {
+    final key = subject.key.toLowerCase();
+    return (commonNames[subject.value] ?? 0) > 1 && key.length > 8
+        ? '${subject.value} · …${key.substring(key.length - 8)}'
+        : subject.value;
   }
 
   Widget _entry(
@@ -321,105 +434,19 @@ class _ConversationLocationsSheetState
     final s = context.s;
     final key = subject.key.toLowerCase();
     final sample = live[key];
-    final name = (commonNames[subject.value] ?? 0) > 1 && key.length > 8
-        ? '${subject.value} · …${key.substring(key.length - 8)}'
-        : subject.value;
+    final name = _memberName(subject, commonNames);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_isGroup)
           Text(name, style: Theme.of(context).textTheme.titleMedium),
-        if (sample != null) _LiveLocationPoint(sample: sample),
+        if (sample != null) LiveLocationPoint(sample: sample),
         if (_snapshots[subject.key] case final message?)
-          LocationMessageBubble(message: message)
+          _snapshotBubble(subject.key, message)
         else if (sample == null && !_loading && _error == null)
           Text(s.chatLocationNotShared),
         const SizedBox(height: 8),
       ],
     );
   }
-}
-
-class _LiveLocationPoint extends StatelessWidget {
-  const _LiveLocationPoint({required this.sample});
-
-  final ChatLiveLocationSample sample;
-
-  @override
-  Widget build(BuildContext context) {
-    final local = sample.receivedAt.toLocal();
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(local),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
-    final fix = sample.fix;
-    final decimals = sample.precise ? 5 : 2;
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.location_searching),
-        title: Text(context.s.chatLiveLocationReceived(time)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${fix.latitude.toStringAsFixed(decimals)}, ${fix.longitude.toStringAsFixed(decimals)}',
-            ),
-            if (!sample.precise) Text(context.s.chatLiveLocationApproximate),
-            if (fix.accuracyMeters case final accuracy?)
-              Text(context.s.chatLocationAccuracy(accuracy.ceil())),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LocationViewerAudience extends StatefulWidget {
-  const _LocationViewerAudience({required this.members});
-
-  final Map<String, String> members;
-
-  @override
-  State<_LocationViewerAudience> createState() =>
-      _LocationViewerAudienceState();
-}
-
-class _LocationViewerAudienceState extends State<_LocationViewerAudience> {
-  late final Set<String> _selected = widget.members.length <= 32
-      ? widget.members.keys.toSet()
-      : {};
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(context.s.chatMemberLocations),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(context.s.chatLiveLocationAudienceLimit),
-        LiveLocationAudience(
-          members: widget.members,
-          selected: _selected,
-          onChange: (key, value) => setState(() {
-            if (value) {
-              _selected.add(key);
-            } else {
-              _selected.remove(key);
-            }
-          }),
-        ),
-      ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.s.actionCancel),
-      ),
-      FilledButton(
-        onPressed: _selected.isEmpty
-            ? null
-            : () => Navigator.pop(context, Set<String>.of(_selected)),
-        child: Text(context.s.chatLiveLocationView),
-      ),
-    ],
-  );
 }

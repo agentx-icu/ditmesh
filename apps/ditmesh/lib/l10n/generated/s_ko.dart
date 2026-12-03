@@ -4240,4 +4240,37 @@ class SKo extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => '받는 사람이 위치 페이지를 열 때까지 기다리는 중입니다.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Apple 지도에서 먼저 엽니다. 열 수 없으면 OpenStreetMap을 사용합니다.';
+
+  @override
+  String get chatLocationMapsSystemProviders => '기본 지도 앱에서 먼저 엽니다. 열 수 없으면 OpenStreetMap을 사용합니다.';
+
+  @override
+  String get chatLocationMapsWebProvider => '브라우저에서 OpenStreetMap을 엽니다.';
+
+  @override
+  String get chatMemberLocationsOnMap => '지도에서 구성원 위치 보기';
+
+  @override
+  String get chatMemberMapView => '지도';
+
+  @override
+  String get chatMemberListView => '목록';
+
+  @override
+  String get chatMemberMapFit => '모든 위치 표시';
+
+  @override
+  String get chatMemberMapAccessibility => '그룹 구성원이 공유한 위치 지도';
+
+  @override
+  String get chatMemberMapEmpty => '현재 그룹 구성원 중 위치를 공유한 사람이 없습니다.';
+
+  @override
+  String get chatMemberMapZoomIn => '확대';
+
+  @override
+  String get chatMemberMapZoomOut => '축소';
 }

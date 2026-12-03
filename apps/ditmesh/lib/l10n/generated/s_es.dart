@@ -4264,4 +4264,37 @@ class SEs extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => 'Esperando que un destinatario abra la página de ubicación.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Se abrirá primero Mapas de Apple. OpenStreetMap es la alternativa.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Se abrirá primero tu aplicación de mapas predeterminada. OpenStreetMap es la alternativa.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap se abrirá en tu navegador.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Ubicación de los miembros en el mapa';
+
+  @override
+  String get chatMemberMapView => 'Mapa';
+
+  @override
+  String get chatMemberListView => 'Lista';
+
+  @override
+  String get chatMemberMapFit => 'Ajustar todas las ubicaciones';
+
+  @override
+  String get chatMemberMapAccessibility => 'Mapa de ubicaciones compartidas por miembros del grupo';
+
+  @override
+  String get chatMemberMapEmpty => 'Ningún miembro actual del grupo ha compartido su ubicación.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Acercar';
+
+  @override
+  String get chatMemberMapZoomOut => 'Alejar';
 }

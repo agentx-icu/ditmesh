@@ -4276,4 +4276,37 @@ class SEn extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => 'Waiting for a recipient to open the location page.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Apple Maps will open first. OpenStreetMap is the backup.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Your default map app will open first. OpenStreetMap is the backup.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap will open in your browser.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Member locations on map';
+
+  @override
+  String get chatMemberMapView => 'Map';
+
+  @override
+  String get chatMemberListView => 'List';
+
+  @override
+  String get chatMemberMapFit => 'Fit all positions';
+
+  @override
+  String get chatMemberMapAccessibility => 'Map of shared group member positions';
+
+  @override
+  String get chatMemberMapEmpty => 'No current group members have shared a position.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Zoom in';
+
+  @override
+  String get chatMemberMapZoomOut => 'Zoom out';
 }

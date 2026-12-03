@@ -5798,5 +5798,49 @@
   "chatLiveLocationWaitingForViewer": "Waiting for a recipient to open the location page.",
   "@chatLiveLocationWaitingForViewer": {
     "description": "Shown on a share that has not yet been opened by a recipient."
+  },
+  "chatLocationMapsAppleProviders": "Apple Maps will open first. OpenStreetMap is the backup.",
+  "@chatLocationMapsAppleProviders": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatLocationMapsSystemProviders": "Your default map app will open first. OpenStreetMap is the backup.",
+  "@chatLocationMapsSystemProviders": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatLocationMapsWebProvider": "OpenStreetMap will open in your browser.",
+  "@chatLocationMapsWebProvider": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberLocationsOnMap": "Member locations on map",
+  "@chatMemberLocationsOnMap": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapView": "Map",
+  "@chatMemberMapView": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberListView": "List",
+  "@chatMemberListView": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapFit": "Fit all positions",
+  "@chatMemberMapFit": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapAccessibility": "Map of shared group member positions",
+  "@chatMemberMapAccessibility": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapEmpty": "No current group members have shared a position.",
+  "@chatMemberMapEmpty": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapZoomIn": "Zoom in",
+  "chatMemberMapZoomOut": "Zoom out",
+  "@chatMemberMapZoomIn": {
+    "description": "Accessibility label for a group locations map zoom control."
+  },
+  "@chatMemberMapZoomOut": {
+    "description": "Accessibility label for a group locations map zoom control."
   }
 }

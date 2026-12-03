@@ -1296,5 +1296,16 @@
   "chatLiveLocationGroupAudience": "グループのメンバーは変わることがあります。確認した相手だけが現在地の更新を受け取れます。",
   "chatLiveLocationView": "現在地の共有を見る",
   "chatLiveLocationUpdateSent": "現在地の更新を送信しました。",
-  "chatLiveLocationWaitingForViewer": "相手が位置情報画面を開くまでお待ちください。"
+  "chatLiveLocationWaitingForViewer": "相手が位置情報画面を開くまでお待ちください。",
+  "chatLocationMapsAppleProviders": "まず Apple マップを開きます。開けない場合は OpenStreetMap を使用します。",
+  "chatLocationMapsSystemProviders": "まず既定の地図アプリを開きます。開けない場合は OpenStreetMap を使用します。",
+  "chatLocationMapsWebProvider": "ブラウザで OpenStreetMap を開きます。",
+  "chatMemberLocationsOnMap": "メンバーの位置を地図で表示",
+  "chatMemberMapView": "地図",
+  "chatMemberListView": "一覧",
+  "chatMemberMapFit": "すべての位置を表示",
+  "chatMemberMapAccessibility": "グループメンバーの共有位置を表示する地図",
+  "chatMemberMapEmpty": "現在のグループメンバーはまだ位置を共有していません。",
+  "chatMemberMapZoomIn": "拡大",
+  "chatMemberMapZoomOut": "縮小"
 }

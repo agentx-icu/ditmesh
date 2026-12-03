@@ -7891,6 +7891,72 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Waiting for a recipient to open the location page.'**
   String get chatLiveLocationWaitingForViewer;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple Maps will open first. OpenStreetMap is the backup.'**
+  String get chatLocationMapsAppleProviders;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'Your default map app will open first. OpenStreetMap is the backup.'**
+  String get chatLocationMapsSystemProviders;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenStreetMap will open in your browser.'**
+  String get chatLocationMapsWebProvider;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'Member locations on map'**
+  String get chatMemberLocationsOnMap;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get chatMemberMapView;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get chatMemberListView;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit all positions'**
+  String get chatMemberMapFit;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'Map of shared group member positions'**
+  String get chatMemberMapAccessibility;
+
+  /// Location map action, map provider, or group member map description.
+  ///
+  /// In en, this message translates to:
+  /// **'No current group members have shared a position.'**
+  String get chatMemberMapEmpty;
+
+  /// Accessibility label for a group locations map zoom control.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get chatMemberMapZoomIn;
+
+  /// Accessibility label for a group locations map zoom control.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get chatMemberMapZoomOut;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

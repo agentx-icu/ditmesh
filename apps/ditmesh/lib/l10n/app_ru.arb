@@ -1296,5 +1296,16 @@
   "chatLiveLocationGroupAudience": "Состав группы может измениться. Текущую геопозицию получат только подтверждённые вами люди.",
   "chatLiveLocationView": "Посмотреть текущую геопозицию",
   "chatLiveLocationUpdateSent": "Геопозиция отправлена.",
-  "chatLiveLocationWaitingForViewer": "Ожидание, пока получатель откроет страницу геопозиции."
+  "chatLiveLocationWaitingForViewer": "Ожидание, пока получатель откроет страницу геопозиции.",
+  "chatLocationMapsAppleProviders": "Сначала откроются Карты Apple. Запасной вариант — OpenStreetMap.",
+  "chatLocationMapsSystemProviders": "Сначала откроется приложение карт по умолчанию. Запасной вариант — OpenStreetMap.",
+  "chatLocationMapsWebProvider": "OpenStreetMap откроется в вашем браузере.",
+  "chatMemberLocationsOnMap": "Геопозиции участников на карте",
+  "chatMemberMapView": "Карта",
+  "chatMemberListView": "Список",
+  "chatMemberMapFit": "Показать все геопозиции",
+  "chatMemberMapAccessibility": "Карта геопозиций, которыми поделились участники группы",
+  "chatMemberMapEmpty": "Никто из текущих участников группы не поделился геопозицией.",
+  "chatMemberMapZoomIn": "Приблизить",
+  "chatMemberMapZoomOut": "Отдалить"
 }

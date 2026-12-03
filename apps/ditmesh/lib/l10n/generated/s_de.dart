@@ -4270,4 +4270,37 @@ class SDe extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => 'Warten, bis ein Empfänger die Standortseite öffnet.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Apple Karten wird zuerst geöffnet. OpenStreetMap dient als Alternative.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Ihre Standard-Karten-App wird zuerst geöffnet. OpenStreetMap dient als Alternative.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap wird in Ihrem Browser geöffnet.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Mitgliederstandorte auf der Karte';
+
+  @override
+  String get chatMemberMapView => 'Karte';
+
+  @override
+  String get chatMemberListView => 'Liste';
+
+  @override
+  String get chatMemberMapFit => 'Alle Standorte anzeigen';
+
+  @override
+  String get chatMemberMapAccessibility => 'Karte der geteilten Mitgliederstandorte';
+
+  @override
+  String get chatMemberMapEmpty => 'Kein aktuelles Gruppenmitglied hat einen Standort geteilt.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Vergrößern';
+
+  @override
+  String get chatMemberMapZoomOut => 'Verkleinern';
 }

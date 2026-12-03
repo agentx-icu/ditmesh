@@ -260,9 +260,11 @@ class ConversationActions extends StatelessWidget {
                 child: ListTile(
                   key: const Key('chat-view-location'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.location_on_outlined),
+                  leading: Icon(
+                    isGroup ? Icons.map_outlined : Icons.location_on_outlined,
+                  ),
                   title: Text(
-                    isGroup ? s.chatMemberLocations : s.chatViewLocation,
+                    isGroup ? s.chatMemberLocationsOnMap : s.chatViewLocation,
                   ),
                 ),
               ),

@@ -4264,4 +4264,37 @@ class SFr extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => 'En attente qu’un destinataire ouvre la page de position.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Plans d’Apple s’ouvre en premier. OpenStreetMap sert de solution de repli.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Votre application de cartographie par défaut s’ouvre en premier. OpenStreetMap sert de solution de repli.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap s’ouvre dans votre navigateur.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Positions des membres sur la carte';
+
+  @override
+  String get chatMemberMapView => 'Carte';
+
+  @override
+  String get chatMemberListView => 'Liste';
+
+  @override
+  String get chatMemberMapFit => 'Afficher toutes les positions';
+
+  @override
+  String get chatMemberMapAccessibility => 'Carte des positions partagées par les membres du groupe';
+
+  @override
+  String get chatMemberMapEmpty => 'Aucun membre actuel du groupe n’a partagé sa position.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Agrandir';
+
+  @override
+  String get chatMemberMapZoomOut => 'Réduire';
 }

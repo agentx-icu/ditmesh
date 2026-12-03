@@ -1296,5 +1296,16 @@
   "chatLiveLocationGroupAudience": "Die Gruppenmitglieder können sich ändern. Nur die bestätigten Personen erhalten diesen Live-Standort.",
   "chatLiveLocationView": "Live-Standort ansehen",
   "chatLiveLocationUpdateSent": "Standortaktualisierung gesendet.",
-  "chatLiveLocationWaitingForViewer": "Warten, bis ein Empfänger die Standortseite öffnet."
+  "chatLiveLocationWaitingForViewer": "Warten, bis ein Empfänger die Standortseite öffnet.",
+  "chatLocationMapsAppleProviders": "Apple Karten wird zuerst geöffnet. OpenStreetMap dient als Alternative.",
+  "chatLocationMapsSystemProviders": "Ihre Standard-Karten-App wird zuerst geöffnet. OpenStreetMap dient als Alternative.",
+  "chatLocationMapsWebProvider": "OpenStreetMap wird in Ihrem Browser geöffnet.",
+  "chatMemberLocationsOnMap": "Mitgliederstandorte auf der Karte",
+  "chatMemberMapView": "Karte",
+  "chatMemberListView": "Liste",
+  "chatMemberMapFit": "Alle Standorte anzeigen",
+  "chatMemberMapAccessibility": "Karte der geteilten Mitgliederstandorte",
+  "chatMemberMapEmpty": "Kein aktuelles Gruppenmitglied hat einen Standort geteilt.",
+  "chatMemberMapZoomIn": "Vergrößern",
+  "chatMemberMapZoomOut": "Verkleinern"
 }

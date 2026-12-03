@@ -4264,4 +4264,37 @@ class SPt extends S {
 
   @override
   String get chatLiveLocationWaitingForViewer => 'A aguardar que um destinatário abra a página de localização.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Primeiro serão abertos os Mapas da Apple. Em alternativa, será usado o OpenStreetMap.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Primeiro será aberta a aplicação de mapas predefinida. Em alternativa, será usado o OpenStreetMap.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'O OpenStreetMap será aberto no navegador.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Localização dos membros no mapa';
+
+  @override
+  String get chatMemberMapView => 'Mapa';
+
+  @override
+  String get chatMemberListView => 'Lista';
+
+  @override
+  String get chatMemberMapFit => 'Mostrar todas as localizações';
+
+  @override
+  String get chatMemberMapAccessibility => 'Mapa das localizações partilhadas pelos membros do grupo';
+
+  @override
+  String get chatMemberMapEmpty => 'Nenhum membro atual do grupo partilhou uma localização.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Ampliar';
+
+  @override
+  String get chatMemberMapZoomOut => 'Reduzir';
 }

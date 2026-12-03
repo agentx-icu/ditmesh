@@ -84,4 +84,5 @@ flutter:
     - assets/legal/
     - assets/tray/
     - assets/notification_icon.png
+    - assets/member_location_map_data.json
     - icon/app_icon_1024.png

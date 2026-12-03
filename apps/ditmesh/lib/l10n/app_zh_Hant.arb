@@ -1296,5 +1296,16 @@
   "chatLiveLocationGroupAudience": "群組成員可能變更，只有這次確認的成員可以收到即時位置。",
   "chatLiveLocationView": "查看即時位置",
   "chatLiveLocationUpdateSent": "已傳送位置更新。",
-  "chatLiveLocationWaitingForViewer": "等待接收者開啟位置頁面。"
+  "chatLiveLocationWaitingForViewer": "等待接收者開啟位置頁面。",
+  "chatLocationMapsAppleProviders": "先開啟 Apple 地圖，也可以改用 OpenStreetMap。",
+  "chatLocationMapsSystemProviders": "先開啟預設地圖應用程式，也可以改用 OpenStreetMap。",
+  "chatLocationMapsWebProvider": "將在瀏覽器中開啟 OpenStreetMap。",
+  "chatMemberLocationsOnMap": "在地圖上查看群組成員位置",
+  "chatMemberMapView": "地圖",
+  "chatMemberListView": "列表",
+  "chatMemberMapFit": "顯示所有位置",
+  "chatMemberMapAccessibility": "群組成員分享的位置地圖",
+  "chatMemberMapEmpty": "目前的群組成員尚未分享位置。",
+  "chatMemberMapZoomIn": "放大地圖",
+  "chatMemberMapZoomOut": "縮小地圖"
 }

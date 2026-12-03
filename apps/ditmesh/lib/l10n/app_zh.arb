@@ -1309,5 +1309,16 @@
   "chatLiveLocationGroupAudience": "群成员可能变化，只有本次确认的成员可以收到实时位置。",
   "chatLiveLocationView": "查看实时位置",
   "chatLiveLocationUpdateSent": "已发送位置更新。",
-  "chatLiveLocationWaitingForViewer": "等待接收人打开位置页。"
+  "chatLiveLocationWaitingForViewer": "等待接收人打开位置页。",
+  "chatLocationMapsAppleProviders": "先打开 Apple 地图，也可以回退到 OpenStreetMap。",
+  "chatLocationMapsSystemProviders": "先打开默认地图应用，也可以回退到 OpenStreetMap。",
+  "chatLocationMapsWebProvider": "将在浏览器中打开 OpenStreetMap。",
+  "chatMemberLocationsOnMap": "在地图上查看群成员位置",
+  "chatMemberMapView": "地图",
+  "chatMemberListView": "列表",
+  "chatMemberMapFit": "显示所有位置",
+  "chatMemberMapAccessibility": "群成员分享的位置地图",
+  "chatMemberMapEmpty": "当前群成员尚未分享位置。",
+  "chatMemberMapZoomIn": "放大地图",
+  "chatMemberMapZoomOut": "缩小地图"
 }
