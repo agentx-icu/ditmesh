@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'nearby_controller_test.dart' show DeviceLocation;
+import 'test_live_location_gateway.dart';
 
 const peer = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const target = ConversationTarget(
@@ -19,99 +20,13 @@ const target = ConversationTarget(
   kind: ConversationKind.c2c,
 );
 
-final class _LocationGateway implements ChatLiveLocationProvider {
-  final sessions = <_LocationSession>[];
-
-  @override
-  ChatLiveLocationSession createLiveLocation({
-    required Future<ChatLiveLocationFix?> Function() locate,
-    required Future<bool> Function() canLocate,
-  }) {
-    final session = _LocationSession(locate, canLocate);
-    sessions.add(session);
-    return session;
-  }
-}
-
-final class _LocationSession implements ChatLiveLocationSession {
-  _LocationSession(this.locate, this.canLocate);
-  final Future<ChatLiveLocationFix?> Function() locate;
-  final Future<bool> Function() canLocate;
-  final _changes = StreamController<void>.broadcast();
-
-  @override
-  Stream<void> get changes => _changes.stream;
-
-  @override
-  ChatLiveLocationShare? sharing;
-  ChatLiveLocationRoom? view;
-  bool disposed = false;
-  @override
-  int membershipRevision = 0;
-
-  @override
-  bool get hasViewers => false;
-  @override
-  DateTime? get lastSentAt => null;
-  @override
-  Duration? get remaining => sharing?.duration;
-  @override
-  Map<String, ChatLiveLocationSample> locations = {};
-
-  @override
-  ChatLiveLocationRoom? roomFor(String conversationId) =>
-      conversationId == target.id ? (id: peer, group: false) : null;
-  @override
-  Set<String> eligiblePeers(ChatLiveLocationRoom room) => {peer};
-
-  @override
-  void startShare(
-    ChatLiveLocationRoom room, {
-    required Set<String> audience,
-    required Duration duration,
-    required bool precise,
-  }) {
-    sharing = (
-      room: room,
-      duration: duration,
-      startedAt: DateTime.now(),
-      audience: audience,
-      precise: precise,
-    );
-  }
-
-  @override
-  void stopShare() => sharing = null;
-
-  @override
-  void openView(ChatLiveLocationRoom room, {required Set<String> peers}) {
-    view = room;
-  }
-
-  @override
-  void revokePeer(ChatLiveLocationRoom room, String key) =>
-      locations.remove(key);
-
-  @override
-  void closeView() {
-    view = null;
-    locations.clear();
-  }
-
-  @override
-  void dispose() {
-    disposed = true;
-    unawaited(_changes.close());
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late FakeIdentityService identity;
   late FakeChatService chat;
   late DeviceLocation device;
   late NearbyController nearby;
-  late _LocationGateway gateway;
+  late TestLocationGateway gateway;
   late ChatLocationController live;
 
   setUp(() async {
@@ -126,7 +41,10 @@ void main() {
       store: InMemoryKeyValueStore(),
       location: device,
     );
-    gateway = _LocationGateway();
+    gateway = TestLocationGateway(
+      roomFor: (id) => id == target.id ? (id: peer, group: false) : null,
+      eligiblePeers: (_) => {peer},
+    );
     live = ChatLocationController(
       chat: chat,
       identity: identity,
