@@ -237,7 +237,7 @@ void main() {
               Geolocator.checkPermission,
               const Duration(seconds: 10),
             )).name;
-            if (permission == LocationPermissionState.granted) {
+            if (permission.canRead) {
               fix = await stage(
                 'source.currentFix',
                 () => source.currentFix(timeout: const Duration(seconds: 20)),
@@ -265,7 +265,7 @@ void main() {
                 await singlePositionControl();
               }
             }
-            report['outcome'] = permission != LocationPermissionState.granted
+            report['outcome'] = !permission.canRead
                 ? 'permissionOrServiceBlocked'
                 : fix == null
                 ? 'positionUnavailable'
@@ -295,8 +295,8 @@ void main() {
         expect(report['streamSubscriptionCancelled'], isTrue);
       } else {
         expect(
-          permission,
-          LocationPermissionState.granted,
+          permission.canRead,
+          isTrue,
           reason:
               'Real OS permission/service must allow location; see redacted evidence.',
         );

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:ditmesh/i18n/key_value_store.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/nearby/chat_location_controller.dart';
+import 'package:ditmesh/nearby/location_source.dart';
 import 'package:ditmesh/nearby/nearby_controller.dart';
 import 'package:ditmesh/ui/chat/conversation_location_actions.dart';
 import 'package:ditmesh/ui/chat/conversation_target.dart';
@@ -14,6 +17,48 @@ import 'package:provider/provider.dart';
 
 import 'nearby_controller_test.dart' show DeviceLocation;
 import 'test_live_location_gateway.dart';
+
+class _RosterService implements ChatService {
+  _RosterService(this.chat, this.roster);
+
+  final FakeChatService chat;
+  final Future<List<GroupMember>>? Function() roster;
+
+  @override
+  bool get hasSession => chat.hasSession;
+  @override
+  Stream<bool> get sessionChanges => chat.sessionChanges;
+  @override
+  Set<String> get blockedPeers => chat.blockedPeers;
+  @override
+  Stream<Set<String>> get blockedPeerChanges => chat.blockedPeerChanges;
+  @override
+  Stream<ChatMessage> get messageEvents => chat.messageEvents;
+  @override
+  Stream<List<Group>> get groupChanges => chat.groupChanges;
+
+  @override
+  Future<List<GroupMember>> groupMembers(String groupId) =>
+      roster() ?? chat.groupMembers(groupId);
+
+  @override
+  Future<MessageSearchPage> searchMessages(
+    String id,
+    MessageSearchQuery query, {
+    MessageSearchCursor? cursor,
+    int limit = 20,
+    MessageSearchCancel? cancel,
+  }) => chat.searchMessages(
+    id,
+    query,
+    cursor: cursor,
+    limit: limit,
+    cancel: cancel,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late FakeIdentityService identity;
@@ -42,6 +87,7 @@ void main() {
     WidgetTester tester, {
     ConversationTarget opened = target,
     TestLocationGateway? gateway,
+    Future<List<GroupMember>>? Function()? roster,
   }) async {
     identity = FakeIdentityService(connectDelay: Duration.zero);
     await identity.create(displayName: 'Alice');
@@ -56,6 +102,7 @@ void main() {
       ],
     );
     await identity.connect();
+    final viewService = roster == null ? chat : _RosterService(chat, roster);
     location = DeviceLocation();
     controller = NearbyController(
       identity: identity,
@@ -106,7 +153,7 @@ void main() {
                   TextButton(
                     onPressed: () => ConversationLocationActions.view(
                       context,
-                      service: chat,
+                      service: viewService,
                       target: opened,
                     ),
                     child: const Text('view'),
@@ -164,6 +211,36 @@ void main() {
       find.text(lookupS(const Locale('en')).chatLocationSent),
       findsNothing,
     );
+  });
+
+  testWidgets('a late fix cannot show a preview over a different page', (
+    tester,
+  ) async {
+    await pump(tester);
+    location.pending = Completer<LocationFix?>();
+    await tester.tap(find.text('share'));
+    await tester.pump();
+    final navigator = Navigator.of(tester.element(find.text('share')));
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Different page')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    location.pending!.complete(
+      LocationFix(
+        latitude: 39.9,
+        longitude: 116.4,
+        accuracyM: 20,
+        at: DateTime.now(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Different page'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(await chat.loadHistory(target.id), isEmpty);
   });
 
   testWidgets('disabling location while confirming prevents disclosure', (
@@ -323,4 +400,110 @@ void main() {
       expect(location.reads, 0);
     },
   );
+
+  testWidgets('an unavailable watch does not show a waiting status', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      gateway: TestLocationGateway(
+        roomFor: (id) =>
+            id == target.id ? (id: peer.toLowerCase(), group: false) : null,
+        eligiblePeers: (_) => {},
+      ),
+    );
+    await tester.tap(find.text('view'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(lookupS(const Locale('en')).chatLiveLocationWaiting),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a covered location sheet stops watching until asked again', (
+    tester,
+  ) async {
+    final gateway = TestLocationGateway(
+      roomFor: (id) =>
+          id == target.id ? (id: peer.toLowerCase(), group: false) : null,
+      eligiblePeers: (_) => {peer.toLowerCase()},
+    );
+    await pump(tester, gateway: gateway);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    await tester.tap(find.text('view'));
+    await tester.pumpAndSettle();
+    final session = gateway.sessions.single;
+    expect(session.isViewing, isTrue);
+
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              const Scaffold(body: Text('Notification destination')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(session.isViewing, isFalse);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(session.isViewing, isFalse);
+
+    await tester.tap(
+      find.text(lookupS(const Locale('en')).chatLiveLocationView),
+    );
+    await tester.pumpAndSettle();
+    expect(session.isViewing, isTrue);
+  });
+
+  testWidgets('a roster read cannot restart a view after leaving the sheet', (
+    tester,
+  ) async {
+    Future<List<GroupMember>>? delayedRoster;
+    final gateway = TestLocationGateway(
+      roomFor: (id) =>
+          id == groupTarget.id ? (id: peer.toLowerCase(), group: true) : null,
+      eligiblePeers: (_) => {member.toLowerCase()},
+    );
+    await pump(
+      tester,
+      opened: groupTarget,
+      gateway: gateway,
+      roster: () => delayedRoster,
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    await tester.tap(find.text('view'));
+    await tester.pumpAndSettle();
+    final session = gateway.sessions.single;
+    final view = find.text(lookupS(const Locale('en')).chatLiveLocationView);
+    final roster = Completer<List<GroupMember>>();
+    delayedRoster = roster.future;
+    await tester.tap(view);
+    await tester.pump();
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              const Scaffold(body: Text('Notification destination')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    roster.complete(const [
+      GroupMember(publicKey: member, displayName: 'Group member'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(session.isViewing, isFalse);
+
+    delayedRoster = null;
+    await tester.tap(view);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'View live location'));
+    await tester.pumpAndSettle();
+    expect(session.isViewing, isTrue);
+  });
 }

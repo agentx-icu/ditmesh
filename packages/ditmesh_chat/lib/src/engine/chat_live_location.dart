@@ -43,16 +43,22 @@ final class Tim2ToxLiveLocationSession implements ChatLiveLocationSession {
       _membershipRevision++;
       final target = event.target;
       if (target == null) {
-        _controller.stopShare();
-        _controller.closeView();
+        stopShare();
+        closeView();
       } else if (event.peer case final peer?) {
-        _controller.revokePeer(target, peer);
+        revokePeer((id: target.id.toLowerCase(), group: target.group), peer);
       } else {
         _controller.revokeTarget(target);
+        if (_view case final view? when _target(view.room) == target) {
+          _view = null;
+        }
       }
       _changes.add(null);
     });
-    _updates = _controller.changes.listen(_changes.add);
+    _updates = _controller.changes.listen((_) {
+      if (!_service.liveLocation.available) _view = null;
+      _changes.add(null);
+    });
   }
 
   final FfiChatService _service;
@@ -66,6 +72,7 @@ final class Tim2ToxLiveLocationSession implements ChatLiveLocationSession {
   late final StreamSubscription<Object?> _revocations;
   late final StreamSubscription<void> _updates;
   final _changes = StreamController<void>.broadcast();
+  ({ChatLiveLocationRoom room, Set<String> peers})? _view;
   int _membershipRevision = 0;
 
   static LiveLocationTarget _target(ChatLiveLocationRoom room) =>
@@ -128,6 +135,8 @@ final class Tim2ToxLiveLocationSession implements ChatLiveLocationSession {
 
   @override
   bool get hasViewers => _controller.hasViewers;
+  @override
+  bool get isViewing => _isCurrent() && _view != null;
 
   @override
   ChatLiveLocationShare? get sharing {
@@ -181,23 +190,40 @@ final class Tim2ToxLiveLocationSession implements ChatLiveLocationSession {
   }
 
   @override
-  void openView(ChatLiveLocationRoom room, {required Set<String> peers}) {
+  bool openView(ChatLiveLocationRoom room, {required Set<String> peers}) {
+    if (!_service.liveLocation.available || peers.length > 32) return false;
     final eligible = eligiblePeers(room);
-    if (eligible == null) return;
-    _controller.openView(_target(room), peers: peers.intersection(eligible));
+    if (eligible == null) return false;
+    final selected = peers.intersection(eligible);
+    if (selected.isEmpty) return false;
+    _view = (room: room, peers: selected);
+    _controller.openView(_target(room), peers: selected);
+    return true;
   }
 
   @override
-  void revokePeer(ChatLiveLocationRoom room, String key) =>
-      _controller.revokePeer(_target(room), key);
+  void revokePeer(ChatLiveLocationRoom room, String key) {
+    _controller.revokePeer(_target(room), key);
+    final view = _view;
+    if (view != null &&
+        view.room == room &&
+        view.peers.remove(key.toLowerCase()) &&
+        view.peers.isEmpty) {
+      closeView();
+    }
+  }
 
   @override
   void stopShare() => _controller.stopShare();
   @override
-  void closeView() => _controller.closeView();
+  void closeView() {
+    _view = null;
+    _controller.closeView();
+  }
 
   @override
   void dispose() {
+    _view = null;
     unawaited(_revocations.cancel());
     unawaited(_updates.cancel());
     _controller.dispose();

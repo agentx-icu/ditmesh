@@ -11,6 +11,8 @@ import 'package:ditmesh/nearby/nearby_service.dart';
 import 'nearby_service_test.dart' show FakeLocation, FakeTransport, settle;
 
 class _CellTransport extends FakeTransport {
+  _CellTransport() : super(sync: true);
+
   final peerByCell = <String, String>{};
 
   @override
@@ -27,27 +29,31 @@ void main() {
   final primaryKey = 'a' * 64;
   final neighbourKey = 'b' * 64;
   late _CellTransport wire;
+  late FakeLocation location;
   late NearbyService service;
   late String primary;
   late String neighbour;
   late List<String> cells;
   late NearbySessionKeys bob;
 
-  Future<Uint8List> presence({int seq = 1, String name = 'Bob'}) async =>
-      (await PresenceRecord.encode(
-        PresenceRecord(
-          skHex: bob.skHex,
-          ekHex: bob.ekHex,
-          seq: seq,
-          exp: now.millisecondsSinceEpoch ~/ 1000 + 180,
-          name: name,
-          avatarHex: '',
-          latE3: (bounds.latMax * 1000).round(),
-          lonE3: (center.longitude * 1000).round(),
-          cells: cells,
-        ),
-        bob,
-      ))!;
+  Future<Uint8List> presence({
+    int seq = 1,
+    String name = 'Bob',
+    String? agreementKey,
+  }) async => (await PresenceRecord.encode(
+    PresenceRecord(
+      skHex: bob.skHex,
+      ekHex: agreementKey ?? bob.ekHex,
+      seq: seq,
+      exp: now.millisecondsSinceEpoch ~/ 1000 + 180,
+      name: name,
+      avatarHex: '',
+      latE3: (bounds.latMax * 1000).round(),
+      lonE3: (center.longitude * 1000).round(),
+      cells: cells,
+    ),
+    bob,
+  ))!;
 
   Future<void> advertise(String cell, String key, Uint8List bytes) async {
     wire.emit(
@@ -59,16 +65,17 @@ void main() {
   setUp(() async {
     now = DateTime.utc(2026, 11, 12, 12);
     wire = _CellTransport();
+    location = FakeLocation(
+      LocationFix(
+        latitude: bounds.latMax - 0.0005,
+        longitude: center.longitude,
+        accuracyM: 20,
+        at: now,
+      ),
+    );
     service = NearbyService(
       transport: wire,
-      location: FakeLocation(
-        LocationFix(
-          latitude: bounds.latMax - 0.0005,
-          longitude: center.longitude,
-          accuracyM: 20,
-          at: now,
-        ),
-      ),
+      location: location,
       selfAddress: () async => 'a' * 76,
       displayName: () => 'Me',
       clock: () => now,
@@ -90,6 +97,40 @@ void main() {
   });
 
   tearDown(() => service.dispose());
+
+  test('simultaneous copies retain both routes for a shared key', () async {
+    final bytes = await presence();
+    final first = advertise(primary, primaryKey, bytes);
+    final second = advertise(neighbour, primaryKey, bytes);
+    await Future.wait([first, second]);
+    expect(service.peers.single.cells, {primary, neighbour});
+    expect(service.droppedRecords, 0);
+  });
+
+  test(
+    'a lingering cell does not keep nearby cards after moving away',
+    () async {
+      await advertise(neighbour, neighbourKey, await presence());
+      expect(service.peers, hasLength(1));
+      location.fix = LocationFix(
+        latitude: center.latitude,
+        longitude: center.longitude,
+        accuracyM: 20,
+        at: now,
+      );
+      await service.refresh();
+      expect(
+        service.joinedCells,
+        hasLength(2),
+        reason: 'native leave hysteresis',
+      );
+      expect(service.peers, isEmpty);
+
+      now = now.add(const Duration(seconds: 11));
+      await advertise(neighbour, neighbourKey, await presence(seq: 2));
+      expect(service.peers, isEmpty);
+    },
+  );
 
   test(
     'identical presence from different group keys retains both routes',
@@ -191,5 +232,21 @@ void main() {
 
     expect(service.peers.single.record.seq, 2);
     expect(service.peers.single.cells, {neighbour});
+  });
+
+  test('a peer with only an old agreement key route is unavailable', () async {
+    await advertise(primary, primaryKey, await presence());
+    final peer = service.peers.single;
+    final updated = await NearbyCrypto.newSessionKeys();
+    await advertise(
+      neighbour,
+      neighbourKey,
+      await presence(seq: 2, agreementKey: updated.ekHex),
+    );
+    expect(service.peers, [peer]);
+    wire.emit(RendezvousLeft(neighbour, reason: 'stale'));
+    await settle();
+    expect(service.peers, isEmpty);
+    expect(await service.sendIntent(peer, 'Hi'), NearbyIntentFailure.peerGone);
   });
 }

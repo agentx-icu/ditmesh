@@ -11,8 +11,10 @@ import 'package:ditmesh/nearby/nearby_service.dart';
 
 /// A wire that records calls and lets the test inject events.
 class FakeTransport implements NearbyTransport {
-  final StreamController<RendezvousEvent> _events =
-      StreamController<RendezvousEvent>.broadcast();
+  FakeTransport({bool sync = false})
+    : _events = StreamController<RendezvousEvent>.broadcast(sync: sync);
+
+  final StreamController<RendezvousEvent> _events;
   final List<({Uint8List seed, String name, String nick})> joins = [];
   final List<String> leaves = [];
   final List<({String chat, Uint8List payload, String? peer})> sends = [];

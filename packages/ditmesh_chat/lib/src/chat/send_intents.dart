@@ -1,3 +1,4 @@
+import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:tim2tox_dart/service/ffi_chat_service.dart';
 
 import 'conversation_meta_store.dart';
@@ -23,19 +24,25 @@ Future<void> reconcileSendIntents(
   for (final MapEntry(key: conversationId, value: intent)
       in meta.allSendIntents().entries) {
     final peer = ConversationIds.peerOf(conversationId);
-    var committed = queue
+    var sentText = queue
         .getMessages(PendingMessageStatus.queueKeyOf(conversationId))
-        .any((item) => item.msgID == intent.id);
-    if (!committed) {
+        .where((item) => item.msgID == intent.id)
+        .firstOrNull
+        ?.text;
+    if (sentText == null) {
       await svc.loadHistory(peer);
-      committed = svc
+      sentText = svc
           .getHistory(peer)
-          .any((m) => m.msgID == intent.id || m.altMsgIds.contains(intent.id));
+          .where((m) => m.msgID == intent.id || m.altMsgIds.contains(intent.id))
+          .firstOrNull
+          ?.text;
     }
     // Re-read after the await: a draft write meanwhile (the chat service
     // writes drafts without a session) superseded the intent.
     if (meta.sendIntent(conversationId) != intent) continue;
-    if (committed && meta.draft(conversationId) == intent.draft) {
+    if (sentText != null &&
+        ChatLocation.tryDecode(sentText) == null &&
+        meta.draft(conversationId) == intent.draft) {
       // Checked and submitted in one synchronous step: a later draft write
       // lands after this removal (and removes the intent itself).
       await meta.setDraft(conversationId, '');

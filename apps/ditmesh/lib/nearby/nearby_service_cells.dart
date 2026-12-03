@@ -24,6 +24,9 @@ extension _NearbyServiceCells on NearbyService {
   bool _inWantedCell(String chatId) =>
       _wantedCells.contains(_cellByChatId[chatId]);
 
+  bool _isWantedJoined(String chatId) =>
+      _joinedChatIds.contains(chatId) && _inWantedCell(chatId);
+
   void _requestJoin(String chatId, String cell, Uint8List seed) {
     final rc = _transport.join(
       seed,

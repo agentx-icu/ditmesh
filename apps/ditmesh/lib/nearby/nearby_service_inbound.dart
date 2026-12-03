@@ -6,7 +6,7 @@ part of 'nearby_service.dart';
 /// peer key).
 extension _NearbyServiceInbound on NearbyService {
   Future<void> _onPacket(RendezvousPacket e) async {
-    if (!_joinedChatIds.contains(e.chatIdHex) || !_hasCurrentFix) return;
+    if (!_isWantedJoined(e.chatIdHex) || !_hasCurrentFix) return;
     final now = _clock();
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     final gen = _gen;
@@ -20,12 +20,18 @@ extension _NearbyServiceInbound on NearbyService {
         final bound = _bindingByNgcPk[e.peerPkHex];
         final peer = bound == null ? null : _peers[bound.sk];
         if (peer != null &&
-            _joinedChatIds.contains(e.chatIdHex) &&
+            peer.record.exp > nowS &&
             _sameBytes(peer.presencePayload, e.payload)) {
           peer.bindCell(e.chatIdHex, e.peerPkHex);
           _notify();
           return;
         }
+      }
+      // Copies can arrive before the first route has finished verification.
+      final pending = _presenceInFlight[e.peerPkHex];
+      if (pending != null && _sameBytes(pending.payload, e.payload)) {
+        await _acceptVerifiedPresence(e, pending.record, gen);
+        return;
       }
       final last = _lastRecordByNgcPk[e.peerPkHex];
       if (last != null && now.difference(last) < NearbyService.peerRateWindow) {
@@ -35,26 +41,19 @@ extension _NearbyServiceInbound on NearbyService {
       // Reserve the slot BEFORE the async verification so a burst from one
       // NGC key cannot pass the limit concurrently.
       _lastRecordByNgcPk[e.peerPkHex] = now;
-      final verification = PresenceRecord.decode(e.payload, nowS).then((
-        record,
-      ) {
-        if (record == null ||
-            !_live(gen) ||
-            !_hasCurrentFix ||
-            !_joinedChatIds.contains(e.chatIdHex)) {
-          _dropped++;
-          return;
-        }
-        if (_acceptPresence(e, record, now)) {
-          _lastPayloadByNgcPk[e.peerPkHex] = e.payload;
-        }
-      });
+      final verification = (
+        payload: e.payload,
+        record: PresenceRecord.decode(e.payload, nowS),
+      );
       _presenceInFlight[e.peerPkHex] = verification;
       try {
-        await verification;
+        await _acceptVerifiedPresence(e, verification.record, gen);
       } finally {
-        if (identical(_presenceInFlight[e.peerPkHex], verification)) {
-          unawaited(_presenceInFlight.remove(e.peerPkHex));
+        if (identical(
+          _presenceInFlight[e.peerPkHex]?.record,
+          verification.record,
+        )) {
+          _presenceInFlight.remove(e.peerPkHex);
         }
       }
       return;
@@ -63,12 +62,35 @@ extension _NearbyServiceInbound on NearbyService {
     final intent = await IntentRecord.decode(e.payload);
     // Presence and intent can arrive back-to-back while signature verification
     // is still running. Let the preceding record establish the sender binding.
-    if (presence != null) await presence;
+    if (presence != null) await presence.record;
     if (intent == null || !_live(gen)) {
       _dropped++;
       return;
     }
     await _acceptIntent(e, intent, now, nowS, gen);
+  }
+
+  Future<void> _acceptVerifiedPresence(
+    RendezvousPacket event,
+    Future<PresenceRecord?> verification,
+    int gen,
+  ) async {
+    final record = await verification;
+    final now = _clock();
+    final oldestAcceptedExpiry =
+        now.millisecondsSinceEpoch ~/ 1000 -
+        NearbyLimits.presenceAcceptPastSeconds;
+    if (record == null ||
+        record.exp <= oldestAcceptedExpiry ||
+        !_live(gen) ||
+        !_hasCurrentFix ||
+        !_isWantedJoined(event.chatIdHex)) {
+      _dropped++;
+      return;
+    }
+    if (_acceptPresence(event, record, now)) {
+      _lastPayloadByNgcPk[event.peerPkHex] = event.payload;
+    }
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -155,7 +177,7 @@ extension _NearbyServiceInbound on NearbyService {
     }
     inRate.add(now); // reserved before the async open (burst-safe)
     final body = await intent.open(keys, nowS);
-    if (body == null || !_live(gen) || !_joinedChatIds.contains(e.chatIdHex)) {
+    if (body == null || !_live(gen) || !_isWantedJoined(e.chatIdHex)) {
       _dropped++;
       return;
     }

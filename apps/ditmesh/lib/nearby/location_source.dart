@@ -1,6 +1,8 @@
-import 'package:geolocator/geolocator.dart';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:geoclue/geoclue.dart';
+import 'package:geolocator/geolocator.dart';
 
 /// One position fix.
 class LocationFix {
@@ -26,6 +28,9 @@ class LocationFix {
 
 enum LocationPermissionState {
   granted,
+
+  /// GeoClue decides access when an opted-in read starts.
+  providerManaged,
   denied,
   deniedForever,
 
@@ -33,7 +38,9 @@ enum LocationPermissionState {
   serviceDisabled,
 
   /// The platform cannot tell (no provider, plugin error).
-  unavailable,
+  unavailable;
+
+  bool get canRead => this == granted || this == providerManaged;
 }
 
 /// The device-location seam. Everything above it (settings switch, location
@@ -42,9 +49,8 @@ enum LocationPermissionState {
 abstract class LocationSource {
   Future<LocationPermissionState> permissionState();
 
-  /// Asks the OS (shows the system prompt where applicable). Prompts on every
-  /// platform DitMesh ships, desktop included: macOS has CoreLocation, Linux
-  /// GeoClue, Windows the Location API.
+  /// Checks or requests access through the OS without reading a position.
+  /// GeoClue manages its own consent when the first explicit read starts.
   Future<LocationPermissionState> requestPermission();
 
   Future<LocationFix?> currentFix({
@@ -65,11 +71,15 @@ class GeolocatorLocationSource
   const GeolocatorLocationSource({
     this.statusTimeout = const Duration(seconds: 5),
     this.permissionTimeout = const Duration(seconds: 45),
+    this.linuxManager = GeoClueManager.new,
   });
 
   final Duration statusTimeout;
   final Duration permissionTimeout;
+  final GeoClueManager Function() linuxManager;
   static final _appleReads = Expando<_PendingPosition>();
+  static bool get _isLinux =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
 
   @override
   Future<LocationPermissionState> permissionState() async {
@@ -99,13 +109,11 @@ class GeolocatorLocationSource
       if (!await Geolocator.isLocationServiceEnabled().timeout(statusTimeout)) {
         return LocationPermissionState.serviceDisabled;
       }
-      final current = await Geolocator.checkPermission().timeout(statusTimeout);
-      if (current == LocationPermission.deniedForever) {
-        return LocationPermissionState.deniedForever;
-      }
-      if (current == LocationPermission.always ||
-          current == LocationPermission.whileInUse) {
-        return LocationPermissionState.granted;
+      final current = _map(
+        await Geolocator.checkPermission().timeout(statusTimeout),
+      );
+      if (current.canRead || current == LocationPermissionState.deniedForever) {
+        return current;
       }
       final requested = _map(
         await Geolocator.requestPermission().timeout(permissionTimeout),
@@ -140,6 +148,7 @@ class GeolocatorLocationSource
     Duration timeout = const Duration(seconds: 15),
   }) async {
     try {
+      if (_isLinux) return await _linuxFix(timeout);
       final settings = defaultTargetPlatform == TargetPlatform.android
           // No Play Services: the framework LocationManager works on every
           // Android build DitMesh targets, GMS or not.
@@ -168,6 +177,55 @@ class GeolocatorLocationSource
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<LocationFix?> _linuxFix(Duration timeout) async {
+    final manager = linuxManager();
+    StreamIterator<GeoClueLocation>? positions;
+    GeoClueClient? startedClient;
+    var expired = false;
+
+    Future<GeoClueLocation?> read() async {
+      await manager.connect();
+      if (expired) return null;
+      final client = await manager.getClient();
+      if (expired) return null;
+      // Match the installed desktop entry so GeoClue can authorize this app.
+      await client.setDesktopId('icu.agentx.ditmesh');
+      await client.setRequestedAccuracyLevel(GeoClueAccuracyLevel.neighborhood);
+      if (expired) return null;
+      startedClient = client;
+      await client.start();
+      if (expired) return null;
+      if (client.location case final cached?) return cached;
+      final updates = positions = StreamIterator(client.locationUpdated);
+      return await updates.moveNext() ? updates.current : null;
+    }
+
+    Future<void> release(Future<void> Function()? action) async {
+      if (action == null) return;
+      try {
+        await action().timeout(statusTimeout);
+      } on Object {
+        // A failed cleanup step must not prevent the remaining steps.
+      }
+    }
+
+    try {
+      final fix = await read().timeout(timeout);
+      if (fix == null || fix.timestamp == null) return null;
+      return LocationFix(
+        latitude: fix.latitude,
+        longitude: fix.longitude,
+        accuracyM: fix.accuracy,
+        at: fix.timestamp!,
+      );
+    } finally {
+      expired = true;
+      await release(positions?.cancel);
+      await release(startedClient?.stop);
+      await release(manager.close);
     }
   }
 
@@ -201,7 +259,8 @@ class GeolocatorLocationSource
   @override
   Future<bool> openSettings() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled().timeout(statusTimeout)) {
+      if (_isLinux ||
+          !await Geolocator.isLocationServiceEnabled().timeout(statusTimeout)) {
         return await Geolocator.openLocationSettings().timeout(statusTimeout);
       }
       return await Geolocator.openAppSettings().timeout(statusTimeout);
@@ -220,7 +279,9 @@ class GeolocatorLocationSource
       case LocationPermission.deniedForever:
         return LocationPermissionState.deniedForever;
       case LocationPermission.unableToDetermine:
-        return LocationPermissionState.unavailable;
+        return _isLinux
+            ? LocationPermissionState.providerManaged
+            : LocationPermissionState.unavailable;
     }
   }
 }

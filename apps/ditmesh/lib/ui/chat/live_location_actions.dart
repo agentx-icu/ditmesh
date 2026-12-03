@@ -43,8 +43,10 @@ abstract final class LiveLocationActions {
     final token = epoch.capture();
     final identity = context.read<IdentityService?>();
     final account = identity?.current?.publicKey;
+    final route = ModalRoute.of(context);
     bool current() =>
         context.mounted &&
+        (route?.isCurrent ?? true) &&
         isCurrent() &&
         token.isCurrent(service) &&
         identity?.current?.publicKey == account;

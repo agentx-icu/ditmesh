@@ -144,7 +144,7 @@ final class ChatLocationController extends ChangeNotifier
         !stillCurrent() ||
         !_nearby.locationEnabled ||
         session.sharing != null ||
-        permission != LocationPermissionState.granted) {
+        !permission.canRead) {
       return false;
     }
     _shareConversation = target;
@@ -161,18 +161,21 @@ final class ChatLocationController extends ChangeNotifier
   Object? openView(ConversationTarget target, Set<String> peers) {
     final room = roomFor(target);
     final session = _session;
-    if (room == null || session == null || peers.isEmpty) return null;
-    if (_view case final current?) closeView(current.key);
+    if (room == null || session == null) return null;
+    if (!session.openView(room, peers: peers)) return null;
     final key = Object();
     _view = (key: key, conversation: target, room: room);
-    session.openView(room, peers: peers);
     return key;
   }
 
+  bool isViewing(Object? key) =>
+      _active &&
+      key != null &&
+      identical(key, _view?.key) &&
+      (_session?.isViewing ?? false);
+
   Map<String, ChatLiveLocationSample> locations(Object? key) =>
-      _active && key != null && identical(key, _view?.key)
-      ? _session?.locations ?? const {}
-      : const {};
+      isViewing(key) ? _session!.locations : const {};
 
   void closeView(Object? key) {
     if (key == null || !identical(key, _view?.key)) return;
@@ -191,7 +194,7 @@ final class ChatLocationController extends ChangeNotifier
     if (!_active || !_nearby.locationEnabled || sharing == null) return false;
     final permission = await _nearby.location.permissionState();
     if (_epoch != epoch || !_active || !_nearby.locationEnabled) return false;
-    if (permission == LocationPermissionState.granted) return true;
+    if (permission.canRead) return true;
     stopShare();
     return false;
   }
@@ -223,6 +226,7 @@ final class ChatLocationController extends ChangeNotifier
 
   void _publish() {
     if (sharing == null) _shareConversation = null;
+    if (_session?.isViewing != true) _view = null;
     if (!_disposed) notifyListeners();
   }
 

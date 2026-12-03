@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../i18n/chat_error_messages.dart';
 import '../../i18n/l10n_extension.dart';
 import '../../nearby/chat_location_controller.dart';
+import 'chat_layout.dart';
 import 'conversation_location_widgets.dart';
 import 'conversation_target.dart';
 import 'live_location_actions.dart';
@@ -43,6 +44,7 @@ class _ConversationLocationsSheetState
   bool _loading = true;
   ChatLocationController? _live;
   Object? _viewKey;
+  int _watchGeneration = 0;
   bool _hadLive = false;
   int? _membershipRevision;
   bool _showMap = true;
@@ -52,6 +54,7 @@ class _ConversationLocationsSheetState
   ConversationTarget get _target => widget.target;
   bool get _isGroup => _target.kind == ConversationKind.group;
   bool get _current => mounted && widget.isCurrent();
+  bool get _onTop => _current && (ModalRoute.of(context)?.isCurrent ?? true);
 
   @override
   void initState() {
@@ -91,6 +94,15 @@ class _ConversationLocationsSheetState
       );
     }
     _refresh().ignore();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) ?? true) return;
+    _watchGeneration++;
+    _live?.closeView(_viewKey);
+    _viewKey = null;
   }
 
   void _onMessage(ChatMessage message) {
@@ -198,24 +210,22 @@ class _ConversationLocationsSheetState
 
   Future<void> _observeLive({bool choose = false}) async {
     final live = _live;
-    if (live == null || !_current) return;
+    if (live == null || !_onTop) return;
     final eligible = live.eligible(_target);
     if (eligible == null || eligible.isEmpty) {
-      if (choose) setState(() {});
+      if (choose) showSnack(context, context.s.chatLiveLocationNoPeers);
       return;
     }
     Set<String> selected = eligible;
     if (eligible.length > 32 || choose && _isGroup) {
-      if (!choose) {
-        setState(() {});
-        return;
-      }
+      if (!choose) return;
+      final generation = _watchGeneration;
       final members = await LiveLocationActions.memberNames(
         _service,
         _target,
         eligible,
       );
-      if (!_current || !mounted) return;
+      if (!mounted || !_onTop || generation != _watchGeneration) return;
       final choice = await showDialog<Set<String>>(
         context: context,
         builder: (_) => LocationViewerAudience(members: members),
@@ -223,7 +233,7 @@ class _ConversationLocationsSheetState
       if (choice == null) return;
       selected = choice;
     }
-    if (!_current) return;
+    if (!_onTop) return;
     final key = live.openView(_target, selected);
     if (key == null) return;
     setState(() {
@@ -261,6 +271,7 @@ class _ConversationLocationsSheetState
     final live =
         _live?.locations(_viewKey) ?? const <String, ChatLiveLocationSample>{};
     final supported = _current && _live?.roomFor(_target) != null;
+    final watching = _live?.isViewing(_viewKey) ?? false;
     final blocked = _service.blockedPeers;
     final entries = _subjects.entries
         .where((entry) => !blocked.contains(entry.key))
@@ -329,7 +340,7 @@ class _ConversationLocationsSheetState
                             if (_error case final error?)
                               Text(describeChatError(s, error)),
                             if (supported) ...[
-                              if (live.isEmpty)
+                              if (live.isEmpty && (_hadLive || watching))
                                 Text(
                                   _hadLive
                                       ? s.chatLiveLocationEnded
