@@ -4,10 +4,14 @@ import 'dart:typed_data';
 
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:path/path.dart' as p;
+import 'package:tim2tox_dart/models/chat_message.dart';
+import 'package:tim2tox_dart/utils/conversation_id_utils.dart';
 import 'package:tim2tox_dart/utils/offline_message_queue_persistence.dart';
 
 import 'identity_paths.dart';
 import '../chat/recording_metadata.dart';
+
+part 'backup_history_filter.dart';
 
 typedef TrainingBackupSource =
     Future<File?> Function(String relativePath, File primary);
@@ -22,6 +26,7 @@ final class QueuedRow {
     this.msgId,
     this.recording,
     this.control,
+    this.contentKind = ChatMessageContentKind.normal,
   });
 
   /// Tim2Tox queue slot: a peer key, or `group:<id>`.
@@ -33,6 +38,7 @@ final class QueuedRow {
   final DateTime queuedAt;
   final String? msgId;
   final KeyedRecording? recording;
+  final ChatMessageContentKind contentKind;
 
   final String? control;
 
@@ -142,7 +148,10 @@ abstract final class BackupSnapshot {
 
   /// The durable outbox, read from a private copy of the queue files so the
   /// loader's own recovery writes never touch the live identity.
-  static Future<List<QueuedRow>> readQueue(IdentityPaths paths) async {
+  static Future<List<QueuedRow>> readQueue(
+    IdentityPaths paths, {
+    bool requireReadable = true,
+  }) async {
     final source = File(paths.offlineQueueFile);
     final backup = File('${paths.offlineQueueFile}.bak');
     if (!await source.exists() && !await backup.exists()) return const [];
@@ -173,12 +182,14 @@ abstract final class BackupSnapshot {
               queuedAt: item.timestamp,
               msgId: id == null || id.isEmpty ? null : id,
               control: item.control,
+              contentKind: item.contentKind,
             ),
           );
         }
       }
       return out;
     } on OfflineMessageQueueCorruptionException {
+      if (!requireReadable) return const [];
       throw const ChatException(
         'invalid_backup',
         'The unsent-message queue is unreadable',
@@ -223,31 +234,41 @@ abstract final class BackupSnapshot {
 
   // ---- file walks ----------------------------------------------------------
 
-  /// Regular files under [dir] (no symlinks followed), sorted, as
-  /// '/'-separated paths relative to it. Transient `.tmp` / `.bak` files of
-  /// atomic writers are skipped.
-  static Future<List<(String, File)>> files(String dir) async {
-    final root = Directory(dir);
-    if (!await root.exists()) return const [];
-    final out = <(String, File)>[];
-    await for (final e in root.list(recursive: true, followLinks: false)) {
-      if (e is! File) continue;
-      final name = p.basename(e.path);
-      if (name.endsWith('.tmp') || name.endsWith('.bak')) continue;
-      final rel = p.url.joinAll(p.split(p.relative(e.path, from: dir)));
-      out.add((rel, e));
-    }
-    out.sort((a, b) => a.$1.compareTo(b.$1));
-    return out;
-  }
+  /// Read the same recoverable history as Tim2Tox without repairing live
+  /// files. An older backup cannot supply receipts for a readable primary.
+  static Future<List<(String, File)>> historyFiles(String dir) =>
+      versionedFiles(
+        dir,
+        requiresReadable: (_) => false,
+        resolveSource: (_, primary) async {
+          final hasPrimary =
+              await FileSystemEntity.type(primary.path, followLinks: false) ==
+              FileSystemEntityType.file;
+          final hasBackup =
+              await FileSystemEntity.type(
+                '${primary.path}.bak',
+                followLinks: false,
+              ) ==
+              FileSystemEntityType.file;
+          if (hasBackup) {
+            final source = await _readableJsonFile(
+              primary,
+              accepts: (doc) =>
+                  doc is List || (doc is Map && doc['messages'] is List),
+            );
+            if (source != null) return source;
+          }
+          return hasPrimary ? primary : null;
+        },
+      );
 
   /// Enumerates documents by logical path, including backup-only documents.
   /// Temporary and quarantined copies are not user content.
-  static Future<List<(String, File)>> trainingFiles(
+  static Future<List<(String, File)>> versionedFiles(
     String dir, {
     TrainingBackupSource? resolveSource,
     bool Function(String)? includes,
-    bool requireReadable = true,
+    bool Function(String)? requiresReadable,
   }) async {
     final root = Directory(dir);
     if (!await root.exists()) return const [];
@@ -275,7 +296,7 @@ abstract final class BackupSnapshot {
           ? await _readableJsonFile(primary)
           : await resolveSource(relative, primary);
       if (source == null) {
-        if (!requireReadable) continue;
+        if (requiresReadable?.call(relative) == false) continue;
         throw const ChatException(
           'invalid_backup',
           'Training data is unreadable',
@@ -286,17 +307,23 @@ abstract final class BackupSnapshot {
     return selected;
   }
 
-  static Future<File?> _readableJsonFile(File primary) async {
+  static Future<File?> _readableJsonFile(
+    File primary, {
+    bool Function(Object?)? accepts,
+  }) async {
     for (final file in [primary, File('${primary.path}.bak')]) {
       if (await FileSystemEntity.type(file.path, followLinks: false) !=
           FileSystemEntityType.file) {
         continue;
       }
       try {
-        if (jsonDecode(await file.readAsString()) is Map<String, dynamic>) {
+        final doc = jsonDecode(await file.readAsString());
+        if (accepts?.call(doc) ?? doc is Map<String, dynamic>) {
           return file;
         }
       } on FormatException {
+        continue;
+      } on FileSystemException {
         continue;
       }
     }
@@ -328,95 +355,13 @@ abstract final class BackupSnapshot {
     }
   }
 
-  // ---- history ---------------------------------------------------------------
-
-  /// [bytes] of a native history file with every row still in the outbox
-  /// removed (a restored "sent" row that never left would be a false
-  /// claim). Unparseable files and files without queued rows pass through
-  /// unchanged. Returns the bytes and how many rows were removed.
+  /// Redacts queued rows, preserving any with a durable delivery receipt.
   static (Uint8List, int) withoutQueued(
     String relPath,
     Uint8List bytes,
-    List<QueuedRow> queued,
-  ) {
-    if (queued.isEmpty) return (bytes, 0);
-    if (relPath.endsWith('.archive.jsonl')) {
-      return _filterJsonl(bytes, queued);
-    }
-    if (!relPath.endsWith('.json')) return (bytes, 0);
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(utf8.decode(bytes));
-    } on FormatException {
-      return (bytes, 0);
-    }
-    if (decoded is! Map || decoded['messages'] is! List) return (bytes, 0);
-    final conv = '${decoded['conversationId'] ?? ''}';
-    final mine = _queuedFor(conv, queued);
-    if (mine.isEmpty) return (bytes, 0);
-    final rows = decoded['messages'] as List;
-    final kept = rows.where((r) => !_isQueuedRow(r, mine)).toList();
-    if (kept.length == rows.length) return (bytes, 0);
-    final out = Map<String, Object?>.from(decoded)..['messages'] = kept;
-    return (
-      Uint8List.fromList(utf8.encode(jsonEncode(out))),
-      rows.length - kept.length,
-    );
-  }
-
-  static (Uint8List, int) _filterJsonl(Uint8List bytes, List<QueuedRow> all) {
-    final String text;
-    try {
-      text = utf8.decode(bytes);
-    } on FormatException {
-      return (bytes, 0);
-    }
-    var removed = 0;
-    final kept = <String>[];
-    for (final line in const LineSplitter().convert(text)) {
-      Object? row;
-      try {
-        row = line.trim().isEmpty ? null : jsonDecode(line);
-      } on FormatException {
-        row = null;
-      }
-      // Archive rows carry no conversation id for C2C; match on id/content
-      // across every queued row (ids are unique, legacy needs text + time).
-      if (_isQueuedRow(row, all)) {
-        removed++;
-        continue;
-      }
-      kept.add(line);
-    }
-    if (removed == 0) return (bytes, 0);
-    final joined = kept.isEmpty ? '' : '${kept.join('\n')}\n';
-    return (Uint8List.fromList(utf8.encode(joined)), removed);
-  }
-
-  static List<QueuedRow> _queuedFor(String historyId, List<QueuedRow> all) {
-    final id = historyId.toUpperCase();
-    return all.where((q) => q.historyId.toUpperCase() == id).toList();
-  }
-
-  static bool _isQueuedRow(Object? row, List<QueuedRow> queued) {
-    if (row is! Map || row['isSelf'] != true) return false;
-    final id = row['msgID'];
-    final at = DateTime.tryParse('${row['timestamp']}');
-    for (final q in queued) {
-      if (q.msgId != null) {
-        if (id == q.msgId) return true;
-        continue;
-      }
-      // Legacy queue items predate durable ids: same rule as the live
-      // PendingMessageStatus matcher (enqueue time and text).
-      if (at != null &&
-          at.millisecondsSinceEpoch == q.queuedAt.millisecondsSinceEpoch &&
-          row['text'] == q.text) {
-        return true;
-      }
-    }
-    return false;
-  }
+    List<QueuedRow> queued, {
+    Set<QueuedRow>? delivered,
+  }) => _withoutQueuedHistory(relPath, bytes, queued, delivered: delivered);
 
   // ---- documents -------------------------------------------------------------
 

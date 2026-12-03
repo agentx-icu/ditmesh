@@ -16,12 +16,15 @@ def paeth(left, above, diagonal):
     return above if distances[1] <= distances[2] else diagonal
 
 
-def raster_hash(pixels, rows, bytes_per_pixel):
+def raster_hash(pixels, rows, channels, depth, palette_entries):
     """Undo PNG row filters so metadata and compression cannot hide duplicates."""
     digest = hashlib.sha256()
     offset = 0
-    for stride, count in rows:
+    bytes_per_pixel = (channels * depth + 7) // 8
+    sample_mask = (1 << depth) - 1
+    for stride, count, width in rows:
         previous = bytes(stride - 1)
+        padding = -(width * channels * depth) % 8
         for _ in range(count):
             kind = pixels[offset]
             row = bytearray(pixels[offset + 1:offset + stride])
@@ -39,7 +42,21 @@ def raster_hash(pixels, rows, bytes_per_pixel):
                     row[i] = (row[i] + prediction) & 255
             elif kind != 0:
                 raise ValueError("invalid scanline filter")
-            digest.update(row)
+            if palette_entries is not None and palette_entries < 1 << depth:
+                if depth == 8:
+                    invalid_index = max(row) >= palette_entries
+                else:
+                    invalid_index = any(
+                        ((row[bit // 8] >> (8 - depth - bit % 8)) & sample_mask)
+                        >= palette_entries for bit in range(0, width * depth, depth)
+                    )
+                if invalid_index:
+                    raise ValueError("pixel index exceeds PNG palette")
+            if padding:
+                digest.update(row[:-1])
+                digest.update(bytes([(row[-1] >> padding) << padding]))
+            else:
+                digest.update(row)
             previous = row
     return digest.digest()
 
@@ -66,9 +83,36 @@ def inspect_png(data):
             if kind != b"IHDR" or size != 13:
                 raise ValueError("missing image header")
             header = struct.unpack(">IIBBBBB", payload)
-        elif kind in (b"PLTE", b"tRNS"):
+        elif kind == b"PLTE":
+            depth, color = header[2:4]
+            entries, remainder = divmod(size, 3)
+            if (kind in color_mapping or b"tRNS" in color_mapping or image_chunks or color in (0, 4)
+                    or remainder or not 1 <= entries <= 256
+                    or (color == 3 and entries > (1 << depth))):
+                raise ValueError("invalid PNG palette")
+            color_mapping[kind] = payload
+        elif kind == b"tRNS":
+            depth, color = header[2:4]
+            if kind in color_mapping or image_chunks:
+                raise ValueError("invalid PNG transparency order")
+            if color == 3:
+                palette_entries = len(color_mapping.get(b"PLTE", b"")) // 3
+                valid = size <= palette_entries and b"PLTE" in color_mapping
+            else:
+                samples = {0: 1, 2: 3}.get(color)
+                valid = samples is not None and size == samples * 2
+                if valid and depth < 16:
+                    mask = (1 << depth) - 1
+                    payload = b"".join(
+                        struct.pack(">H", value & mask)
+                        for value, in struct.iter_unpack(">H", payload)
+                    )
+            if not valid:
+                raise ValueError("invalid PNG transparency")
             color_mapping[kind] = payload
         elif kind == b"IDAT":
+            if header[3] == 3 and b"PLTE" not in color_mapping:
+                raise ValueError("indexed PNG is missing its palette")
             image_chunks.append(payload)
         elif kind == b"IEND":
             if not size and offset == len(data) and image_chunks:
@@ -96,16 +140,21 @@ def inspect_png(data):
         pass_height = (height - y + dy - 1) // dy
         if pass_width > 0 and pass_height > 0:
             row_size = 1 + (pass_width * channels * depth + 7) // 8
-            rows.append((row_size, pass_height))
-    expected = sum(stride * count for stride, count in rows)
+            rows.append((row_size, pass_height, pass_width))
+    expected = sum(stride * count for stride, count, _ in rows)
     if expected > 128 * 1024 * 1024:
         raise ValueError("image exceeds the 128 MiB decoded size limit")
     stream = zlib.decompressobj()
     pixels = stream.decompress(b"".join(image_chunks), expected + 1)
     if len(pixels) != expected or not stream.eof or stream.unused_data:
         raise ValueError("invalid image data length")
-    signature = width, height, depth, color, interlace, tuple(sorted(color_mapping.items()))
-    return signature, raster_hash(pixels, rows, (channels * depth + 7) // 8)
+    palette = color_mapping.get(b"PLTE", b"") if color == 3 else b""
+    transparency = color_mapping.get(b"tRNS", b"")
+    if color == 3:
+        transparency = transparency.rstrip(b"\xff")
+    signature = width, height, depth, color, interlace, palette, transparency
+    entries = len(palette) // 3 if color == 3 else None
+    return signature, raster_hash(pixels, rows, channels, depth, entries)
 
 
 def verify(root, sizes, min_bytes, locales, scenes):

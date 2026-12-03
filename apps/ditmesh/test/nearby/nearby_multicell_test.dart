@@ -14,9 +14,13 @@ class _CellTransport extends FakeTransport {
   _CellTransport() : super(sync: true);
 
   final peerByCell = <String, String>{};
+  final refusedAnnouncements = <String>{};
 
   @override
   int send(String chatIdHex, Uint8List payload, {String? peerPkHex}) {
+    if (peerPkHex == null && refusedAnnouncements.contains(chatIdHex)) {
+      return -2;
+    }
     if (peerPkHex != null && peerByCell[chatIdHex] != peerPkHex) return -2;
     return super.send(chatIdHex, payload, peerPkHex: peerPkHex);
   }
@@ -249,4 +253,39 @@ void main() {
     expect(service.peers, isEmpty);
     expect(await service.sendIntent(peer, 'Hi'), NearbyIntentFailure.peerGone);
   });
+
+  test('retry advertises presence before sending another greeting', () async {
+    await advertise(primary, primaryKey, await presence());
+    final peer = service.peers.single;
+    wire.sendRc = -2;
+    expect(
+      await service.sendIntent(peer, 'first'),
+      NearbyIntentFailure.peerGone,
+    );
+
+    wire.sendRc = 1;
+    wire.sends.clear();
+    expect(await service.sendIntent(peer, 'retry'), isA<PendingIntent>());
+    final route = wire.sends.where((send) => send.chat == primary);
+    expect(route.map((send) => send.peer), [null, primaryKey]);
+  });
+
+  test(
+    'greeting falls back when its preferred route cannot announce',
+    () async {
+      await advertise(primary, primaryKey, await presence());
+      await advertise(neighbour, neighbourKey, await presence(seq: 2));
+      wire.refusedAnnouncements.add(neighbour);
+      wire.sends.clear();
+
+      expect(
+        await service.sendIntent(service.peers.single, 'Hi'),
+        isA<PendingIntent>(),
+      );
+      expect(
+        wire.sends.where((send) => send.peer != null).single.peer,
+        primaryKey,
+      );
+    },
+  );
 }

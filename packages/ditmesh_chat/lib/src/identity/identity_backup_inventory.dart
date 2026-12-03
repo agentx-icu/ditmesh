@@ -16,9 +16,12 @@ extension _BackupInventory on Tim2ToxIdentityService {
     }
 
     add(BackupCategory.identity, await File(_paths.profileFile).length());
-    final queue = await BackupSnapshot.readQueue(_paths);
+    final queue = await BackupSnapshot.readQueue(
+      _paths,
+      requireReadable: false,
+    );
     var restoredPending = 0;
-    final training = await _trainingBackupFiles(requireReadable: false);
+    final training = await _trainingBackupFiles(requiresReadable: (_) => false);
     for (final (rel, file) in training) {
       if (rel == BackupSnapshot.bookmarksFile) {
         add(BackupCategory.conversationMeta, await file.length());
@@ -30,10 +33,20 @@ extension _BackupInventory on Tim2ToxIdentityService {
         add(BackupCategory.training, await file.length());
       }
     }
-    for (final (_, file) in await BackupSnapshot.files(
+    final uncertain = queue.where((row) => row.deliveryUnconfirmed).toList();
+    final delivered = <QueuedRow>{};
+    for (final (relative, file) in await BackupSnapshot.historyFiles(
       _paths.historyDirectory,
     )) {
       add(BackupCategory.chatHistory, await file.length());
+      if (queue.isNotEmpty) {
+        BackupSnapshot.withoutQueued(
+          relative,
+          await file.readAsBytes(),
+          queue,
+          delivered: delivered,
+        );
+      }
     }
     final meta = _metaFor(record.toxId);
     if (meta != null) {
@@ -59,7 +72,9 @@ extension _BackupInventory on Tim2ToxIdentityService {
       queue,
       meta?.withdrawals ?? const {},
     );
-    final pending = reviewable.length + restoredPending;
+    final pending =
+        reviewable.where((row) => !delivered.contains(row)).length +
+        restoredPending;
     if (pending > 0) {
       sizes[BackupCategory.pendingMessages] = BackupCategorySize(
         items: pending,
@@ -69,7 +84,9 @@ extension _BackupInventory on Tim2ToxIdentityService {
     return BackupInventory(
       sizes: sizes,
       pendingMessages: pending,
-      unconfirmedMessages: queue.where((row) => row.deliveryUnconfirmed).length,
+      unconfirmedMessages: uncertain
+          .where((row) => !delivered.contains(row))
+          .length,
       queuedInvites: meta?.queuedInvites.length ?? 0,
       profileHasPassword: _crypto.isEncrypted(
         await File(_paths.profileFile).readAsBytes(),
@@ -79,12 +96,12 @@ extension _BackupInventory on Tim2ToxIdentityService {
 
   Future<List<(String, File)>> _trainingBackupFiles({
     bool Function(String)? includes,
-    bool requireReadable = true,
-  }) => BackupSnapshot.trainingFiles(
+    bool Function(String)? requiresReadable,
+  }) => BackupSnapshot.versionedFiles(
     _paths.trainingDirectory,
     resolveSource: _trainingBackupSource,
     includes: includes,
-    requireReadable: requireReadable,
+    requiresReadable: requiresReadable,
   );
 
   Future<List<String>> _referencedMedia(

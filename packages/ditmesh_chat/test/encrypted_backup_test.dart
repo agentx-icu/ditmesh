@@ -919,13 +919,76 @@ void main() {
         ),
       );
       final (lines, n) = BackupSnapshot.withoutQueued(
-        'a.archive.jsonl',
+        '$kPeerKey.archive.jsonl',
         jsonl,
         queued,
       );
       expect(n, 1);
       expect(utf8.decode(lines), contains('"keep"'));
     });
+
+    test('legacy comparisons keep a different message kind separate', () {
+      final receipt = Uint8List.fromList(
+        utf8.encode(
+          '${jsonEncode({..._row('old', t0, 'shown-action'), 'contentKind': ChatMessageContentKind.action.name, 'isReceived': true})}\n',
+        ),
+      );
+      final delivered = <QueuedRow>{};
+      final (bytes, removed) = BackupSnapshot.withoutQueued(
+        '$kPeerKey.archive.jsonl',
+        receipt,
+        [queued.last],
+        delivered: delivered,
+      );
+      expect(bytes, same(receipt));
+      expect(removed, 0);
+      expect(delivered, isEmpty);
+    });
+
+    test('a durable receipt prefers its exact ID over legacy candidates', () {
+      final older = QueuedRow(
+        queueKey: kPeerKey,
+        conversationId: 'c2c_$kPeerKey',
+        text: 'QRL?',
+        queuedAt: t1,
+      );
+      final bytes = Uint8List.fromList(
+        utf8.encode(
+          '${jsonEncode({..._row('QRL?', t1, 'q1'), 'isRead': true})}\n',
+        ),
+      );
+      final delivered = <QueuedRow>{};
+      BackupSnapshot.withoutQueued('$kPeerKey.archive.jsonl', bytes, [
+        older,
+        queued.first,
+      ], delivered: delivered);
+      expect(delivered, {queued.first});
+    });
+
+    test(
+      'legacy list histories use the conversation encoded in the filename',
+      () {
+        final bytes = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode([
+              {..._row('QRL?', t1, 'q1'), 'isReceived': true},
+              _row('old', t0, 'old'),
+            ]),
+          ),
+        );
+        final delivered = <QueuedRow>{};
+        final (retained, removed) = BackupSnapshot.withoutQueued(
+          '$kPeerKey.json',
+          bytes,
+          queued,
+          delivered: delivered,
+        );
+        expect(delivered, {queued.first});
+        expect(removed, 1);
+        final rows = jsonDecode(utf8.decode(retained)) as List;
+        expect((rows.single as Map)['msgID'], 'q1');
+      },
+    );
 
     test(
       'tombstones are held back from history but are not unsent rows',
@@ -992,6 +1055,173 @@ void main() {
       );
     });
   });
+
+  test('identity-only backup survives a damaged outbox', () async {
+    final svc = await seeded();
+    addTearDown(svc.dispose);
+    await File(paths.offlineQueueFile).writeAsString('{malformed');
+    await File('${paths.offlineQueueFile}.bak').writeAsString('{malformed');
+
+    final bytes = await svc.exportEncryptedBackup(
+      request({BackupCategory.identity}),
+    );
+    final preview = await svc.previewEncryptedBackup(bytes, 'correct horse');
+    expect(preview.sizes.keys, {BackupCategory.identity});
+
+    await expectLater(
+      svc.exportEncryptedBackup(request({BackupCategory.chatHistory})),
+      throwsCode('invalid_backup'),
+    );
+  });
+
+  test('identity-only backup survives a damaged pending review file', () async {
+    final svc = await seeded();
+    addTearDown(svc.dispose);
+    final dir = await svc.dataDirectory();
+    await File(p.join(dir, restoredPendingDoc)).writeAsString('{malformed');
+
+    final bytes = await svc.exportEncryptedBackup(
+      request({BackupCategory.identity}),
+    );
+    final preview = await svc.previewEncryptedBackup(bytes, 'correct horse');
+    expect(preview.sizes.keys, {BackupCategory.identity});
+
+    await expectLater(
+      svc.exportEncryptedBackup(request({BackupCategory.pendingMessages})),
+      throwsCode('invalid_backup'),
+    );
+  });
+
+  test(
+    'an archived receipt cannot clear another conversation legacy queue',
+    () async {
+      final svc = await seeded();
+      addTearDown(svc.dispose);
+      final otherPeer = 'C' * 64;
+      final archiveName = '$kPeerKey.archive.jsonl';
+      final delivered = {
+        ..._row('QRL?', t1, 'sent-in-chat-a'),
+        'isReceived': true,
+      };
+      await File(
+        p.join(paths.historyDirectory, archiveName),
+      ).writeAsString('${jsonEncode(delivered)}\n');
+      await OfflineMessageQueuePersistence(
+        queueFilePath: paths.offlineQueueFile,
+      ).saveQueue({
+        otherPeer: [_item('QRL?', t1, null)],
+      });
+
+      expect((await svc.backupInventory()).pendingMessages, 1);
+      final bytes = await svc.exportEncryptedBackup(
+        request({BackupCategory.chatHistory, BackupCategory.pendingMessages}),
+      );
+      final other = IdentityPaths(p.join(tempRoot.path, 'copy'));
+      final restored = service(other);
+      addTearDown(restored.dispose);
+      final report = await restored.restoreEncryptedBackup(
+        bytes,
+        'correct horse',
+      );
+      expect(report.pendingForReview, 1);
+      final restoredPending = BackupSnapshot.pendingItems(
+        await File(
+          p.join(other.trainingDirectory, restoredPendingDoc),
+        ).readAsBytes(),
+      );
+      expect(restoredPending.single.conversationId, 'c2c_$otherPeer');
+      expect(
+        jsonDecode(
+          (await File(
+            p.join(other.historyDirectory, archiveName),
+          ).readAsLines()).single,
+        ),
+        delivered,
+      );
+    },
+  );
+
+  for (final control in [OfflineSendControl.dispatchUncertain, null]) {
+    test(
+      'a delivered message survives restore without a review item, control=$control',
+      () async {
+        final svc = await seeded();
+        addTearDown(svc.dispose);
+        final file = File(historyFile(paths));
+        final history = jsonDecode(await file.readAsString()) as Map;
+        ((history['messages'] as List).last as Map)['isReceived'] = true;
+        await file.writeAsString(jsonEncode(history));
+        await OfflineMessageQueuePersistence(
+          queueFilePath: paths.offlineQueueFile,
+        ).saveQueue({
+          kPeerKey: [_item('QRL?', t1, 'queued-1', control: control)],
+        });
+
+        final bytes = await svc.exportEncryptedBackup(
+          request({BackupCategory.chatHistory, BackupCategory.pendingMessages}),
+        );
+        final other = IdentityPaths(p.join(tempRoot.path, 'copy'));
+        final restored = service(other);
+        addTearDown(restored.dispose);
+        final report = await restored.restoreEncryptedBackup(
+          bytes,
+          'correct horse',
+        );
+        expect(report.pendingForReview, 0);
+
+        final exported =
+            jsonDecode(await File(historyFile(other)).readAsString()) as Map;
+        final messages = exported['messages'] as List;
+        expect(
+          messages
+              .where((row) => (row as Map)['msgID'] == 'queued-1')
+              .single['isReceived'],
+          isTrue,
+        );
+        expect((await svc.backupInventory()).unconfirmedMessages, 0);
+        expect((await svc.backupInventory()).pendingMessages, 0);
+        expect(File(other.offlineQueueFile).existsSync(), isFalse);
+
+        final pendingOnly = await svc.exportEncryptedBackup(
+          request({BackupCategory.pendingMessages}),
+        );
+        final preview = await svc.previewEncryptedBackup(
+          pendingOnly,
+          'correct horse',
+        );
+        expect(preview.pendingMessages, 0);
+      },
+    );
+  }
+
+  test(
+    'recoverable history receipts prevent resending after backup restore',
+    () async {
+      final svc = await seeded();
+      addTearDown(svc.dispose);
+      final primary = File(historyFile(paths));
+      final history = jsonDecode(await primary.readAsString()) as Map;
+      ((history['messages'] as List).last as Map)['isReceived'] = true;
+      await File('${primary.path}.bak').writeAsString(jsonEncode(history));
+      expect((await svc.backupInventory()).pendingMessages, 1);
+      await primary.writeAsString('{incomplete');
+
+      expect((await svc.backupInventory()).pendingMessages, 0);
+      final bytes = await svc.exportEncryptedBackup(
+        request({BackupCategory.chatHistory, BackupCategory.pendingMessages}),
+      );
+      final copy = IdentityPaths(p.join(tempRoot.path, 'copy'));
+      final restored = service(copy);
+      addTearDown(restored.dispose);
+      final report = await restored.restoreEncryptedBackup(
+        bytes,
+        'correct horse',
+      );
+      expect(report.pendingForReview, 0);
+      expect(jsonDecode(await File(historyFile(copy)).readAsString()), history);
+      expect(await primary.readAsString(), '{incomplete');
+    },
+  );
 }
 
 /// Fails the next `setStringList` once when [failNextListWrite] is set.

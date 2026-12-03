@@ -13,6 +13,8 @@ import sys
 import tempfile
 import unittest
 
+from verify_png import inspect_png
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = Path(os.environ.get("DITMESH_CAPTURE_TEST_SCRIPT", REPO / "tool/screenshots/capture.sh"))
 
@@ -23,6 +25,46 @@ def snapshot(root):
         for path in root.rglob("*")
         if path.is_file()
     }
+
+
+def indexed_fixture(depth, row, *chunks, width=1, color=3):
+    def chunk(kind, payload):
+        return (struct.pack(">I", len(payload)) + kind + payload
+                + struct.pack(">I", zlib.crc32(kind + payload)))
+
+    header = struct.pack(">IIBBBBB", width, 1, depth, color, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + b"".join(chunk(kind, payload) for kind, payload in chunks)
+            + chunk(b"IDAT", zlib.compress(b"\x00" + row)) + chunk(b"IEND", b""))
+
+
+class PngPaletteTest(unittest.TestCase):
+    def test_out_of_range_index_is_rejected_at_each_depth(self):
+        for depth in (1, 2, 4, 8):
+            with self.subTest(depth=depth), self.assertRaisesRegex(ValueError, "palette"):
+                inspect_png(indexed_fixture(depth, bytes([1 << (8 - depth)]),
+                                            (b"PLTE", b"\x00\x00\x00")))
+
+    def test_unused_packed_row_bits_do_not_affect_signature_or_palette(self):
+        palette = (b"PLTE", b"\x00\x00\x00")
+        self.assertEqual(inspect_png(indexed_fixture(2, b"\x00", palette)),
+                         inspect_png(indexed_fixture(2, b"\x3f", palette)))
+
+    def test_transparency_obeys_palette_and_color_type(self):
+        palette = (b"PLTE", b"\x00\x00\x00")
+        alpha = (b"tRNS", b"\x00")
+        inspect_png(indexed_fixture(8, b"\x00", palette, alpha))
+        for chunks in ((palette, (b"tRNS", b"\x00\x00")), (alpha, palette),
+                       (palette, alpha, alpha)):
+            with self.subTest(chunks=chunks), self.assertRaisesRegex(ValueError, "transparency"):
+                inspect_png(indexed_fixture(8, b"\x00", *chunks))
+        with self.assertRaisesRegex(ValueError, "transparency"):
+            inspect_png(indexed_fixture(8, bytes(4), alpha, color=6))
+
+    def test_suggested_rgb_palette_does_not_hide_duplicate_pixels(self):
+        row = b"\xff\x00\x00"
+        self.assertEqual(inspect_png(indexed_fixture(8, row, color=2)),
+                         inspect_png(indexed_fixture(8, row, (b"PLTE", bytes(3)), color=2)))
 
 
 class CaptureImportTest(unittest.TestCase):
@@ -213,6 +255,23 @@ fi
         self.assertIn("staging kept at", result.stderr)
         self.assertEqual(snapshot(self.output), before)
         self.assertEqual(snapshot(self.source), staged_before)
+
+    def test_indexed_png_without_palette_cannot_replace_gallery(self):
+        before = self.protect_destination()
+        rng = random.Random("indexed screenshot")
+        raw = b"".join(b"\x00" + rng.randbytes(96) for _ in range(96))
+
+        def chunk(kind, payload):
+            return (struct.pack(">I", len(payload)) + kind + payload
+                    + struct.pack(">I", zlib.crc32(kind + payload)))
+
+        png = (b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", 96, 96, 8, 3, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+        (self.source / "macos" / "en" / f"{self.scenes[0]}.png").write_bytes(png)
+        result = self.run_import(expected=1)
+        self.assertIn("palette", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
 
     def test_truncated_png_cannot_replace_gallery(self):
         before = self.protect_destination()

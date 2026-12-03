@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 
 
@@ -70,6 +72,37 @@ class IntegrationRunnerTests(unittest.TestCase):
         if not self.log.exists():
             return []
         return [json.loads(line) for line in self.log.read_text().splitlines()]
+
+    def test_failed_attempt_stops_a_child_that_outlives_the_command(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            ready, release, marker = (root / name for name in ("ready", "release", "marker"))
+            child = (
+                "import sys,time,pathlib\n"
+                "ready, release, marker = map(pathlib.Path, sys.argv[1:])\n"
+                "ready.touch()\n"
+                "deadline = time.monotonic() + 3\n"
+                "while not release.exists() and time.monotonic() < deadline: time.sleep(0.01)\n"
+                "if release.exists(): marker.touch()\n"
+            )
+            parent = (
+                "import subprocess,sys,time,pathlib\n"
+                "subprocess.Popen([sys.executable, '-c', *sys.argv[1:]], "
+                "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "ready = pathlib.Path(sys.argv[2])\n"
+                "deadline = time.monotonic() + 2\n"
+                "while not ready.exists() and time.monotonic() < deadline: time.sleep(0.01)\n"
+                "sys.exit(7 if ready.exists() else 6)\n"
+            )
+            result = subprocess.run(
+                [sys.executable, str(REPO_ROOT / DEADLINE), "5",
+                 sys.executable, "-c", parent, child, str(ready), str(release), str(marker)],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(result.returncode, 7, result.stderr)
+            release.touch()
+            time.sleep(0.25)
+            self.assertFalse(marker.exists(), "child continued after a failed attempt")
 
     def test_automated_files_only_and_argument_boundaries(self):
         self.fixtures(

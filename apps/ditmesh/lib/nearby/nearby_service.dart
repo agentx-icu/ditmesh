@@ -131,7 +131,7 @@ class NearbyService extends ChangeNotifier {
   final Map<String, Uint8List> _lastPayloadByNgcPk = {};
   final Map<String, List<DateTime>> _intentsInByNgcPk = {};
   final List<DateTime> _intentsOut = <DateTime>[];
-  final Map<String, Future<void>> _intentAnnouncements = {};
+  Future<Set<String>>? _intentAnnouncement;
   DateTime? _lastPeerJoinPresence;
 
   final Map<String, PendingIntent> _pendingByNonce = <String, PendingIntent>{};
@@ -209,7 +209,7 @@ class NearbyService extends ChangeNotifier {
     _lastPayloadByNgcPk.clear();
     _intentsInByNgcPk.clear();
     _pendingByNonce.clear();
-    _intentAnnouncements.clear();
+    _intentAnnouncement = null;
     _incoming.clear();
     _keys = null;
     _lastFix = null;
@@ -331,7 +331,7 @@ class NearbyService extends ChangeNotifier {
 
   // --- presence --------------------------------------------------------------
 
-  Future<void> _broadcastPresence() async {
+  Future<Set<String>> _broadcastPresence() async {
     final keys = _keys;
     final fix = _lastFix;
     final fixAt = _lastFixAt;
@@ -339,14 +339,14 @@ class NearbyService extends ChangeNotifier {
         fix == null ||
         fixAt == null ||
         _joinedChatIds.isEmpty) {
-      return;
+      return const {};
     }
     final now = _clock();
     final gen = _gen;
     final exp = _fixExpiration(fixAt);
-    if (exp <= now.millisecondsSinceEpoch ~/ 1000) return;
+    if (exp <= now.millisecondsSinceEpoch ~/ 1000) return const {};
     final chats = _joinedChatIds.where(_inWantedCell).toList();
-    if (chats.isEmpty) return;
+    if (chats.isEmpty) return const {};
     final avatar = _avatarHex().toLowerCase();
     final record = PresenceRecord(
       skHex: keys.skHex,
@@ -364,14 +364,15 @@ class NearbyService extends ChangeNotifier {
         !_live(gen) ||
         !_hasCurrentFix ||
         !identical(fix, _lastFix)) {
-      return;
+      return const {};
     }
-    var sent = false;
+    final sent = <String>{};
     for (final chatId in chats) {
       if (!_joinedChatIds.contains(chatId) || !_inWantedCell(chatId)) continue;
-      sent = _transport.send(chatId, bytes) == 1 || sent;
+      if (_transport.send(chatId, bytes) == 1) sent.add(chatId);
     }
-    if (sent) _lastPresenceAt = now;
+    if (sent.isNotEmpty) _lastPresenceAt = now;
+    return sent;
   }
 
   // --- events -----------------------------------------------------------------
@@ -381,7 +382,6 @@ class NearbyService extends ChangeNotifier {
   void _pruneExpired(DateTime now) {
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     _peers.removeWhere((_, p) => p.record.exp <= nowS);
-    _intentAnnouncements.removeWhere((key, _) => !_peers.containsKey(key));
     // A binding outlives the displayed record: an intent may follow a
     // presence that just expired. It goes once the key was silent for an
     // hour (the intent rate window) and has no peer on display.

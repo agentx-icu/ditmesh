@@ -124,7 +124,12 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
         stamps[f.path] = (await f.length(), await f.lastModified());
       }
     }
-    final queue = await BackupSnapshot.readQueue(_paths);
+    final queue = await BackupSnapshot.readQueue(
+      _paths,
+      requireReadable:
+          cats.contains(BackupCategory.chatHistory) ||
+          cats.contains(BackupCategory.pendingMessages),
+    );
     // Withdrawn rows stay withheld from history (the full queue filters it
     // below) but are not offered for review; the withdrawal records
     // themselves are not exported: a restore never rebuilds the outbox, so
@@ -133,7 +138,7 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
       queue,
       _metaFor(record.toxId)?.withdrawals ?? const {},
     );
-    var pendingItems = [for (final (i, q) in reviewable.indexed) q.toItem(i)];
+    final restoredPending = <RestoredPendingItem>[];
 
     Uint8List? audioIndex;
     for (final (rel, file) in await _selectedTrainingBackupFiles(cats)) {
@@ -147,10 +152,9 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
         }
       } else if (rel == BackupSnapshot.restoredPendingFile) {
         // Review items an earlier restore brought over stay reviewable.
-        pendingItems = [
-          ...pendingItems,
-          ...BackupSnapshot.pendingItems(await readFile(file)),
-        ];
+        restoredPending.addAll(
+          BackupSnapshot.pendingItems(await readFile(file)),
+        );
       } else {
         final inTraining = cats.contains(BackupCategory.training);
         final inMedia =
@@ -169,15 +173,15 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
       }
     }
     var withheld = 0;
-    if (cats.contains(BackupCategory.chatHistory)) {
-      for (final (rel, file) in await BackupSnapshot.files(
-        _paths.historyDirectory,
-      )) {
-        final (bytes, removed) = BackupSnapshot.withoutQueued(
-          rel,
-          await readFile(file),
-          queue,
-        );
+    final delivered = <QueuedRow>{};
+    for (final (rel, file) in await _historyFilesForBackup(cats, queue)) {
+      final (bytes, removed) = BackupSnapshot.withoutQueued(
+        rel,
+        await readFile(file),
+        queue,
+        delivered: delivered,
+      );
+      if (cats.contains(BackupCategory.chatHistory)) {
         withheld += removed;
         add(
           BackupCategory.chatHistory,
@@ -186,6 +190,11 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
         );
       }
     }
+    final pendingItems = [
+      for (final (index, row) in reviewable.indexed)
+        if (!delivered.contains(row)) row.toItem(index),
+      ...restoredPending,
+    ];
     final meta = _metaFor(record.toxId);
     if (cats.contains(BackupCategory.conversationMeta) && meta != null) {
       add(
@@ -238,7 +247,7 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
       );
     }
 
-    await BackupSnapshot.verifyStable(stamps, await _selection(cats));
+    await BackupSnapshot.verifyStable(stamps, await _selection(cats, queue));
 
     final manifest = <String, Object?>{
       'format': BackupSnapshot.manifestFormat,
@@ -283,9 +292,29 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
             cats.contains(BackupCategory.media),
       _ => cats.contains(BackupCategory.training),
     },
+    requiresReadable: (relative) =>
+        relative != BackupSnapshot.restoredPendingFile ||
+        cats.contains(BackupCategory.pendingMessages),
   );
 
-  Future<List<File>> _selection(Set<BackupCategory> cats) async {
+  Future<List<(String, File)>> _historyFilesForBackup(
+    Set<BackupCategory> cats,
+    List<QueuedRow> queue,
+  ) async {
+    // Pending-only backups also consult the durable receipts so a stale
+    // queue entry cannot come back as an unsent item to send again.
+    if (cats.contains(BackupCategory.chatHistory) ||
+        (cats.contains(BackupCategory.pendingMessages) &&
+            queue.any((row) => row.sendable))) {
+      return BackupSnapshot.historyFiles(_paths.historyDirectory);
+    }
+    return const [];
+  }
+
+  Future<List<File>> _selection(
+    Set<BackupCategory> cats,
+    List<QueuedRow> queue,
+  ) async {
     final training = await _selectedTrainingBackupFiles(cats);
     return [
       File(_paths.profileFile),
@@ -295,11 +324,7 @@ extension _EncryptedBackup on Tim2ToxIdentityService {
       ])
         if (await f.exists()) f,
       for (final (_, file) in training) file,
-      if (cats.contains(BackupCategory.chatHistory))
-        for (final (_, f) in await BackupSnapshot.files(
-          _paths.historyDirectory,
-        ))
-          f,
+      for (final (_, f) in await _historyFilesForBackup(cats, queue)) f,
       if (cats.contains(BackupCategory.media))
         for (final name in await _referencedMedia(training))
           if (await File(p.join(_mediaDirectory, name)).exists())
