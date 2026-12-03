@@ -12,6 +12,7 @@ import 'package:tim2tox_dart/utils/offline_message_queue_persistence.dart'
 import '../adapters/key_value_store.dart';
 import '../adapters/prefs_adapter.dart';
 import '../engine/chat_engine.dart';
+import '../engine/chat_live_location.dart';
 import '../engine/nearby_transport.dart';
 import '../logging/chat_logger.dart';
 import '../util/value_stream.dart';
@@ -23,7 +24,6 @@ import 'message_mapper.dart';
 import 'recording_metadata.dart';
 import '../engine/rhythm_protocol.dart';
 import 'pending_message_status.dart';
-
 part 'chat_service_blocking.dart';
 part 'chat_service_conversations.dart';
 part 'chat_service_friends.dart';
@@ -107,10 +107,13 @@ class Tim2ToxChatService
   final ChatLogger _logger;
   final Duration _pollInterval;
 
+  @override
   late final _FriendsPart _friendsPart;
+  @override
   late final _GroupsPart _groupsPart;
   @override
   late final _ConversationsPart _conversationsPart;
+  @override
   late final _BlockingPart _blockingPart;
 
   @override
@@ -188,6 +191,7 @@ class Tim2ToxChatService
   /// something checks this before publishing: a tick or callback started on
   /// a session that has since been detached must not repopulate the lists
   /// that [_bindSession] just emptied (or write into a newer session's view).
+  @override
   bool _isCurrent(FfiChatService svc) => identical(_service, svc) && !_disposed;
 
   /// Mutation-side counterpart of [_isCurrent]: a mutation that awaited the
@@ -202,19 +206,6 @@ class Tim2ToxChatService
       'not_connected',
       'Chat session was detached while the operation was in flight',
     );
-  }
-
-  /// [ConversationMetaStore.forget] with the session re-checked between
-  /// its writes: [_meta] follows the bound identity, so a detach or rebind
-  /// during the first write must not let the next ones land in another
-  /// identity's keys.
-  Future<void> _forgetMeta(FfiChatService svc, String conversationId) async {
-    await _meta.setPinned(conversationId, false);
-    _ensureCurrent(svc);
-    await _meta.setDraft(conversationId, '');
-    _ensureCurrent(svc);
-    await _meta.unhide(conversationId);
-    _ensureCurrent(svc);
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:provider/provider.dart';
+import '../../nearby/chat_location_controller.dart';
 import '../../nearby/nearby_controller.dart';
 
 import '../../i18n/l10n_extension.dart';
@@ -57,8 +58,10 @@ class ConversationAppBar extends StatelessWidget
             ),
             canShareLocation:
                 context.read<NearbyController?>()?.hasIdentity ?? false,
-            canViewSharedLocation:
-                target.kind == ConversationKind.c2c && !target.isSelf,
+            canViewSharedLocation: !target.isSelf,
+            canShareLiveLocation:
+                context.read<ChatLocationController?>()?.roomFor(target) !=
+                null,
             onMenu: onMenu,
           ),
         ],
@@ -131,6 +134,7 @@ class ConversationActions extends StatelessWidget {
     this.canModerate = false,
     this.canShareLocation = false,
     this.canViewSharedLocation = false,
+    this.canShareLiveLocation = false,
   });
 
   final MorsePlaybackSettings settings;
@@ -140,6 +144,7 @@ class ConversationActions extends StatelessWidget {
   final bool canModerate;
   final bool canShareLocation;
   final bool canViewSharedLocation;
+  final bool canShareLiveLocation;
   final ValueChanged<String> onMenu;
   final int inline;
 
@@ -239,14 +244,28 @@ class ConversationActions extends StatelessWidget {
                   title: Text(s.chatSendLocation),
                 ),
               ),
+            if (canShareLiveLocation)
+              PopupMenuItem(
+                value: 'shareLiveLocation',
+                child: ListTile(
+                  key: const Key('chat-share-live-location'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.location_searching),
+                  title: Text(s.chatLiveLocationShare),
+                ),
+              ),
             if (canViewSharedLocation)
               PopupMenuItem(
                 value: 'viewLocation',
                 child: ListTile(
                   key: const Key('chat-view-location'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.location_on_outlined),
-                  title: Text(s.chatViewLocation),
+                  leading: Icon(
+                    isGroup ? Icons.map_outlined : Icons.location_on_outlined,
+                  ),
+                  title: Text(
+                    isGroup ? s.chatMemberLocationsOnMap : s.chatViewLocation,
+                  ),
                 ),
               ),
             if (isGroup)

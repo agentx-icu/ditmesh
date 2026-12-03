@@ -4191,4 +4191,122 @@ class SEn extends S {
 
   @override
   String get deliveryFailedNext => 'Open the outbox to retry this message.';
+
+  @override
+  String get chatMemberLocations => 'Member locations';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return 'Send your current location to $name? Group members can save or forward it.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return 'Estimated accuracy: $meters m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => 'The selected coordinates may be sent to an external map service.';
+
+  @override
+  String get chatLiveLocationTitle => 'Live location';
+
+  @override
+  String get chatLiveLocationShare => 'Share live location';
+
+  @override
+  String get chatLiveLocationDetails => 'Only the people you select can receive updates. Sharing stops when you leave the app or hide its window.';
+
+  @override
+  String get chatLiveLocationApproximate => 'Approximate location (about a 1 km grid)';
+
+  @override
+  String get chatLiveLocationPrecise => 'Allow precise location for this share';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count selected · $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => 'Start sharing';
+
+  @override
+  String get chatLiveLocationStop => 'Stop sharing';
+
+  @override
+  String get chatLiveLocationUnsupported => 'Live sharing is unavailable in this chat. You can still send a single position.';
+
+  @override
+  String get chatLiveLocationNoPeers => 'No eligible recipients are online.';
+
+  @override
+  String get chatLiveLocationWaiting => 'Waiting for this person to share a live location.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'Live location · received at $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => 'Select up to 32 current group members.';
+
+  @override
+  String get chatLiveLocationEnded => 'Live location has ended.';
+
+  @override
+  String get chatLiveLocationShareOther => 'Stop your current live share before starting another.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => 'Location update unavailable';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'Group membership may change. Only the people you confirm can receive this live location.';
+
+  @override
+  String get chatLiveLocationView => 'View live location';
+
+  @override
+  String get chatLiveLocationUpdateSent => 'Location update sent.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => 'Waiting for a recipient to open the location page.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Apple Maps will open first. OpenStreetMap is the backup.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Your default map app will open first. OpenStreetMap is the backup.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap will open in your browser.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Member locations on map';
+
+  @override
+  String get chatMemberMapView => 'Map';
+
+  @override
+  String get chatMemberListView => 'List';
+
+  @override
+  String get chatMemberMapFit => 'Fit all positions';
+
+  @override
+  String get chatMemberMapAccessibility => 'Map of shared group member positions';
+
+  @override
+  String get chatMemberMapEmpty => 'No current group members have shared a position.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Zoom in';
+
+  @override
+  String get chatMemberMapZoomOut => 'Zoom out';
 }

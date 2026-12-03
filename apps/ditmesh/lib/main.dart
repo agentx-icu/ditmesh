@@ -32,6 +32,7 @@ import 'startup/desktop_startup_recovery.dart';
 import 'startup/initial_root_route.dart';
 import 'startup/startup_gate.dart';
 import 'startup/native_backend_startup.dart';
+import 'ui/chat/live_location_banner.dart';
 import 'ui/account/account_routes.dart';
 import 'ui/account/backup_file_gateway.dart';
 import 'ui/learn/settings/training_settings_entry.dart';
@@ -223,6 +224,7 @@ class DitmeshApp extends StatelessWidget {
             darkTheme: DitmeshTheme.dark(style: appearance.style),
             themeMode: appearance.themeMode,
             themeAnimationDuration: Duration.zero,
+            builder: (context, child) => LiveLocationOverlay(child: child!),
             onGenerateInitialRoutes: (_) => initialRootRoute(buildHome),
             routes: {
               Navigator.defaultRouteName: buildHome,

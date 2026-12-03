@@ -55,7 +55,13 @@ abstract class LocationSource {
   Future<bool> openSettings();
 }
 
-class GeolocatorLocationSource implements LocationSource {
+/// A source able to tell whether the OS grants full-accuracy location.
+abstract interface class LocationPrecisionSource {
+  Future<bool> isPrecise();
+}
+
+class GeolocatorLocationSource
+    implements LocationSource, LocationPrecisionSource {
   const GeolocatorLocationSource({
     this.statusTimeout = const Duration(seconds: 5),
     this.permissionTimeout = const Duration(seconds: 45),
@@ -74,6 +80,16 @@ class GeolocatorLocationSource implements LocationSource {
       return _map(await Geolocator.checkPermission().timeout(statusTimeout));
     } catch (_) {
       return LocationPermissionState.unavailable;
+    }
+  }
+
+  @override
+  Future<bool> isPrecise() async {
+    try {
+      return await Geolocator.getLocationAccuracy().timeout(statusTimeout) ==
+          LocationAccuracyStatus.precise;
+    } catch (_) {
+      return false;
     }
   }
 

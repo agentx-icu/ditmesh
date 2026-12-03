@@ -77,7 +77,8 @@ class NearbyController extends ChangeNotifier
   NearbyService? _nearby;
   NearbyService? get nearby => _nearby;
   bool _locationEnabled = false;
-  bool get locationEnabled => _locationEnabled;
+  int _pendingDisable = 0;
+  bool get locationEnabled => _locationEnabled && _pendingDisable == 0;
   bool _nearbyVisible = false;
   bool get nearbyVisible => _nearbyVisible;
   bool _busy = false;
@@ -235,7 +236,20 @@ class NearbyController extends ChangeNotifier
     };
   }
 
-  Future<bool> setLocationEnabled(bool value) => _change(() async {
+  Future<bool> setLocationEnabled(bool value) {
+    if (!value) {
+      _pendingDisable++;
+      _notify();
+    }
+    return _setLocationEnabled(value).whenComplete(() {
+      if (!value) {
+        _pendingDisable--;
+        _notify();
+      }
+    });
+  }
+
+  Future<bool> _setLocationEnabled(bool value) => _change(() async {
     final key = _key!;
     final epoch = _consentEpoch;
     if (value) {

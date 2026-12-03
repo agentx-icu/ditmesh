@@ -4155,6 +4155,124 @@ class SZh extends S {
 
   @override
   String get deliveryFailedNext => '可在「待发送与失败消息」中重试这条消息。';
+
+  @override
+  String get chatMemberLocations => '群成员位置';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return '向群聊「$name」发送当前位置？群成员可以保存或转发此位置。';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return '系统估计精度：$meters 米';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => '所选坐标可能发送到外部地图服务。';
+
+  @override
+  String get chatLiveLocationTitle => '实时位置';
+
+  @override
+  String get chatLiveLocationShare => '共享实时位置';
+
+  @override
+  String get chatLiveLocationDetails => '只有你选中的成员可以收到位置更新。应用切到后台或隐藏窗口时会停止共享。';
+
+  @override
+  String get chatLiveLocationApproximate => '大致位置（约 1 公里网格）';
+
+  @override
+  String get chatLiveLocationPrecise => '允许本次共享精确位置';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · 已选 $count 人 · 剩余 $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => '开始共享';
+
+  @override
+  String get chatLiveLocationStop => '停止共享';
+
+  @override
+  String get chatLiveLocationUnsupported => '此聊天暂不支持实时共享。你仍可发送一次当前位置。';
+
+  @override
+  String get chatLiveLocationNoPeers => '没有符合条件的在线接收人。';
+
+  @override
+  String get chatLiveLocationWaiting => '等待对方开始共享实时位置。';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return '实时位置 · 收到于 $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => '最多选择 32 位当前群成员。';
+
+  @override
+  String get chatLiveLocationEnded => '实时位置已结束。';
+
+  @override
+  String get chatLiveLocationShareOther => '请先停止当前实时共享。';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => '暂时无法更新位置';
+
+  @override
+  String get chatLiveLocationGroupAudience => '群成员可能变化，只有本次确认的成员可以收到实时位置。';
+
+  @override
+  String get chatLiveLocationView => '查看实时位置';
+
+  @override
+  String get chatLiveLocationUpdateSent => '已发送位置更新。';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => '等待接收人打开位置页。';
+
+  @override
+  String get chatLocationMapsAppleProviders => '先打开 Apple 地图，也可以回退到 OpenStreetMap。';
+
+  @override
+  String get chatLocationMapsSystemProviders => '先打开默认地图应用，也可以回退到 OpenStreetMap。';
+
+  @override
+  String get chatLocationMapsWebProvider => '将在浏览器中打开 OpenStreetMap。';
+
+  @override
+  String get chatMemberLocationsOnMap => '在地图上查看群成员位置';
+
+  @override
+  String get chatMemberMapView => '地图';
+
+  @override
+  String get chatMemberListView => '列表';
+
+  @override
+  String get chatMemberMapFit => '显示所有位置';
+
+  @override
+  String get chatMemberMapAccessibility => '群成员分享的位置地图';
+
+  @override
+  String get chatMemberMapEmpty => '当前群成员尚未分享位置。';
+
+  @override
+  String get chatMemberMapZoomIn => '放大地图';
+
+  @override
+  String get chatMemberMapZoomOut => '缩小地图';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8308,4 +8426,122 @@ class SZhHant extends SZh {
 
   @override
   String get deliveryFailedNext => '可在「待傳送與失敗訊息」中重試這則訊息。';
+
+  @override
+  String get chatMemberLocations => '群組成員位置';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return '要將目前的位置傳送到群組「$name」嗎？群組成員可以儲存或轉傳。';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return '系統估計精確度：$meters 公尺';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => '所選座標可能會傳送到外部地圖服務。';
+
+  @override
+  String get chatLiveLocationTitle => '即時位置';
+
+  @override
+  String get chatLiveLocationShare => '分享即時位置';
+
+  @override
+  String get chatLiveLocationDetails => '只有你選取的成員可以收到位置更新。應用程式切到背景或隱藏視窗時會停止分享。';
+
+  @override
+  String get chatLiveLocationApproximate => '大致位置（約 1 公里網格）';
+
+  @override
+  String get chatLiveLocationPrecise => '允許本次分享精確位置';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes 分鐘';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · 已選 $count 人 · 剩餘 $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => '開始分享';
+
+  @override
+  String get chatLiveLocationStop => '停止分享';
+
+  @override
+  String get chatLiveLocationUnsupported => '這個聊天室無法即時分享。你仍可傳送一次目前的位置。';
+
+  @override
+  String get chatLiveLocationNoPeers => '沒有符合條件的線上接收者。';
+
+  @override
+  String get chatLiveLocationWaiting => '等待對方開始分享即時位置。';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return '即時位置 · 收到於 $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => '最多選擇 32 位目前的群組成員。';
+
+  @override
+  String get chatLiveLocationEnded => '即時位置已結束。';
+
+  @override
+  String get chatLiveLocationShareOther => '請先停止目前的即時分享。';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => '暫時無法更新位置';
+
+  @override
+  String get chatLiveLocationGroupAudience => '群組成員可能變更，只有這次確認的成員可以收到即時位置。';
+
+  @override
+  String get chatLiveLocationView => '查看即時位置';
+
+  @override
+  String get chatLiveLocationUpdateSent => '已傳送位置更新。';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => '等待接收者開啟位置頁面。';
+
+  @override
+  String get chatLocationMapsAppleProviders => '先開啟 Apple 地圖，也可以改用 OpenStreetMap。';
+
+  @override
+  String get chatLocationMapsSystemProviders => '先開啟預設地圖應用程式，也可以改用 OpenStreetMap。';
+
+  @override
+  String get chatLocationMapsWebProvider => '將在瀏覽器中開啟 OpenStreetMap。';
+
+  @override
+  String get chatMemberLocationsOnMap => '在地圖上查看群組成員位置';
+
+  @override
+  String get chatMemberMapView => '地圖';
+
+  @override
+  String get chatMemberListView => '列表';
+
+  @override
+  String get chatMemberMapFit => '顯示所有位置';
+
+  @override
+  String get chatMemberMapAccessibility => '群組成員分享的位置地圖';
+
+  @override
+  String get chatMemberMapEmpty => '目前的群組成員尚未分享位置。';
+
+  @override
+  String get chatMemberMapZoomIn => '放大地圖';
+
+  @override
+  String get chatMemberMapZoomOut => '縮小地圖';
 }

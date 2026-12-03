@@ -114,4 +114,10 @@ class _ListenerAdapter with WindowListener {
 
   @override
   void onWindowUnmaximize() => handler.onBoundsChanged();
+
+  @override
+  void onWindowMinimize() => handler.onMinimizedChanged(true);
+
+  @override
+  void onWindowRestore() => handler.onMinimizedChanged(false);
 }

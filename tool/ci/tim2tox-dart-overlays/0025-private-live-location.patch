@@ -1,0 +1,1504 @@
+diff --git a/lib/ffi/tim2tox_ffi.dart b/lib/ffi/tim2tox_ffi.dart
+index cbf658c..8adf97a 100644
+--- a/lib/ffi/tim2tox_ffi.dart
++++ b/lib/ffi/tim2tox_ffi.dart
+@@ -521,6 +521,15 @@ typedef _iterate_instance_c = ffi.Int32 Function(ffi.Int64);
+ typedef _set_default_test_mode_c = ffi.Int32 Function(ffi.Int32);
+
+ /// Low-level FFI bindings to tim2tox C library
++typedef _live_location_send_c = ffi.Int32 Function(
++    ffi.Int64, ffi.Int64, ffi.Int32, ffi.Pointer<pkgffi.Utf8>,
++    ffi.Pointer<pkgffi.Utf8>, ffi.Pointer<ffi.Uint8>, ffi.Int32);
++typedef _live_location_poll_c = ffi.Int32 Function(
++    ffi.Int64, ffi.Int64, ffi.Pointer<ffi.Uint8>, ffi.Int32);
++typedef _live_location_roster_c = ffi.Int32 Function(
++    ffi.Int64, ffi.Int64, ffi.Pointer<pkgffi.Utf8>,
++    ffi.Pointer<ffi.Uint8>, ffi.Int32);
++
+ // Rendezvous groups (tim2tox_ffi.h "Rendezvous groups").
+ typedef _rendezvous_set_convention_c = ffi.Int32 Function(
+     ffi.Pointer<pkgffi.Utf8>, ffi.Pointer<pkgffi.Utf8>);
+@@ -904,6 +913,39 @@ class Tim2ToxFfi {
+           _send_group_custom_c,
+           int Function(ffi.Pointer<pkgffi.Utf8>, ffi.Pointer<ffi.Uint8>,
+               int)>('tim2tox_ffi_send_group_custom');
++  /// Optional on older native artifacts. Probe before touching the bindings.
++  late final bool hasLiveLocationTransport =
++      _lib.providesSymbol('tim2tox_ffi_live_location_send') &&
++      _lib.providesSymbol('tim2tox_ffi_live_location_poll') &&
++      _lib.providesSymbol('tim2tox_ffi_live_location_roster') &&
++      _lib.providesSymbol('tim2tox_ffi_live_location_chat_id') &&
++      _lib.providesSymbol('tim2tox_ffi_get_session_epoch');
++
++  late final int Function(int, int, int, ffi.Pointer<pkgffi.Utf8>,
++          ffi.Pointer<pkgffi.Utf8>, ffi.Pointer<ffi.Uint8>, int)
++      liveLocationSend = _lib.lookupFunction<
++          _live_location_send_c,
++          int Function(int, int, int, ffi.Pointer<pkgffi.Utf8>,
++              ffi.Pointer<pkgffi.Utf8>, ffi.Pointer<ffi.Uint8>,
++              int)>('tim2tox_ffi_live_location_send');
++
++  late final int Function(int, int, ffi.Pointer<ffi.Uint8>, int)
++      liveLocationPoll = _lib.lookupFunction<_live_location_poll_c,
++          int Function(int, int, ffi.Pointer<ffi.Uint8>,
++              int)>('tim2tox_ffi_live_location_poll');
++
++  late final int Function(int, int, ffi.Pointer<pkgffi.Utf8>,
++          ffi.Pointer<ffi.Uint8>, int)
++      liveLocationRoster = _lib.lookupFunction<_live_location_roster_c,
++          int Function(int, int, ffi.Pointer<pkgffi.Utf8>,
++              ffi.Pointer<ffi.Uint8>, int)>('tim2tox_ffi_live_location_roster');
++
++  late final int Function(int, int, ffi.Pointer<pkgffi.Utf8>,
++          ffi.Pointer<ffi.Uint8>, int)
++      liveLocationChatId = _lib.lookupFunction<_live_location_roster_c,
++          int Function(int, int, ffi.Pointer<pkgffi.Utf8>,
++              ffi.Pointer<ffi.Uint8>, int)>('tim2tox_ffi_live_location_chat_id');
++
+   // --- Rendezvous groups (see RendezvousTransport) ---
+   late final int Function(ffi.Pointer<pkgffi.Utf8>, ffi.Pointer<pkgffi.Utf8>)
+       rendezvousSetConvention = _lib.lookupFunction<
+diff --git a/lib/live_location/live_location.dart b/lib/live_location/live_location.dart
+new file mode 100644
+index 0000000..0795b65
+--- /dev/null
++++ b/lib/live_location/live_location.dart
+@@ -0,0 +1,2 @@
++export 'live_location_controller.dart';
++export 'live_location_models.dart';
+diff --git a/lib/live_location/live_location_controller.dart b/lib/live_location/live_location_controller.dart
+new file mode 100644
+index 0000000..cf73b7f
+--- /dev/null
++++ b/lib/live_location/live_location_controller.dart
+@@ -0,0 +1,592 @@
++import 'dart:async';
++import 'dart:math';
++
++import 'live_location_models.dart';
++import 'live_location_wire.dart';
++
++part 'live_location_state.dart';
++
++const _watchInterval = Duration(seconds: 10);
++const _watchLifetime = Duration(seconds: 30);
++const _renewalInterval = Duration(seconds: 20);
++const _leaseLifetime = Duration(seconds: 75);
++const _sampleInterval = Duration(seconds: 25);
++const _fixLifetime = Duration(seconds: 30);
++const _recipientLimit = 32;
++const _retirementLimit = 32;
++final _random = Random.secure();
++
++Duration Function() _monotonicClock() {
++  final clock = Stopwatch()..start();
++  return () => clock.elapsed;
++}
++
++String _randomId() => List.generate(
++  16,
++  (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
++).join();
++
++Duration _earlier(Duration a, Duration b) => a <= b ? a : b;
++
++/// One foreground publication and one foreground view. Ownership and OS
++/// visibility are supplied by the host app. No history or queue is involved.
++final class LiveLocationController {
++  LiveLocationController({
++    required LiveLocationTransport transport,
++    required Future<LiveLocationFix?> Function() locate,
++    required bool Function(LiveLocationTarget, String) isAllowed,
++    Future<bool> Function()? canLocate,
++    DateTime Function()? now,
++    Duration Function()? elapsed,
++    bool autoTick = true,
++  }) : _transport = transport,
++       _locate = locate,
++       _isAllowed = isAllowed,
++       _canLocate = canLocate,
++       _now = now ?? DateTime.now,
++       _elapsed = elapsed ?? _monotonicClock(),
++       _autoTick = autoTick {
++    _subscription = _transport.packets.listen(_receive);
++  }
++
++  final LiveLocationTransport _transport;
++  final Future<LiveLocationFix?> Function() _locate;
++  final bool Function(LiveLocationTarget, String) _isAllowed;
++  final Future<bool> Function()? _canLocate;
++  final DateTime Function() _now;
++  final Duration Function() _elapsed;
++  final bool _autoTick;
++  final _changes = StreamController<void>.broadcast();
++  final _budget = _PacketBudget();
++  late final StreamSubscription<LiveLocationPacket> _subscription;
++  Timer? _timer;
++  _Publication? _publication;
++  _LocationView? _view;
++  bool _locating = false;
++  bool _disposed = false;
++
++  Stream<void> get changes => _changes.stream;
++  LiveLocationShare? get sharing => _publication?.summary;
++  DateTime? get lastSentAt => _publication?.lastSentAt;
++  Duration? get remaining {
++    final end = _publication?.end;
++    if (end == null) return null;
++    final left = end - _elapsed();
++    return left < Duration.zero ? Duration.zero : left;
++  }
++
++  bool get hasViewers {
++    final now = _elapsed();
++    return _publication?.peers.values.any((p) => p.hasLease(now)) ?? false;
++  }
++
++  Map<String, LiveLocationSample> get locations {
++    final view = _view;
++    if (view == null) return const {};
++    final now = _elapsed();
++    return Map.unmodifiable({
++      for (final row in view.peers.entries)
++        if (_isAllowed(view.target, row.key) &&
++            row.value.active?.sample != null &&
++            row.value.active!.displayUntil > now)
++          row.key: row.value.active!.sample!,
++    });
++  }
++
++  bool startShare(
++    LiveLocationTarget target, {
++    required Set<String> audience,
++    required Duration duration,
++    required bool precise,
++  }) {
++    if (_disposed ||
++        !_transport.available ||
++        _publication != null ||
++        !liveLocationKey(target.id) ||
++        duration < const Duration(minutes: 5) ||
++        duration > const Duration(minutes: 30)) {
++      return false;
++    }
++    final peers = _selectedPeers(target, audience);
++    if (peers.isEmpty || peers.length != audience.length) return false;
++    _publication = _Publication(
++      target: target,
++      duration: duration,
++      startedAt: _now(),
++      end: _elapsed() + duration,
++      precise: precise,
++      audience: peers,
++    );
++    _refreshTimer();
++    _notify();
++    return true;
++  }
++
++  void openView(LiveLocationTarget target, {required Set<String> peers}) {
++    closeView();
++    if (_disposed || !_transport.available || !liveLocationKey(target.id)) {
++      return;
++    }
++    _view = _LocationView(target, _selectedPeers(target, peers));
++    _advanceView(_elapsed());
++    _refreshTimer();
++    _notify();
++  }
++
++  Set<String> _selectedPeers(LiveLocationTarget target, Set<String> peers) {
++    if (peers.length > _recipientLimit) return {};
++    return {
++      for (final peer in peers.map((key) => key.toLowerCase()))
++        if (liveLocationKey(peer) &&
++            (target.group || peer == target.id.toLowerCase()) &&
++            _isAllowed(target, peer))
++          peer,
++    };
++  }
++
++  void revokePeer(LiveLocationTarget target, String peer) {
++    final key = peer.toLowerCase();
++    final publication = _publication;
++    if (publication?.target == target) {
++      publication!.peers.remove(key);
++      if (publication.peers.isEmpty) stopShare();
++    }
++    final view = _view;
++    if (view?.target == target) view!.peers.remove(key);
++    _notify();
++  }
++
++  void revokeTarget(LiveLocationTarget target) {
++    if (_publication?.target == target) stopShare();
++    if (_view?.target == target) closeView();
++  }
++
++  void stopShare() {
++    final publication = _publication;
++    if (publication == null) return;
++    _publication = null;
++    for (final entry in publication.peers.entries) {
++      if (entry.value.active != null || entry.value.pending != null) {
++        _send(publication.target, entry.key, LiveLocationType.stop, {
++          'shareId': publication.id,
++        });
++      }
++    }
++    _refreshTimer();
++    _notify();
++  }
++
++  void closeView() {
++    final view = _view;
++    if (view == null) return;
++    _view = null;
++    for (final entry in view.peers.entries) {
++      for (final id in entry.value.grants.keys) {
++        _send(view.target, entry.key, LiveLocationType.unwatch, {
++          'viewerId': view.id,
++          'shareId': id,
++        });
++      }
++    }
++    _refreshTimer();
++    _notify();
++  }
++
++  void dispose() {
++    if (_disposed) return;
++    stopShare();
++    closeView();
++    _disposed = true;
++    unawaited(_subscription.cancel());
++    unawaited(_changes.close());
++  }
++
++  void _refreshTimer() {
++    if (_publication == null && _view == null) {
++      _timer?.cancel();
++      _timer = null;
++      _budget.clear();
++    } else if (_autoTick) {
++      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
++        unawaited(tick());
++      });
++    }
++  }
++
++  void _notify() {
++    if (!_disposed) _changes.add(null);
++  }
++
++  bool _send(
++    LiveLocationTarget target,
++    String peer,
++    LiveLocationType type,
++    Map<String, Object> fields,
++  ) {
++    return _transport.available &&
++        _isAllowed(target, peer) &&
++        _transport.send(target, peer, LiveLocationFrame(type, fields).encode());
++  }
++
++  Future<void> tick() async {
++    if (_disposed) return;
++    if (!_transport.available) {
++      stopShare();
++      closeView();
++      return;
++    }
++    final now = _elapsed();
++    _advanceView(now);
++    final publication = _publication;
++    if (publication != null && now >= publication.end) {
++      stopShare();
++      return;
++    }
++    if (publication != null) await _sample(publication, now);
++  }
++
++  void _advanceView(Duration now) {
++    final view = _view;
++    if (view == null) return;
++    for (final entry in view.peers.entries.toList()) {
++      if (!identical(view, _view)) return;
++      final peerKey = entry.key;
++      if (!_isAllowed(view.target, peerKey)) {
++        revokePeer(view.target, peerKey);
++        continue;
++      }
++      final peer = entry.value;
++      final markChanged = peer.expire(now);
++      if (markChanged) _notify();
++      if (peer.stopped) continue;
++      if (peer.nextWatch <= now) {
++        peer.nextWatch = now + _watchInterval;
++        final seq = ++peer.watchSeq;
++        peer.watches[seq] = now;
++        _send(view.target, peerKey, LiveLocationType.watch, {
++          'viewerId': view.id,
++          'watchSeq': seq,
++        });
++      }
++      for (final grant in peer.grants.values.toList()) {
++        if (grant.nextRenewal <= now) {
++          _renew(view, peerKey, grant, now);
++        }
++      }
++    }
++  }
++
++  bool _live(_Publication publication) =>
++      identical(_publication, publication) &&
++      _transport.available &&
++      _elapsed() < publication.end;
++
++  Future<void> _sample(_Publication publication, Duration now) async {
++    if (_locating ||
++        now < publication.nextSample ||
++        !publication.peers.entries.any(
++          (entry) =>
++              entry.value.hasLease(now) &&
++              _isAllowed(publication.target, entry.key),
++        )) {
++      return;
++    }
++    publication.nextSample = now + _sampleInterval;
++    _locating = true;
++    try {
++      if (!await _authorized(publication)) return;
++      if (!publication.peers.entries.any(
++        (entry) =>
++            entry.value.hasLease(_elapsed()) &&
++            _isAllowed(publication.target, entry.key),
++      )) {
++        return;
++      }
++      final fix = await _locate();
++      if (fix == null || !await _authorized(publication)) return;
++      final currentTime = _now();
++      if (!_validFix(fix, currentTime)) return;
++      final mode =
++          publication.precise &&
++          !fix.approximate &&
++          (fix.accuracyMeters ?? 0) < 1000;
++      final fields = _encodeFix(fix, precise: mode);
++      final sequence = ++publication.sequence;
++      for (final entry in publication.peers.entries.toList()) {
++        if (!_live(publication)) break;
++        final peer = entry.key;
++        final recipient = entry.value;
++        final view = recipient.active;
++        if (!identical(publication.peers[peer], recipient) ||
++            view == null ||
++            view.expires <= _elapsed()) {
++          continue;
++        }
++        if (_send(publication.target, peer, LiveLocationType.fix, {
++          'shareId': publication.id,
++          'leaseId': view.leaseId!,
++          'seq': sequence,
++          ...fields,
++        })) {
++          publication.lastSentAt = currentTime;
++        }
++      }
++    } on Exception {
++      // Providers may fail transiently. The next sampling interval can retry.
++    } finally {
++      _locating = false;
++      _notify();
++    }
++  }
++
++  Future<bool> _authorized(_Publication publication) async {
++    if (!_live(publication)) return false;
++    final check = _canLocate;
++    if (check != null && !await check()) {
++      if (identical(_publication, publication)) stopShare();
++      return false;
++    }
++    return _live(publication);
++  }
++
++  static bool _validFix(LiveLocationFix fix, DateTime now) =>
++      fix.latitude.isFinite &&
++      fix.longitude.isFinite &&
++      fix.latitude.abs() <= 90 &&
++      fix.longitude.abs() <= 180 &&
++      !fix.at.isAfter(now) &&
++      now.difference(fix.at) <= _fixLifetime;
++
++  static Map<String, Object> _encodeFix(
++    LiveLocationFix fix, {
++    required bool precise,
++  }) {
++    int scale(double value) =>
++        precise ? (value * 10000000).round() : (value * 100).round() * 100000;
++    final accuracy = fix.accuracyMeters;
++    return {
++      'latE7': scale(fix.latitude),
++      'lonE7': scale(fix.longitude),
++      'precision': precise ? 'precise' : 'approximate',
++      if (accuracy != null &&
++          accuracy.isFinite &&
++          accuracy >= 0 &&
++          accuracy <= 20000000)
++        'accuracyM': precise
++            ? accuracy.ceil()
++            : max(1000, (accuracy / 1000).ceil() * 1000),
++    };
++  }
++
++  void _receive(LiveLocationPacket packet) {
++    if (_disposed || packet.wire.length > liveLocationBodyLimit) return;
++    final target = packet.target;
++    final peer = packet.sender.toLowerCase();
++    final publication = _publication;
++    final view = _view;
++    final recipient = publication?.target == target
++        ? publication!.peers[peer]
++        : null;
++    final viewer = view?.target == target ? view!.peers[peer] : null;
++    if ((recipient == null && viewer == null) || !_isAllowed(target, peer)) {
++      return;
++    }
++    final now = _elapsed();
++    if (!_budget.allow(target, peer, now)) return;
++    final frame = LiveLocationFrame.tryDecode(packet.wire);
++    if (frame == null) return;
++    switch (frame.type) {
++      case LiveLocationType.watch:
++      case LiveLocationType.lease:
++      case LiveLocationType.unwatch:
++        if (recipient != null && publication!.end > now) {
++          _onPublicationFrame(publication, peer, recipient, frame, now);
++        }
++      case LiveLocationType.offer:
++      case LiveLocationType.fix:
++      case LiveLocationType.stop:
++        if (viewer != null && !viewer.stopped) {
++          _onViewFrame(view!, peer, viewer, frame, now);
++        }
++    }
++  }
++
++  void _onPublicationFrame(
++    _Publication publication,
++    String peer,
++    _Recipient recipient,
++    LiveLocationFrame frame,
++    Duration now,
++  ) {
++    final viewerId = frame.text('viewerId');
++    if (recipient.stopped || recipient.retired.contains(viewerId)) return;
++    switch (frame.type) {
++      case LiveLocationType.watch:
++        final remain = (publication.end - now).inSeconds;
++        if (remain < 1) return;
++        final page = recipient.offer(viewerId);
++        final watch = frame.integer('watchSeq');
++        final offerId = page.offerFor(watch, now);
++        if (offerId == null) return;
++        _send(publication.target, peer, LiveLocationType.offer, {
++          'viewerId': viewerId,
++          'watchSeq': watch,
++          'shareId': publication.id,
++          'offerId': offerId,
++          'remainingSec': remain,
++        });
++      case LiveLocationType.lease:
++        if (frame.text('shareId') != publication.id) return;
++        final page = recipient.find(viewerId);
++        final seq = frame.integer('leaseSeq');
++        if (page == null || seq <= page.sequence) return;
++        final expires = page.consumeOffer(frame.text('offerId'), now);
++        if (expires == null) return;
++        recipient.activate(page);
++        page
++          ..sequence = seq
++          ..leaseId = frame.text('leaseId')
++          ..expires = _earlier(publication.end, expires);
++        _notify();
++        if (_autoTick) unawaited(_sample(publication, now));
++      case LiveLocationType.unwatch:
++        if (frame.text('shareId') != publication.id) return;
++        recipient.retire(viewerId);
++        _notify();
++      default:
++        return;
++    }
++  }
++
++  void _onViewFrame(
++    _LocationView view,
++    String key,
++    _ViewPeer peer,
++    LiveLocationFrame frame,
++    Duration now,
++  ) {
++    final id = frame.text('shareId');
++    if (peer.retired.contains(id)) return;
++    switch (frame.type) {
++      case LiveLocationType.stop:
++        peer.retire(id);
++        _notify();
++      case LiveLocationType.offer:
++        _offer(view, key, peer, frame, id, now);
++      case LiveLocationType.fix:
++        _acceptFix(peer, frame, id, now);
++      default:
++        return;
++    }
++  }
++
++  void _offer(
++    _LocationView view,
++    String key,
++    _ViewPeer peer,
++    LiveLocationFrame frame,
++    String id,
++    Duration now,
++  ) {
++    if (frame.text('viewerId') != view.id) return;
++    final sequence = frame.integer('watchSeq');
++    final sent = peer.watches.remove(sequence);
++    if (sent == null || sent + _watchLifetime <= now) return;
++    final deadline = sent + Duration(seconds: frame.integer('remainingSec'));
++    if (deadline <= now) return;
++    final offerId = frame.text('offerId');
++    final existing = peer.grants[id];
++    if (existing != null) {
++      if (sequence <= existing.watchSeq) return;
++      existing
++        ..deadline = _earlier(existing.deadline, deadline)
++        ..displayUntil = _earlier(existing.displayUntil, deadline)
++        ..watchSeq = sequence
++        ..offerId = offerId
++        ..offerUntil = sent + _watchLifetime;
++      if (existing.nextRenewal <= now) _renew(view, key, existing, now);
++      _notify();
++      return;
++    }
++    if (sequence <= (peer.active?.watchSeq ?? 0)) return;
++    final pending = peer.grants.values
++        .where((g) => g != peer.active)
++        .firstOrNull;
++    if (pending != null) {
++      if (sequence <= pending.watchSeq) return;
++      peer.retire(pending.id);
++    }
++    if (peer.stopped) return;
++    final grant = _ReadGrant(
++      id,
++      offerId,
++      sequence,
++      deadline,
++      sent + _watchLifetime,
++    );
++    peer.grants[id] = grant;
++    _renew(view, key, grant, now);
++  }
++
++  void _renew(_LocationView view, String peer, _ReadGrant grant, Duration now) {
++    if (!identical(view, _view) ||
++        now >= grant.deadline ||
++        now >= grant.offerUntil ||
++        grant.lastUsedOffer == grant.offerId) {
++      return;
++    }
++    grant.nextRenewal = now + _renewalInterval;
++    grant.lastUsedOffer = grant.offerId;
++    final lease = _randomId();
++    grant.leases[lease] = _earlier(grant.deadline, now + _leaseLifetime);
++    while (grant.leases.length > 3) {
++      grant.leases.remove(grant.leases.keys.first);
++    }
++    _send(view.target, peer, LiveLocationType.lease, {
++      'viewerId': view.id,
++      'shareId': grant.id,
++      'offerId': grant.offerId,
++      'leaseSeq': ++grant.leaseSeq,
++      'leaseId': lease,
++    });
++  }
++
++  void _acceptFix(
++    _ViewPeer peer,
++    LiveLocationFrame frame,
++    String id,
++    Duration now,
++  ) {
++    final grant = peer.grants[id];
++    if (grant == null || grant.deadline <= now) return;
++    final leaseEnd = grant.leases[frame.text('leaseId')];
++    final sequence = frame.integer('seq');
++    if (leaseEnd == null || leaseEnd <= now || sequence <= grant.lastSequence) {
++      return;
++    }
++    final old = peer.active;
++    if (old != null && old != grant) {
++      if (grant.watchSeq <= old.watchSeq) return;
++      peer.retire(old.id);
++      if (peer.stopped) return;
++    }
++    final received = _now();
++    final precise = frame.text('precision') == 'precise';
++    peer.active = grant;
++    grant
++      ..lastSequence = sequence
++      ..displayUntil = _earlier(grant.deadline, leaseEnd)
++      ..sample = LiveLocationSample(
++        fix: LiveLocationFix(
++          latitude: frame.integer('latE7') / 10000000,
++          longitude: frame.integer('lonE7') / 10000000,
++          accuracyMeters: (frame.fields['accuracyM'] as int?)?.toDouble(),
++          at: received,
++          approximate: !precise,
++        ),
++        precise: precise,
++        receivedAt: received,
++      );
++    _notify();
++  }
++}
+diff --git a/lib/live_location/live_location_models.dart b/lib/live_location/live_location_models.dart
+new file mode 100644
+index 0000000..95d38ec
+--- /dev/null
++++ b/lib/live_location/live_location_models.dart
+@@ -0,0 +1,90 @@
++final class LiveLocationTarget {
++  const LiveLocationTarget({required this.id, required this.group});
++
++  /// An NGC chat ID for a group, or a long-term public key for a friend.
++  final String id;
++  final bool group;
++
++  @override
++  bool operator ==(Object other) =>
++      other is LiveLocationTarget &&
++      other.group == group &&
++      other.id.toLowerCase() == id.toLowerCase();
++
++  @override
++  int get hashCode => Object.hash(id.toLowerCase(), group);
++}
++
++final class LiveLocationPacket {
++  const LiveLocationPacket({
++    required this.target,
++    required this.sender,
++    required this.wire,
++  });
++
++  final LiveLocationTarget target;
++
++  /// Authenticated by the transport, never read from the message payload.
++  final String sender;
++  final String wire;
++}
++
++final class LiveLocationRevocation {
++  const LiveLocationRevocation({this.target, this.peer});
++
++  /// A null target revokes the entire native instance.
++  final LiveLocationTarget? target;
++
++  /// A null peer revokes the whole target.
++  final String? peer;
++}
++
++abstract interface class LiveLocationTransport {
++  bool get available;
++  Stream<LiveLocationPacket> get packets;
++  bool send(LiveLocationTarget target, String peer, String wire);
++}
++
++final class LiveLocationFix {
++  const LiveLocationFix({
++    required this.latitude,
++    required this.longitude,
++    required this.at,
++    this.accuracyMeters,
++    this.approximate = false,
++  });
++
++  final double latitude;
++  final double longitude;
++  final DateTime at;
++  final double? accuracyMeters;
++  final bool approximate;
++}
++
++final class LiveLocationSample {
++  const LiveLocationSample({
++    required this.fix,
++    required this.precise,
++    required this.receivedAt,
++  });
++
++  final LiveLocationFix fix;
++  final bool precise;
++  final DateTime receivedAt;
++}
++
++final class LiveLocationShare {
++  LiveLocationShare({
++    required this.target,
++    required this.duration,
++    required this.startedAt,
++    required Set<String> audience,
++    required this.precise,
++  }) : audience = Set.unmodifiable(audience);
++
++  final LiveLocationTarget target;
++  final Duration duration;
++  final DateTime startedAt;
++  final Set<String> audience;
++  final bool precise;
++}
+diff --git a/lib/live_location/live_location_state.dart b/lib/live_location/live_location_state.dart
+new file mode 100644
+index 0000000..ddf73c1
+--- /dev/null
++++ b/lib/live_location/live_location_state.dart
+@@ -0,0 +1,205 @@
++part of 'live_location_controller.dart';
++
++final class _Publication {
++  _Publication({
++    required this.target,
++    required this.duration,
++    required this.startedAt,
++    required this.end,
++    required this.precise,
++    required Set<String> audience,
++  }) : peers = {for (final peer in audience) peer: _Recipient()};
++
++  final String id = _randomId();
++  final LiveLocationTarget target;
++  final Duration duration;
++  final DateTime startedAt;
++  final Duration end;
++  final bool precise;
++  final Map<String, _Recipient> peers;
++  Duration nextSample = Duration.zero;
++  DateTime? lastSentAt;
++  int sequence = 0;
++
++  LiveLocationShare get summary => LiveLocationShare(
++    target: target,
++    duration: duration,
++    startedAt: startedAt,
++    audience: peers.keys.toSet(),
++    precise: precise,
++  );
++}
++
++final class _RecipientPage {
++  _RecipientPage(this.id);
++
++  final String id;
++  final _offers = <String, Duration>{};
++  int _watchSequence = 0;
++  String? _lastOffer;
++  int sequence = 0;
++
++  String? offerFor(int watchSequence, Duration now) {
++    _offers.removeWhere((_, issued) => issued + _watchLifetime <= now);
++    if (watchSequence < _watchSequence) return null;
++    if (watchSequence == _watchSequence) {
++      return _offers.containsKey(_lastOffer) ? _lastOffer : null;
++    }
++    _watchSequence = watchSequence;
++    final offer = _randomId();
++    _lastOffer = offer;
++    _offers[offer] = now;
++    while (_offers.length > 3) {
++      _offers.remove(_offers.keys.first);
++    }
++    return offer;
++  }
++
++  Duration? consumeOffer(String id, Duration now) {
++    final issued = _offers.remove(id);
++    if (issued == null || issued + _watchLifetime <= now) return null;
++    return issued + _leaseLifetime;
++  }
++
++  String? leaseId;
++  Duration expires = Duration.zero;
++}
++
++final class _Recipient {
++  _RecipientPage? active;
++  _RecipientPage? pending;
++  final retired = <String>{};
++  bool stopped = false;
++
++  bool hasLease(Duration now) => !stopped && (active?.expires ?? now) > now;
++
++  _RecipientPage? find(String id) {
++    if (active?.id == id) return active;
++    if (pending?.id == id) return pending;
++    return null;
++  }
++
++  _RecipientPage offer(String id) {
++    return find(id) ?? (pending = _RecipientPage(id));
++  }
++
++  void activate(_RecipientPage page) {
++    if (identical(page, active)) return;
++    final old = active;
++    if (old != null) retire(old.id);
++    if (stopped) return;
++    active = page;
++    pending = null;
++  }
++
++  void retire(String id) {
++    if (active?.id == id) active = null;
++    if (pending?.id == id) pending = null;
++    retired.add(id);
++    if (retired.length >= _retirementLimit) {
++      stopped = true;
++      active = null;
++      pending = null;
++    }
++  }
++}
++
++final class _LocationView {
++  _LocationView(this.target, Set<String> peers)
++    : peers = {for (final peer in peers) peer: _ViewPeer()};
++
++  final String id = _randomId();
++  final LiveLocationTarget target;
++  final Map<String, _ViewPeer> peers;
++}
++
++final class _ViewPeer {
++  final watches = <int, Duration>{};
++  final grants = <String, _ReadGrant>{};
++  final retired = <String>{};
++  _ReadGrant? active;
++  int watchSeq = 0;
++  Duration nextWatch = Duration.zero;
++  bool stopped = false;
++
++  void retire(String id) {
++    grants.remove(id);
++    if (active?.id == id) active = null;
++    retired.add(id);
++    if (retired.length >= _retirementLimit) {
++      stopped = true;
++      watches.clear();
++      grants.clear();
++      active = null;
++    }
++  }
++
++  bool expire(Duration now) {
++    final hadSample = active?.sample != null;
++    watches.removeWhere((_, sent) => sent + _watchLifetime <= now);
++    for (final entry in grants.entries.toList()) {
++      final grant = entry.value;
++      if (grant.deadline <= now) {
++        retire(entry.key);
++      } else {
++        grant.leases.removeWhere((_, end) => end <= now);
++      }
++    }
++    if (active?.sample == null) return hadSample;
++    if (active!.displayUntil > now) return false;
++    active!.sample = null;
++    return true;
++  }
++}
++
++final class _ReadGrant {
++  _ReadGrant(
++    this.id,
++    this.offerId,
++    this.watchSeq,
++    this.deadline,
++    this.offerUntil,
++  );
++
++  final String id;
++  String offerId;
++  Duration offerUntil;
++  String? lastUsedOffer;
++  int watchSeq;
++  Duration deadline;
++  final leases = <String, Duration>{};
++  Duration nextRenewal = Duration.zero;
++  Duration displayUntil = Duration.zero;
++  int leaseSeq = 0;
++  int lastSequence = 0;
++  LiveLocationSample? sample;
++}
++
++final class _PacketBudget {
++  int _minute = -1;
++  int _total = 0;
++  final _perPeer = <(LiveLocationTarget, String), int>{};
++
++  bool allow(LiveLocationTarget target, String peer, Duration now) {
++    final minute = now.inMinutes;
++    if (_minute != minute) {
++      clear();
++      _minute = minute;
++    }
++    final key = (target, peer);
++    final count = _perPeer[key] ?? 0;
++    if (_total >= 1024 ||
++        count >= 30 ||
++        (count == 0 && _perPeer.length >= 64)) {
++      return false;
++    }
++    _perPeer[key] = count + 1;
++    _total++;
++    return true;
++  }
++
++  void clear() {
++    _perPeer.clear();
++    _total = 0;
++  }
++}
+diff --git a/lib/live_location/live_location_wire.dart b/lib/live_location/live_location_wire.dart
+new file mode 100644
+index 0000000..a1e6398
+--- /dev/null
++++ b/lib/live_location/live_location_wire.dart
+@@ -0,0 +1,110 @@
++import 'dart:convert';
++
++const liveLocationBodyLimit = 505;
++const _sequenceLimit = 0x7fffffff;
++final _nonce = RegExp(r'^[a-f0-9]{32}$');
++final _key = RegExp(r'^[a-f0-9]{64}$');
++final _start = RegExp(r'^\s*\{');
++final _field = RegExp(
++  r'\s*"([a-zA-Z][a-zA-Z0-9]*)"\s*:\s*("[a-z0-9]+"|-?(?:0|[1-9][0-9]*))\s*([,}])',
++);
++
++bool liveLocationKey(String value) =>
++    value.length == 64 && _key.hasMatch(value.toLowerCase());
++
++enum LiveLocationType { watch, offer, lease, fix, stop, unwatch }
++
++final class LiveLocationFrame {
++  const LiveLocationFrame(this.type, this.fields);
++
++  final LiveLocationType type;
++  final Map<String, Object> fields;
++
++  String text(String field) => fields[field]! as String;
++  int integer(String field) => fields[field]! as int;
++
++  String encode() => jsonEncode({'v': 1, 'type': type.name, ...fields});
++
++  static LiveLocationFrame? tryDecode(String wire) {
++    if (wire.isEmpty ||
++        wire.length > liveLocationBodyLimit ||
++        utf8.encode(wire).length > liveLocationBodyLimit) {
++      return null;
++    }
++    final start = _start.firstMatch(wire);
++    if (start == null) return null;
++    final values = <String, Object>{};
++    var cursor = start.end;
++    while (true) {
++      final match = _field.matchAsPrefix(wire, cursor);
++      if (match == null || values.containsKey(match[1])) return null;
++      final property = match[1]!;
++      final lexeme = match[2]!;
++      final Object? value = lexeme.startsWith('"')
++          ? lexeme.substring(1, lexeme.length - 1)
++          : int.tryParse(lexeme);
++      if (value == null) return null;
++      values[property] = value;
++      cursor = match.end;
++      if (match[3] == '}') break;
++    }
++    if (wire.substring(cursor).trim().isNotEmpty || values.remove('v') != 1) {
++      return null;
++    }
++    final kind = values.remove('type');
++    final type = LiveLocationType.values
++        .where((t) => t.name == kind)
++        .firstOrNull;
++    if (type == null || !_valid(type, values)) return null;
++    return LiveLocationFrame(type, values);
++  }
++
++  static bool _valid(LiveLocationType type, Map<String, Object> fields) {
++    bool nonce(String key) {
++      final value = fields[key];
++      return value is String && value.length == 32 && _nonce.hasMatch(value);
++    }
++
++    bool range(String key, int low, int high) {
++      final value = fields[key];
++      return value is int && value >= low && value <= high;
++    }
++
++    bool seq(String key) => range(key, 1, _sequenceLimit);
++
++    return switch (type) {
++      LiveLocationType.watch =>
++        fields.length == 2 && nonce('viewerId') && seq('watchSeq'),
++      LiveLocationType.offer =>
++        fields.length == 5 &&
++            nonce('viewerId') &&
++            seq('watchSeq') &&
++            nonce('shareId') &&
++            nonce('offerId') &&
++            range('remainingSec', 1, 1800),
++      LiveLocationType.lease =>
++        fields.length == 5 &&
++            nonce('viewerId') &&
++            nonce('shareId') &&
++            nonce('offerId') &&
++            seq('leaseSeq') &&
++            nonce('leaseId'),
++      LiveLocationType.fix =>
++        fields.length == (fields.containsKey('accuracyM') ? 7 : 6) &&
++            nonce('shareId') &&
++            nonce('leaseId') &&
++            seq('seq') &&
++            range('latE7', -900000000, 900000000) &&
++            range('lonE7', -1800000000, 1800000000) &&
++            (fields['precision'] == 'precise' ||
++                (fields['precision'] == 'approximate' &&
++                    (fields['latE7']! as int) % 100000 == 0 &&
++                    (fields['lonE7']! as int) % 100000 == 0)) &&
++            (!fields.containsKey('accuracyM') ||
++                range('accuracyM', 0, 20000000)),
++      LiveLocationType.stop => fields.length == 1 && nonce('shareId'),
++      LiveLocationType.unwatch =>
++        fields.length == 2 && nonce('viewerId') && nonce('shareId'),
++    };
++  }
++}
+diff --git a/lib/service/ffi_chat_service.dart b/lib/service/ffi_chat_service.dart
+index 97d1d5d..95293aa 100644
+--- a/lib/service/ffi_chat_service.dart
++++ b/lib/service/ffi_chat_service.dart
+@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
+ import 'package:crypto/crypto.dart';
+ import '../ffi/tim2tox_ffi.dart';
+ import 'rendezvous_transport.dart';
++import 'ffi_live_location_transport.dart';
++import '../live_location/live_location.dart';
+ import '../models/chat_message.dart';
+ import '../models/send_control_result.dart';
+ import '../interfaces/preferences_service.dart';
+@@ -617,6 +619,33 @@ class FfiChatService {
+   /// Transport-only rendezvous groups (people-nearby cells). Fed from the
+   /// poll loop BEFORE any message branch; see RendezvousTransport.
+   late final RendezvousTransport rendezvous = RendezvousTransport(_ffi);
++
++  FfiLiveLocationTransport? _liveLocation;
++
++  FfiLiveLocationTransport get _liveLocationTransport =>
++      _liveLocation ??= FfiLiveLocationTransport(
++        _ffi,
++        instanceId: _serviceInstanceId,
++        sessionEpoch: () => _sessionClosed || _serviceInstanceId != 0
++            ? 0
++            : _profileSessionEpoch,
++      );
++
++  /// Live location uses a separate native memory queue, never a message.
++  LiveLocationTransport get liveLocation => _liveLocationTransport;
++
++  Stream<LiveLocationRevocation> get liveLocationRevocations =>
++      _liveLocationTransport.revocations;
++
++  /// Resolves the active NGC chat ID without persisting aliases or history.
++  String? liveLocationGroupChatId(String groupId) =>
++      _liveLocationTransport.groupChatId(groupId);
++
++  /// Authenticated, connected per-group keys, excluding self. Null means
++  /// native could not verify the group, so the caller must withhold sharing.
++  Set<String>? liveLocationGroupRoster(String chatId) =>
++      _liveLocationTransport.groupRoster(chatId);
++
+   final ExtendedPreferencesService? _prefs;
+   final DraftPreferencesService? _draftPrefs;
+   final LoggerService? _logger;
+@@ -4483,6 +4512,12 @@ class FfiChatService {
+                     ] // [2, 1, 0] so Bob (receiver) gets file_request first
+                   : [...nonZero, 0])
+               : idsToPoll;
++          for (final instance in pollOrder) {
++            final service = instance == _serviceInstanceId
++                ? this
++                : synchronized(_instanceServicesLock, () => _instanceServices[instance]);
++            service?._liveLocation?.drain();
++          }
+           // Batch drain: process up to 200 events per poll cycle to avoid queue buildup.
+           // Without this, each poll cycle processes ONE event at 50ms intervals, so ~1779 progress
+           // chunks for a 2.4MB file would take 1779×50ms = 89 seconds to drain.
+@@ -14522,6 +14557,7 @@ class FfiChatService {
+   Future<void> dispose() => _disposeFuture ??= _disposeImpl();
+
+   Future<void> _disposeImpl() async {
++    _liveLocationTransport.dispose();
+     await rendezvous.dispose();
+     _disposing = true;
+     _sessionClosed = true;
+diff --git a/lib/service/ffi_live_location_transport.dart b/lib/service/ffi_live_location_transport.dart
+new file mode 100644
+index 0000000..f11f2d3
+--- /dev/null
++++ b/lib/service/ffi_live_location_transport.dart
+@@ -0,0 +1,245 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:ffi' as ffi;
++import 'dart:typed_data';
++
++import 'package:ffi/ffi.dart' as pkgffi;
++
++import '../ffi/tim2tox_ffi.dart';
++import '../live_location/live_location.dart';
++
++/// Account-owned adapter for the native ephemeral queue. Control events are
++/// delivered synchronously before higher layers can send on an obsolete roster.
++final class FfiLiveLocationTransport implements LiveLocationTransport {
++  FfiLiveLocationTransport(
++    this._ffi, {
++    required this.instanceId,
++    required int Function() sessionEpoch,
++  }) : _sessionEpoch = sessionEpoch;
++
++  static const _keyLength = 64;
++  static const _frameLength = 512;
++  static const _groupHeader = 6;
++  static const _eventCapacity = 1 + 2 * _keyLength + _frameLength;
++  static const _queueCapacity = 128;
++  static final _key = RegExp(r'^[a-f0-9]{64}$', caseSensitive: false);
++
++  final Tim2ToxFfi _ffi;
++  final int instanceId;
++  final int Function() _sessionEpoch;
++  final _packets = StreamController<LiveLocationPacket>.broadcast(sync: true);
++  final _revocations = StreamController<LiveLocationRevocation>.broadcast(
++    sync: true,
++  );
++  bool _closed = false;
++  bool _draining = false;
++
++  @override
++  bool get available {
++    if (_closed || !_ffi.hasLiveLocationTransport) return false;
++    final epoch = _sessionEpoch();
++    return epoch > 0 && _ffi.getSessionEpoch(instanceId) == epoch;
++  }
++
++  @override
++  Stream<LiveLocationPacket> get packets => _packets.stream;
++
++  Stream<LiveLocationRevocation> get revocations => _revocations.stream;
++
++  @override
++  bool send(LiveLocationTarget target, String peer, String wire) {
++    if (!available || !_key.hasMatch(target.id) || !_key.hasMatch(peer)) {
++      return false;
++    }
++    final epoch = _sessionEpoch();
++    if (epoch <= 0) return false;
++    final bytes = utf8.encode(wire);
++    if (bytes.isEmpty ||
++        bytes.length > _frameLength - _groupHeader - (target.group ? 0 : 1)) {
++      return false;
++    }
++
++    final targetPtr = target.id.toNativeUtf8();
++    final peerPtr = peer.toNativeUtf8();
++    final data = pkgffi.malloc<ffi.Uint8>(bytes.length);
++    try {
++      data.asTypedList(bytes.length).setAll(0, bytes);
++      return _ffi.liveLocationSend(
++            instanceId,
++            epoch,
++            target.group ? 1 : 0,
++            targetPtr,
++            peerPtr,
++            data,
++            bytes.length,
++          ) ==
++          1;
++    } finally {
++      pkgffi.malloc.free(data);
++      pkgffi.malloc.free(peerPtr);
++      pkgffi.malloc.free(targetPtr);
++    }
++  }
++
++  String? groupChatId(String groupId) {
++    if (!available || groupId.isEmpty) return null;
++    final group = groupId.toNativeUtf8();
++    final buffer = pkgffi.malloc<ffi.Uint8>(_keyLength + 1);
++    try {
++      final count = _ffi.liveLocationChatId(
++        instanceId,
++        _sessionEpoch(),
++        group,
++        buffer,
++        _keyLength + 1,
++      );
++      if (count != 1) return null;
++      final id = latin1.decode(buffer.asTypedList(_keyLength));
++      return _key.hasMatch(id) ? id : null;
++    } finally {
++      pkgffi.malloc.free(buffer);
++      pkgffi.malloc.free(group);
++    }
++  }
++
++  Set<String>? groupRoster(String chatId) {
++    if (!available || !_key.hasMatch(chatId)) return null;
++    final epoch = _sessionEpoch();
++    if (epoch <= 0) return null;
++    final group = chatId.toNativeUtf8();
++    var capacity = 128 * _keyLength;
++    var buffer = pkgffi.malloc<ffi.Uint8>(capacity);
++    try {
++      var length = _ffi.liveLocationRoster(
++        instanceId,
++        epoch,
++        group,
++        buffer,
++        capacity,
++      );
++      if (length < -1) {
++        final required = -length;
++        if (required > 65535 * _keyLength || required % _keyLength != 0) {
++          return null;
++        }
++        final larger = pkgffi.malloc<ffi.Uint8>(required);
++        pkgffi.malloc.free(buffer);
++        buffer = larger;
++        capacity = required;
++        length = _ffi.liveLocationRoster(
++          instanceId,
++          epoch,
++          group,
++          buffer,
++          capacity,
++        );
++      }
++      if (length < 0 || length > capacity || length % _keyLength != 0) {
++        return null;
++      }
++      final keys = latin1.decode(buffer.asTypedList(length));
++      final members = <String>{};
++      for (var offset = 0; offset < keys.length; offset += _keyLength) {
++        final member = keys.substring(offset, offset + _keyLength);
++        if (!_key.hasMatch(member)) return null;
++        members.add(member);
++      }
++      return Set.unmodifiable(members);
++    } finally {
++      pkgffi.malloc.free(buffer);
++      pkgffi.malloc.free(group);
++    }
++  }
++
++  void drain() {
++    if (!available ||
++        _draining ||
++        (!_revocations.hasListener && !_packets.hasListener)) {
++      return;
++    }
++    final epoch = _sessionEpoch();
++    if (epoch <= 0) return;
++    _draining = true;
++    final buffer = pkgffi.malloc<ffi.Uint8>(_eventCapacity);
++    try {
++      for (var i = 0; i < _queueCapacity && !_closed; i++) {
++        final length = _ffi.liveLocationPoll(
++          instanceId,
++          epoch,
++          buffer,
++          _eventCapacity,
++        );
++        if (length <= 0 || length > _eventCapacity) break;
++        _emit(buffer.asTypedList(length));
++      }
++    } finally {
++      pkgffi.malloc.free(buffer);
++      _draining = false;
++    }
++  }
++
++  void _emit(Uint8List bytes) {
++    final kind = bytes[0];
++    if (kind == 6 && bytes.length == 1) {
++      _revocations.add(const LiveLocationRevocation());
++      return;
++    }
++    if (bytes.length < 1 + _keyLength) return;
++    final id = latin1.decode(bytes.sublist(1, 1 + _keyLength));
++    if (!_key.hasMatch(id)) return;
++    switch (kind) {
++      case 3:
++      case 5:
++        if (bytes.length == 1 + _keyLength) {
++          _revocations.add(
++            LiveLocationRevocation(
++              target: LiveLocationTarget(id: id, group: kind == 5),
++            ),
++          );
++        }
++        return;
++    }
++
++    const payloadOffset = 1 + 2 * _keyLength;
++    if (bytes.length < payloadOffset) return;
++    final sender = latin1.decode(bytes.sublist(1 + _keyLength, payloadOffset));
++    if (!_key.hasMatch(sender)) return;
++    if (kind == 4 && bytes.length == payloadOffset) {
++      _revocations.add(
++        LiveLocationRevocation(
++          target: LiveLocationTarget(id: id, group: true),
++          peer: sender,
++        ),
++      );
++      return;
++    }
++    if ((kind == 1 && id != sender) || (kind != 1 && kind != 2)) return;
++    final payloadLength = bytes.length - payloadOffset;
++    if (payloadLength < 1 ||
++        payloadLength > _frameLength - _groupHeader - (kind == 1 ? 1 : 0)) {
++      return;
++    }
++    try {
++      _packets.add(
++        LiveLocationPacket(
++          target: LiveLocationTarget(id: id, group: kind == 2),
++          sender: sender,
++          wire: utf8.decode(bytes.sublist(payloadOffset)),
++        ),
++      );
++    } on FormatException {
++      // Foreign or invalid payloads never enter the application protocol.
++    }
++  }
++
++  void dispose() {
++    if (_closed) return;
++    _closed = true;
++    // A listener can dispose from a synchronous callback. Finish its current
++    // delivery before closing the corresponding broadcast controller.
++    scheduleMicrotask(() {
++      unawaited(_packets.close());
++      unawaited(_revocations.close());
++    });
++  }
++}
+diff --git a/lib/utils/message_history_persistence.dart b/lib/utils/message_history_persistence.dart
+index 8299c7f..ad1e5a3 100644
+--- a/lib/utils/message_history_persistence.dart
++++ b/lib/utils/message_history_persistence.dart
+@@ -3065,6 +3065,91 @@ class MessageHistoryPersistence {
+     });
+   }
+
++  Stream<ChatMessage> _readArchivedRows(String normalizedId) async* {
++    final archiveFile = await _getArchiveFile(normalizedId);
++    if (!await archiveFile.exists()) return;
++    final storageRoots = await _resolveStorageRoots();
++    final lines = archiveFile
++        .openRead()
++        .transform(const Utf8Decoder(allowMalformed: true))
++        .transform(const LineSplitter());
++    await for (final line in lines) {
++      if (line.trim().isEmpty) continue;
++      try {
++        final data = jsonDecode(line) as Map<String, dynamic>;
++        final filePath = data['filePath'];
++        if (filePath is String && filePath.isNotEmpty) {
++          data['filePath'] = _resolvePath(filePath, storageRoots);
++        }
++        final message = ChatMessage.fromJson(data);
++        yield message.isPending ? message.copyWith(isPending: false) : message;
++      } catch (_) {
++        // A torn or damaged row does not hide subsequent valid rows.
++      }
++    }
++  }
++
++  /// Selects one latest eligible row per requested key, without loading the
++  /// archive cache. Callers can stop a scan when the owning view goes away.
++  Future<Map<String, ChatMessage>> latestHistoryByKey(
++    String conversationId, {
++    required Set<String> keys,
++    required String? Function(ChatMessage) keyOf,
++    bool Function()? isCurrent,
++  }) {
++    if (keys.isEmpty) return Future.value(const {});
++    final wanted = Set<String>.of(keys);
++    final id = ConversationIdUtils.normalize(conversationId);
++    final token = _token(id);
++    bool current() => !_isStale(id, token) && (isCurrent?.call() ?? true);
++
++    return _serialized(id, () async {
++      if (!current()) return <String, ChatMessage>{};
++      final latest = <String, ChatMessage>{};
++      final recentIds = <String>{
++        for (final row in _historyById[id] ?? const <ChatMessage>[])
++          ...identitiesOf(row),
++      };
++
++      void consider(ChatMessage row, {required bool archived}) {
++        final key = keyOf(row);
++        if (key == null || !wanted.contains(key)) return;
++        final ids = identitiesOf(row);
++        final deleted = _recentlyDeleted[id];
++        if ((archived && ids.any(recentIds.contains)) ||
++            (deleted != null && ids.any(deleted.containsKey))) {
++          return;
++        }
++        final existing = latest[key];
++        if (existing == null ||
++            row.timestamp.isAfter(existing.timestamp) ||
++            (row.timestamp.isAtSameMomentAs(existing.timestamp) &&
++                ids.first.compareTo(identitiesOf(existing).first) > 0)) {
++          latest[key] = row;
++        }
++      }
++
++      var scanned = 0;
++      await for (final row in _readArchivedRows(id)) {
++        if (++scanned % 100 == 0) await Future<void>.delayed(Duration.zero);
++        if (!current()) return <String, ChatMessage>{};
++        consider(row, archived: true);
++      }
++      if (!current()) return <String, ChatMessage>{};
++      for (final row in _pendingArchive[id] ?? const <ChatMessage>[]) {
++        consider(row, archived: true);
++      }
++      for (final row in _historyById[id] ?? const <ChatMessage>[]) {
++        consider(row, archived: false);
++      }
++      final deleted = _recentlyDeleted[id];
++      if (deleted != null) {
++        latest.removeWhere((_, row) => identitiesOf(row).any(deleted.containsKey));
++      }
++      return current() ? latest : <String, ChatMessage>{};
++    });
++  }
++
+   /// Disk archive rows + rows still queued for the archive, deduplicated by
+   /// identity, minus anything still in the in-memory window (a crash between
+   /// the archive append and the main-file rewrite leaves a row in both) and

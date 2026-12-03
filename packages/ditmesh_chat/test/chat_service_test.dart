@@ -528,6 +528,50 @@ void main() {
     ]);
   });
 
+  test('latest shared location can come from an archive', () async {
+    const id = 'c2c_$kPeerKey';
+    await bind();
+    final directory = IdentityPaths(
+      '${tempRoot.path}/identity',
+    ).historyDirectory;
+    final archive = File('$directory/$kPeerKey.archive.jsonl');
+    final archived = native.ChatMessage(
+      text: const ChatLocation(latitude: 1, longitude: 2).encode(),
+      fromUserId: kPeerKey,
+      isSelf: false,
+      timestamp: DateTime.utc(2026, 10, 4),
+      msgID: 'archived-location',
+    );
+    final wrongRoom = native.ChatMessage(
+      text: const ChatLocation(latitude: 0, longitude: 0).encode(),
+      fromUserId: kPeerKey,
+      groupId: 'tox_99',
+      isSelf: false,
+      timestamp: DateTime.utc(2026, 10, 5),
+      msgID: 'other-room-location',
+    );
+    await archive.writeAsString(
+      '${jsonEncode(archived.toJson())}\n${jsonEncode(wrongRoom.toJson())}\n',
+    );
+    engineService.ingestC2cText(
+      peer: kPeerKey,
+      text: '__location__:{"latitude":91,"longitude":0}',
+      isSelf: false,
+    );
+    final matches = await chat.latestSharedLocations(id, {
+      kPeerKey.toLowerCase(),
+    }, cancel: MessageSearchCancel());
+    expect(matches.keys, [kPeerKey]);
+    expect(matches[kPeerKey]?.id, 'archived-location');
+    expect(matches[kPeerKey]?.location?.latitude, 1);
+
+    final cancelled = MessageSearchCancel()..cancel();
+    await expectLater(
+      chat.latestSharedLocations(id, {kPeerKey}, cancel: cancelled),
+      throwsA(isA<MessageSearchCancelled>()),
+    );
+  });
+
   test('a failed strict clear restores the already staged archive', () async {
     const id = 'c2c_$kPeerKey';
     await bind();

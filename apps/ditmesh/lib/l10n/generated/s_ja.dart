@@ -4155,4 +4155,122 @@ class SJa extends S {
 
   @override
   String get deliveryFailedNext => '送信トレイを開くと、このメッセージを再試行できます。';
+
+  @override
+  String get chatMemberLocations => 'メンバーの位置情報';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return '現在地を「$name」に送信しますか？グループのメンバーは位置情報を保存したり転送したりできます。';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return '推定精度：$meters m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => '選択した座標が外部の地図サービスに送信される場合があります。';
+
+  @override
+  String get chatLiveLocationTitle => '現在地のリアルタイム共有';
+
+  @override
+  String get chatLiveLocationShare => '現在地をリアルタイムで共有';
+
+  @override
+  String get chatLiveLocationDetails => '更新を受け取れるのは選択した相手だけです。アプリを離れるかウィンドウを隠すと共有が終了します。';
+
+  @override
+  String get chatLiveLocationApproximate => 'おおよその位置（約 1 km のグリッド）';
+
+  @override
+  String get chatLiveLocationPrecise => '今回の共有で正確な位置を許可';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes 分';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count 人を選択済み · 残り $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => '共有を開始';
+
+  @override
+  String get chatLiveLocationStop => '共有を停止';
+
+  @override
+  String get chatLiveLocationUnsupported => 'このチャットではリアルタイム共有を利用できません。現在地を一度だけ送信できます。';
+
+  @override
+  String get chatLiveLocationNoPeers => '対象となるオンラインの相手がいません。';
+
+  @override
+  String get chatLiveLocationWaiting => '相手が現在地のリアルタイム共有を開始するまでお待ちください。';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'リアルタイムの位置情報 · $time に受信';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => '現在のグループメンバーから最大 32 人を選択します。';
+
+  @override
+  String get chatLiveLocationEnded => 'リアルタイム共有は終了しました。';
+
+  @override
+  String get chatLiveLocationShareOther => '別の共有を始める前に、現在の共有を停止してください。';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => '位置情報を更新できません';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'グループのメンバーは変わることがあります。確認した相手だけが現在地の更新を受け取れます。';
+
+  @override
+  String get chatLiveLocationView => '現在地の共有を見る';
+
+  @override
+  String get chatLiveLocationUpdateSent => '現在地の更新を送信しました。';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => '相手が位置情報画面を開くまでお待ちください。';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'まず Apple マップを開きます。開けない場合は OpenStreetMap を使用します。';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'まず既定の地図アプリを開きます。開けない場合は OpenStreetMap を使用します。';
+
+  @override
+  String get chatLocationMapsWebProvider => 'ブラウザで OpenStreetMap を開きます。';
+
+  @override
+  String get chatMemberLocationsOnMap => 'メンバーの位置を地図で表示';
+
+  @override
+  String get chatMemberMapView => '地図';
+
+  @override
+  String get chatMemberListView => '一覧';
+
+  @override
+  String get chatMemberMapFit => 'すべての位置を表示';
+
+  @override
+  String get chatMemberMapAccessibility => 'グループメンバーの共有位置を表示する地図';
+
+  @override
+  String get chatMemberMapEmpty => '現在のグループメンバーはまだ位置を共有していません。';
+
+  @override
+  String get chatMemberMapZoomIn => '拡大';
+
+  @override
+  String get chatMemberMapZoomOut => '縮小';
 }

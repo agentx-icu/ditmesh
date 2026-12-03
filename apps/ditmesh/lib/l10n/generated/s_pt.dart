@@ -4179,4 +4179,122 @@ class SPt extends S {
 
   @override
   String get deliveryFailedNext => 'Abra a caixa de saída para tentar enviar esta mensagem novamente.';
+
+  @override
+  String get chatMemberLocations => 'Localizações dos membros';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return 'Enviar a sua localização atual a $name? Os membros do grupo podem guardá-la ou reencaminhá-la.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return 'Precisão estimada: $meters m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => 'As coordenadas selecionadas podem ser enviadas para um serviço de mapas externo.';
+
+  @override
+  String get chatLiveLocationTitle => 'Localização em tempo real';
+
+  @override
+  String get chatLiveLocationShare => 'Partilhar localização em tempo real';
+
+  @override
+  String get chatLiveLocationDetails => 'Só as pessoas selecionadas recebem atualizações. A partilha termina quando sai da aplicação ou oculta a janela.';
+
+  @override
+  String get chatLiveLocationApproximate => 'Localização aproximada (grelha de cerca de 1 km)';
+
+  @override
+  String get chatLiveLocationPrecise => 'Permitir localização precisa nesta partilha';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count selecionados · $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => 'Começar a partilhar';
+
+  @override
+  String get chatLiveLocationStop => 'Parar de partilhar';
+
+  @override
+  String get chatLiveLocationUnsupported => 'A partilha em tempo real não está disponível nesta conversa. Pode enviar uma localização pontual.';
+
+  @override
+  String get chatLiveLocationNoPeers => 'Nenhum destinatário elegível está online.';
+
+  @override
+  String get chatLiveLocationWaiting => 'A aguardar que esta pessoa partilhe a localização em tempo real.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'Localização em tempo real · recebida às $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => 'Selecione até 32 membros atuais do grupo.';
+
+  @override
+  String get chatLiveLocationEnded => 'A partilha de localização em tempo real terminou.';
+
+  @override
+  String get chatLiveLocationShareOther => 'Pare a partilha atual antes de iniciar outra.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => 'Atualização de localização indisponível';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'Os membros do grupo podem mudar. Só as pessoas que confirmar recebem esta localização em tempo real.';
+
+  @override
+  String get chatLiveLocationView => 'Ver localização em tempo real';
+
+  @override
+  String get chatLiveLocationUpdateSent => 'Atualização de localização enviada.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => 'A aguardar que um destinatário abra a página de localização.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Primeiro serão abertos os Mapas da Apple. Em alternativa, será usado o OpenStreetMap.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Primeiro será aberta a aplicação de mapas predefinida. Em alternativa, será usado o OpenStreetMap.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'O OpenStreetMap será aberto no navegador.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Localização dos membros no mapa';
+
+  @override
+  String get chatMemberMapView => 'Mapa';
+
+  @override
+  String get chatMemberListView => 'Lista';
+
+  @override
+  String get chatMemberMapFit => 'Mostrar todas as localizações';
+
+  @override
+  String get chatMemberMapAccessibility => 'Mapa das localizações partilhadas pelos membros do grupo';
+
+  @override
+  String get chatMemberMapEmpty => 'Nenhum membro atual do grupo partilhou uma localização.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Ampliar';
+
+  @override
+  String get chatMemberMapZoomOut => 'Reduzir';
 }

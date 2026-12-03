@@ -24,3 +24,5 @@ export 'src/network_bootstrap.dart';
 export 'src/nearby_transport.dart';
 
 export 'src/chat_location.dart';
+
+export 'src/chat_live_location.dart';

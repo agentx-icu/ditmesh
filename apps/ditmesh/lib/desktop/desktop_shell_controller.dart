@@ -67,6 +67,7 @@ class DesktopShellController extends ChangeNotifier
   bool _trayAvailable = false;
   String? _appliedTrayIcon;
   bool _windowVisible = false;
+  bool _windowMinimized = false;
   bool _closing = false;
   Rect? _normalBounds;
   bool _closeToTray;
@@ -98,7 +99,7 @@ class DesktopShellController extends ChangeNotifier
   /// True when the tray icon was created and can be relied on.
   bool get isTrayAvailable => _trayAvailable;
 
-  bool get isWindowVisible => _windowVisible;
+  bool get isWindowVisible => _windowVisible && !_windowMinimized;
 
   bool get closeToTray => _closeToTray;
 
@@ -222,7 +223,6 @@ class DesktopShellController extends ChangeNotifier
     _enqueueTray(_applyTrayState);
   }
 
-  /// Completes when every queued tray update has been applied (tests).
   Future<void> flushTrayUpdates() => _trayQueue;
 
   Future<void> showWindow() async {
@@ -231,11 +231,10 @@ class DesktopShellController extends ChangeNotifier
     await _window.show();
     if (!_active) return;
     _setWindowVisible(true);
+    onMinimizedChanged(false);
     await _window.focus();
   }
 
-  /// Hides the window; the tray is the only way back, so this is refused
-  /// when the tray is unavailable.
   Future<void> hideToTray() async {
     await _hideToTray();
   }
@@ -275,7 +274,6 @@ class DesktopShellController extends ChangeNotifier
     _enqueueTray(_applyTrayState);
   }
 
-  /// Reads the live bounds and maximised flag and stores them.
   Future<void> persistWindowState() async {
     if (!_active) return;
     try {
@@ -411,6 +409,13 @@ class DesktopShellController extends ChangeNotifier
     if (!_active || _closing) return;
     if (_closeToTray && await _hideToTray()) return;
     await quit();
+  }
+
+  @override
+  void onMinimizedChanged(bool minimized) {
+    if (!_active || _windowMinimized == minimized) return;
+    _windowMinimized = minimized;
+    notifyListeners();
   }
 
   @override

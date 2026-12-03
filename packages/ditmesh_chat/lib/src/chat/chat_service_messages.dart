@@ -4,8 +4,9 @@ part of 'tim2tox_chat_service.dart';
 /// deep jumps, and single-message retry / cancel. A mixin in a part file so
 /// [Tim2ToxChatService] stays under the 500-line gate; the abstract members
 /// are the service's own.
-mixin _MessageManagement implements ChatService {
+mixin _MessageManagement implements ChatService, ChatLocationHistoryProvider {
   FfiChatService _requireService();
+  bool _isCurrent(FfiChatService svc);
   void _ensureCurrent(FfiChatService svc);
   MessageMapper get _mapper;
   _ConversationsPart get _conversationsPart;
@@ -95,6 +96,50 @@ mixin _MessageManagement implements ChatService {
       cursor: cursor,
       limit: limit,
     );
+  }
+
+  @override
+  Future<Map<String, ChatMessage>> latestSharedLocations(
+    String conversationId,
+    Set<String> senders, {
+    required MessageSearchCancel cancel,
+  }) async {
+    final svc = _requireService();
+    final targets = {for (final key in senders) key.toUpperCase()};
+    if (targets.isEmpty) return const {};
+    if (cancel.isCancelled) throw const MessageSearchCancelled();
+    final peer = ConversationIds.peerOf(conversationId);
+    final group = ConversationIds.isGroup(conversationId);
+    await svc.loadHistory(peer);
+    _ensureCurrent(svc);
+    final rows = await svc.messageHistoryPersistence.latestHistoryByKey(
+      peer,
+      keys: targets,
+      isCurrent: () => _isCurrent(svc) && !cancel.isCancelled,
+      keyOf: (row) {
+        if (row.isSelf || !_shows(row)) return null;
+        final source = MessageMapper.conversationOf(row);
+        if (source == null ||
+            ConversationIds.isGroup(source) != group ||
+            ConversationIds.peerOf(source).toUpperCase() !=
+                peer.toUpperCase()) {
+          return null;
+        }
+        final sender = ConversationIds.normalizeKey(row.fromUserId);
+        return targets.contains(sender) &&
+                ChatLocation.tryDecode(row.text) != null
+            ? sender
+            : null;
+      },
+    );
+    _ensureCurrent(svc);
+    if (cancel.isCancelled) throw const MessageSearchCancelled();
+    final mapper = _mapper;
+    final latest = {
+      for (final entry in rows.entries)
+        entry.key: mapper.map(entry.value, conversationId: conversationId),
+    }..removeWhere((_, message) => _hiddenNow(message));
+    return Map.unmodifiable(latest);
   }
 
   @override

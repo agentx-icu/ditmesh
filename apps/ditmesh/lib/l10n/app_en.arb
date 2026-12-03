@@ -5667,5 +5667,180 @@
   "workbenchRelinkTooShort": "This recording is {actual} long. Saved clips need at least {minimum}. Choose a longer WAV to restore the original ranges.",
   "@workbenchRelinkTooShort": {"description": "Error before relinking when the WAV is too short for at least one saved range.", "placeholders": {"actual": {"type": "String"}, "minimum": {"type": "String"}}},
   "deliveryFailedNext": "Open the outbox to retry this message.",
-  "@deliveryFailedNext": {"description": "Next step in failed message delivery details, linking to the canonical outbox."}
+  "@deliveryFailedNext": {"description": "Next step in failed message delivery details, linking to the canonical outbox."},
+  "chatMemberLocations": "Member locations",
+  "@chatMemberLocations": {
+    "description": "Chat location or live location sharing: chatMemberLocations."
+  },
+  "chatLocationShareGroup": "Send your current location to {name}? Group members can save or forward it.",
+  "@chatLocationShareGroup": {
+    "description": "Chat location or live location sharing: chatLocationShareGroup.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLocationAccuracy": "Estimated accuracy: {meters} m",
+  "@chatLocationAccuracy": {
+    "description": "Chat location or live location sharing: chatLocationAccuracy.",
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "chatLocationMapsConfirm": "The selected coordinates may be sent to an external map service.",
+  "@chatLocationMapsConfirm": {
+    "description": "Chat location or live location sharing: chatLocationMapsConfirm."
+  },
+  "chatLiveLocationTitle": "Live location",
+  "@chatLiveLocationTitle": {
+    "description": "Chat location or live location sharing: chatLiveLocationTitle."
+  },
+  "chatLiveLocationShare": "Share live location",
+  "@chatLiveLocationShare": {
+    "description": "Chat location or live location sharing: chatLiveLocationShare."
+  },
+  "chatLiveLocationDetails": "Only the people you select can receive updates. Sharing stops when you leave the app or hide its window.",
+  "@chatLiveLocationDetails": {
+    "description": "Chat location or live location sharing: chatLiveLocationDetails."
+  },
+  "chatLiveLocationApproximate": "Approximate location (about a 1 km grid)",
+  "@chatLiveLocationApproximate": {
+    "description": "Chat location or live location sharing: chatLiveLocationApproximate."
+  },
+  "chatLiveLocationPrecise": "Allow precise location for this share",
+  "@chatLiveLocationPrecise": {
+    "description": "Chat location or live location sharing: chatLiveLocationPrecise."
+  },
+  "chatLiveLocationMinutes": "{minutes} min",
+  "@chatLiveLocationMinutes": {
+    "description": "Chat location or live location sharing: chatLiveLocationMinutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "chatLiveLocationCurrent": "{name} · {count} selected · {remaining}",
+  "@chatLiveLocationCurrent": {
+    "description": "Chat location or live location sharing: chatLiveLocationCurrent.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLiveLocationStart": "Start sharing",
+  "@chatLiveLocationStart": {
+    "description": "Chat location or live location sharing: chatLiveLocationStart."
+  },
+  "chatLiveLocationStop": "Stop sharing",
+  "@chatLiveLocationStop": {
+    "description": "Chat location or live location sharing: chatLiveLocationStop."
+  },
+  "chatLiveLocationUnsupported": "Live sharing is unavailable in this chat. You can still send a single position.",
+  "@chatLiveLocationUnsupported": {
+    "description": "Chat location or live location sharing: chatLiveLocationUnsupported."
+  },
+  "chatLiveLocationNoPeers": "No eligible recipients are online.",
+  "@chatLiveLocationNoPeers": {
+    "description": "Chat location or live location sharing: chatLiveLocationNoPeers."
+  },
+  "chatLiveLocationWaiting": "Waiting for this person to share a live location.",
+  "@chatLiveLocationWaiting": {
+    "description": "Chat location or live location sharing: chatLiveLocationWaiting."
+  },
+  "chatLiveLocationReceived": "Live location · received at {time}",
+  "@chatLiveLocationReceived": {
+    "description": "Chat location or live location sharing: chatLiveLocationReceived.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLiveLocationAudienceLimit": "Select up to 32 current group members.",
+  "@chatLiveLocationAudienceLimit": {
+    "description": "Chat location or live location sharing: chatLiveLocationAudienceLimit."
+  },
+  "chatLiveLocationEnded": "Live location has ended.",
+  "@chatLiveLocationEnded": {
+    "description": "Chat location or live location sharing: chatLiveLocationEnded."
+  },
+  "chatLiveLocationShareOther": "Stop your current live share before starting another.",
+  "@chatLiveLocationShareOther": {
+    "description": "Chat location or live location sharing: chatLiveLocationShareOther."
+  },
+  "chatLiveLocationUpdateUnavailable": "Location update unavailable",
+  "@chatLiveLocationUpdateUnavailable": {
+    "description": "Chat location or live location sharing: chatLiveLocationUpdateUnavailable."
+  },
+  "chatLiveLocationGroupAudience": "Group membership may change. Only the people you confirm can receive this live location.",
+  "@chatLiveLocationGroupAudience": {
+    "description": "Chat location or live location sharing: chatLiveLocationGroupAudience."
+  },
+  "chatLiveLocationView": "View live location",
+  "@chatLiveLocationView": {
+    "description": "Live location action or status."
+  },
+  "chatLiveLocationUpdateSent": "Location update sent.",
+  "@chatLiveLocationUpdateSent": {
+    "description": "Live location action or status."
+  },
+  "chatLiveLocationWaitingForViewer": "Waiting for a recipient to open the location page.",
+  "@chatLiveLocationWaitingForViewer": {
+    "description": "Shown on a share that has not yet been opened by a recipient."
+  },
+  "chatLocationMapsAppleProviders": "Apple Maps will open first. OpenStreetMap is the backup.",
+  "@chatLocationMapsAppleProviders": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatLocationMapsSystemProviders": "Your default map app will open first. OpenStreetMap is the backup.",
+  "@chatLocationMapsSystemProviders": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatLocationMapsWebProvider": "OpenStreetMap will open in your browser.",
+  "@chatLocationMapsWebProvider": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberLocationsOnMap": "Member locations on map",
+  "@chatMemberLocationsOnMap": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapView": "Map",
+  "@chatMemberMapView": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberListView": "List",
+  "@chatMemberListView": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapFit": "Fit all positions",
+  "@chatMemberMapFit": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapAccessibility": "Map of shared group member positions",
+  "@chatMemberMapAccessibility": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapEmpty": "No current group members have shared a position.",
+  "@chatMemberMapEmpty": {
+    "description": "Location map action, map provider, or group member map description."
+  },
+  "chatMemberMapZoomIn": "Zoom in",
+  "chatMemberMapZoomOut": "Zoom out",
+  "@chatMemberMapZoomIn": {
+    "description": "Accessibility label for a group locations map zoom control."
+  },
+  "@chatMemberMapZoomOut": {
+    "description": "Accessibility label for a group locations map zoom control."
+  }
 }

@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/chat_error_messages.dart';
 import '../../i18n/l10n_extension.dart';
+import '../../nearby/location_source.dart';
 import '../../nearby/nearby_controller.dart';
 import '../nearby/location_settings_page.dart';
 import 'chat_layout.dart';
 import 'chat_session_epoch.dart';
 import 'conversation_target.dart';
+import 'conversation_locations_sheet.dart';
 import 'local_message_sends.dart';
 import 'location_message_bubble.dart';
 
@@ -31,12 +33,26 @@ abstract final class ConversationLocationActions {
     final identity = context.read<IdentityService?>();
     final account = identity?.current?.publicKey;
     final controller = context.read<NearbyController?>();
+    var leftForeground = _outsideForeground(
+      WidgetsBinding.instance.lifecycleState,
+    );
+    final lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (_outsideForeground(state)) leftForeground = true;
+      },
+    );
     bool current() =>
         context.mounted &&
+        !leftForeground &&
         (isCurrent?.call() ?? true) &&
         token.isCurrent(service) &&
         account != null &&
         identity?.current?.publicKey == account;
+    bool fresh(LocationFix fix) {
+      final age = DateTime.now().difference(fix.at);
+      return !age.isNegative && age <= const Duration(seconds: 30);
+    }
+
     try {
       if (!current() || controller == null) {
         if (context.mounted) {
@@ -57,6 +73,10 @@ abstract final class ConversationLocationActions {
         }
         return;
       }
+      if (!fresh(fix)) {
+        showSnack(context, context.s.locationUnavailable);
+        return;
+      }
       final location = ChatLocation(
         latitude: fix.latitude,
         longitude: fix.longitude,
@@ -71,9 +91,14 @@ abstract final class ConversationLocationActions {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(s.chatLocationShareBody(target.title)),
+              Text(
+                target.kind == ConversationKind.group
+                    ? s.chatLocationShareGroup(target.title)
+                    : s.chatLocationShareBody(target.title),
+              ),
               const SizedBox(height: 12),
               SelectableText(LocationMessageBubble.coordinates(location)),
+              Text(s.chatLocationAccuracy(fix.accuracyM.ceil())),
             ],
           ),
           actions: [
@@ -94,8 +119,12 @@ abstract final class ConversationLocationActions {
         showSnack(context, context.s.locationDisabledHint);
         return;
       }
-      if (!identical(controller.fix, fix) ||
-          DateTime.now().difference(fix.at) > const Duration(minutes: 3)) {
+      final permission = await controller.location.permissionState();
+      if (!context.mounted || !current()) return;
+      if (!controller.locationEnabled ||
+          !identical(controller.fix, fix) ||
+          !fresh(fix) ||
+          permission != LocationPermissionState.granted) {
         showSnack(context, context.s.locationUnavailable);
         return;
       }
@@ -111,6 +140,7 @@ abstract final class ConversationLocationActions {
         showSnack(context, describeChatError(context.s, error));
       }
     } finally {
+      lifecycle.dispose();
       epoch.dispose();
       active.remove(operation);
     }
@@ -122,62 +152,39 @@ abstract final class ConversationLocationActions {
     required ConversationTarget target,
     bool Function()? isCurrent,
   }) async {
-    if (target.kind != ConversationKind.c2c || target.isSelf) return;
+    if (target.isSelf) return;
     final active = _active[service] ??= {};
     final operation = 'view:${target.id}';
     if (!active.add(operation)) return;
     final epoch = ChatSessionEpoch(service);
     final token = epoch.capture();
+    final identity = context.read<IdentityService?>();
+    final account = identity?.current?.publicKey;
     bool current() =>
         context.mounted &&
         (isCurrent?.call() ?? true) &&
-        token.isCurrent(service);
+        token.isCurrent(service) &&
+        identity?.current?.publicKey == account;
     try {
-      if (!context.mounted || !current()) return;
-      MessageSearchCursor? cursor;
-      ChatMessage? latest;
-      do {
-        final page = await service.searchMessages(
-          target.id,
-          MessageSearchQuery(
-            text: ChatLocation.prefix,
-            senderId: target.peerId,
-          ),
-          cursor: cursor,
-          limit: 20,
-        );
-        if (!context.mounted || !current()) return;
-        latest = page.results
-            .where((m) => !m.isMine && m.isLocation && m.location != null)
-            .firstOrNull;
-        cursor = page.next;
-      } while (latest == null && cursor != null);
-      if (!context.mounted || !current()) return;
-      if (latest == null) {
-        showSnack(context, context.s.chatLocationNotShared);
-        return;
-      }
-      final message = latest;
+      if (!current()) return;
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (_) => SafeArea(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: LocationMessageBubble(message: message),
-            ),
-          ),
+        builder: (_) => ConversationLocationsSheet(
+          service: service,
+          target: target,
+          isCurrent: current,
         ),
       );
-    } on Object catch (error) {
-      if (context.mounted && current()) {
-        showSnack(context, describeChatError(context.s, error));
-      }
     } finally {
       epoch.dispose();
       active.remove(operation);
     }
   }
+
+  static bool _outsideForeground(AppLifecycleState? state) =>
+      state == AppLifecycleState.hidden ||
+      state == AppLifecycleState.paused ||
+      state == AppLifecycleState.detached;
 }

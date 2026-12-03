@@ -4179,4 +4179,122 @@ class SFr extends S {
 
   @override
   String get deliveryFailedNext => 'Ouvrez la boîte d’envoi pour réessayer ce message.';
+
+  @override
+  String get chatMemberLocations => 'Positions des membres';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return 'Envoyer votre position actuelle à $name ? Les membres du groupe peuvent la conserver ou la transférer.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return 'Précision estimée : $meters m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => 'Les coordonnées sélectionnées peuvent être envoyées à un service cartographique externe.';
+
+  @override
+  String get chatLiveLocationTitle => 'Position en direct';
+
+  @override
+  String get chatLiveLocationShare => 'Partager la position en direct';
+
+  @override
+  String get chatLiveLocationDetails => 'Seules les personnes sélectionnées reçoivent les mises à jour. Le partage s’arrête lorsque vous quittez l’application ou masquez sa fenêtre.';
+
+  @override
+  String get chatLiveLocationApproximate => 'Position approximative (grille d’environ 1 km)';
+
+  @override
+  String get chatLiveLocationPrecise => 'Autoriser la position précise pour ce partage';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count sélectionnés · $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => 'Démarrer le partage';
+
+  @override
+  String get chatLiveLocationStop => 'Arrêter le partage';
+
+  @override
+  String get chatLiveLocationUnsupported => 'La position en direct est indisponible dans cette discussion. Vous pouvez envoyer une position ponctuelle.';
+
+  @override
+  String get chatLiveLocationNoPeers => 'Aucun destinataire admissible n’est en ligne.';
+
+  @override
+  String get chatLiveLocationWaiting => 'En attente que cette personne partage sa position en direct.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'Position en direct · reçue à $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => 'Sélectionnez jusqu’à 32 membres actuels du groupe.';
+
+  @override
+  String get chatLiveLocationEnded => 'Le partage de position en direct est terminé.';
+
+  @override
+  String get chatLiveLocationShareOther => 'Arrêtez le partage actuel avant d’en démarrer un autre.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => 'Mise à jour de position indisponible';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'La composition du groupe peut changer. Seules les personnes confirmées reçoivent cette position en direct.';
+
+  @override
+  String get chatLiveLocationView => 'Voir la position en direct';
+
+  @override
+  String get chatLiveLocationUpdateSent => 'Mise à jour de position envoyée.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => 'En attente qu’un destinataire ouvre la page de position.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Plans d’Apple s’ouvre en premier. OpenStreetMap sert de solution de repli.';
+
+  @override
+  String get chatLocationMapsSystemProviders => 'Votre application de cartographie par défaut s’ouvre en premier. OpenStreetMap sert de solution de repli.';
+
+  @override
+  String get chatLocationMapsWebProvider => 'OpenStreetMap s’ouvre dans votre navigateur.';
+
+  @override
+  String get chatMemberLocationsOnMap => 'Positions des membres sur la carte';
+
+  @override
+  String get chatMemberMapView => 'Carte';
+
+  @override
+  String get chatMemberListView => 'Liste';
+
+  @override
+  String get chatMemberMapFit => 'Afficher toutes les positions';
+
+  @override
+  String get chatMemberMapAccessibility => 'Carte des positions partagées par les membres du groupe';
+
+  @override
+  String get chatMemberMapEmpty => 'Aucun membre actuel du groupe n’a partagé sa position.';
+
+  @override
+  String get chatMemberMapZoomIn => 'Agrandir';
+
+  @override
+  String get chatMemberMapZoomOut => 'Réduire';
 }

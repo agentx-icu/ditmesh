@@ -1,0 +1,2 @@
+# This upstream patch retains exact vendor whitespace in its context.
+tool/ci/tim2tox-overlays/0006-private-live-location.patch whitespace=-blank-at-eol

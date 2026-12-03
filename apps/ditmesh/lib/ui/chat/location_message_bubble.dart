@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:radio_tools/radio_tools.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,6 +11,7 @@ import '../../i18n/l10n_extension.dart';
 import '../account/account_widgets.dart';
 import '../appearance/style_tokens.dart';
 import 'chat_layout.dart';
+import 'chat_session_epoch.dart';
 import 'message_status_icon.dart';
 
 /// A user-shared position, with no map/network request until the map action.
@@ -19,6 +21,7 @@ class LocationMessageBubble extends StatelessWidget {
     required this.message,
     this.showSender = false,
     this.launcher,
+    this.isCurrent,
     this.onRetry,
     this.onCancelSend,
     this.onBookmark,
@@ -27,6 +30,7 @@ class LocationMessageBubble extends StatelessWidget {
   final ChatMessage message;
   final bool showSender;
   final Future<bool> Function(Uri uri)? launcher;
+  final bool Function()? isCurrent;
   final VoidCallback? onRetry;
   final VoidCallback? onCancelSend;
   final VoidCallback? onBookmark;
@@ -43,10 +47,7 @@ class LocationMessageBubble extends StatelessWidget {
       return Uri.parse('geo:$lat,$lon?q=$lat,$lon');
     }
     if (target == TargetPlatform.iOS || target == TargetPlatform.macOS) {
-      final label = location.description.isEmpty
-          ? '$lat,$lon'
-          : location.description;
-      return Uri.parse('maps://?ll=$lat,$lon&q=${Uri.encodeComponent(label)}');
+      return Uri.parse('maps://?ll=$lat,$lon&q=$lat,$lon');
     }
     return webMapsUri(location);
   }
@@ -60,6 +61,66 @@ class LocationMessageBubble extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context, ChatLocation location) async {
+    final route = ModalRoute.of(context);
+    final identity = context.read<IdentityService?>();
+    final account = identity?.current?.publicKey;
+    final chat = context.read<ChatService?>();
+    final epoch = chat == null ? null : ChatSessionEpoch(chat);
+    final token = epoch?.capture();
+    bool current() =>
+        context.mounted &&
+        (route?.isActive ?? true) &&
+        identity?.current?.publicKey == account &&
+        (chat == null ||
+            token!.isCurrent(chat) &&
+                !chat.blockedPeers.contains(message.senderId.toUpperCase())) &&
+        (isCurrent?.call() ?? true);
+    try {
+      if (current()) await _confirmAndOpen(context, location, current);
+    } finally {
+      epoch?.dispose();
+    }
+  }
+
+  Future<void> _confirmAndOpen(
+    BuildContext context,
+    ChatLocation location,
+    bool Function() current,
+  ) async {
+    final s = context.s;
+    final uri = mapsUri(location);
+    final provider = switch (uri.scheme) {
+      'maps' => s.chatLocationMapsAppleProviders,
+      'geo' => s.chatLocationMapsSystemProviders,
+      _ => s.chatLocationMapsWebProvider,
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s.chatOpenMaps),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.chatLocationMapsConfirm),
+            const SizedBox(height: 8),
+            Text(provider),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(s.actionCancel),
+          ),
+          FilledButton(
+            key: const Key('location_bubble_confirm_maps'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(s.chatOpenMaps),
+          ),
+        ],
+      ),
+    );
+    if (!current() || confirmed != true) return;
     final launch =
         launcher ??
         (Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -71,12 +132,11 @@ class LocationMessageBubble extends StatelessWidget {
       }
     }
 
-    final uri = mapsUri(location);
     var opened = await attempt(uri);
-    if (!opened && uri.scheme != 'https') {
+    if (!opened && current() && uri.scheme != 'https') {
       opened = await attempt(webMapsUri(location));
     }
-    if (!opened && context.mounted) {
+    if (!opened && current() && context.mounted) {
       showSnack(context, context.s.chatOpenMapsFailed);
     }
   }
@@ -92,6 +152,62 @@ class LocationMessageBubble extends StatelessWidget {
     final time =
         '${material.formatShortDate(local)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}';
     final double gutter = conversationSidePadding(context);
+    final preview = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showSender && !message.isMine)
+            Text(
+              message.senderName ?? message.senderId,
+              style: theme.textTheme.labelSmall,
+            ),
+          Row(
+            children: [
+              const Icon(Icons.location_on_outlined, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  s.chatLocationLabel,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (location == null)
+            Text(s.chatLocationInvalid)
+          else ...[
+            if (location.description.isNotEmpty) Text(location.description),
+            Text(coordinates(location)),
+            Text(
+              Maidenhead.fromPoint(
+                GeoPoint(location.latitude, location.longitude),
+                length: 8,
+              ),
+            ),
+          ],
+          Text(s.chatLocationSnapshot(time), style: theme.textTheme.labelSmall),
+          if (location != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.map_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      s.chatOpenMaps,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
     return Align(
       alignment: message.isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
@@ -110,51 +226,26 @@ class LocationMessageBubble extends StatelessWidget {
                 ? theme.colorScheme.primaryContainer
                 : theme.colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(radius),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (showSender && !message.isMine)
-                    Text(
-                      message.senderName ?? message.senderId,
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined, size: 20),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          s.chatLocationLabel,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                    ],
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (location == null)
+                  preview
+                else
+                  InkWell(
+                    key: const Key('location_bubble_open_maps'),
+                    onTap: () => unawaited(_open(context, location)),
+                    child: preview,
                   ),
-                  const SizedBox(height: 8),
-                  if (location == null)
-                    Text(s.chatLocationInvalid)
-                  else ...[
-                    if (location.description.isNotEmpty)
-                      Text(location.description),
-                    SelectableText(coordinates(location)),
-                    SelectableText(
-                      Maidenhead.fromPoint(
-                        GeoPoint(location.latitude, location.longitude),
-                        length: 8,
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        TextButton.icon(
-                          key: const Key('location_bubble_open_maps'),
-                          onPressed: () => unawaited(_open(context, location)),
-                          icon: const Icon(Icons.map_outlined),
-                          label: Text(s.chatOpenMaps),
-                        ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (location != null)
                         TextButton.icon(
                           key: const Key('location_bubble_copy_coordinates'),
                           onPressed: () =>
@@ -162,17 +253,6 @@ class LocationMessageBubble extends StatelessWidget {
                           icon: const Icon(Icons.copy),
                           label: Text(s.chatCopyCoordinates),
                         ),
-                      ],
-                    ),
-                  ],
-                  Text(
-                    s.chatLocationSnapshot(time),
-                    style: theme.textTheme.labelSmall,
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
                       if (message.isMine)
                         MessageStatusIcon(
                           message.status,
@@ -201,8 +281,8 @@ class LocationMessageBubble extends StatelessWidget {
                         ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

@@ -4155,4 +4155,122 @@ class SKo extends S {
 
   @override
   String get deliveryFailedNext => '발신함을 열어 이 메시지의 전송을 다시 시도하세요.';
+
+  @override
+  String get chatMemberLocations => '구성원 위치';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return '$name에 현재 위치를 보낼까요? 그룹 구성원은 이 위치를 저장하거나 전달할 수 있습니다.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return '예상 정확도: ${meters}m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => '선택한 좌표가 외부 지도 서비스로 전송될 수 있습니다.';
+
+  @override
+  String get chatLiveLocationTitle => '실시간 위치';
+
+  @override
+  String get chatLiveLocationShare => '실시간 위치 공유';
+
+  @override
+  String get chatLiveLocationDetails => '선택한 사람만 위치 업데이트를 받습니다. 앱에서 나가거나 창을 숨기면 공유가 중지됩니다.';
+
+  @override
+  String get chatLiveLocationApproximate => '대략적인 위치(약 1km 격자)';
+
+  @override
+  String get chatLiveLocationPrecise => '이번 공유에 정확한 위치 허용';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count명 선택됨 · 남은 시간 $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => '공유 시작';
+
+  @override
+  String get chatLiveLocationStop => '공유 중지';
+
+  @override
+  String get chatLiveLocationUnsupported => '이 채팅에서는 실시간 공유를 사용할 수 없습니다. 현재 위치를 한 번만 보낼 수 있습니다.';
+
+  @override
+  String get chatLiveLocationNoPeers => '온라인 상태인 대상 사용자가 없습니다.';
+
+  @override
+  String get chatLiveLocationWaiting => '상대방이 실시간 위치를 공유할 때까지 기다리는 중입니다.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return '실시간 위치 · $time에 받음';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => '현재 그룹 구성원을 최대 32명까지 선택하세요.';
+
+  @override
+  String get chatLiveLocationEnded => '실시간 위치 공유가 종료되었습니다.';
+
+  @override
+  String get chatLiveLocationShareOther => '새로 공유하기 전에 현재 공유를 중지하세요.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => '위치를 업데이트할 수 없습니다.';
+
+  @override
+  String get chatLiveLocationGroupAudience => '그룹 구성원은 변경될 수 있습니다. 확인한 사람만 실시간 위치를 받습니다.';
+
+  @override
+  String get chatLiveLocationView => '실시간 위치 보기';
+
+  @override
+  String get chatLiveLocationUpdateSent => '위치 업데이트를 보냈습니다.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => '받는 사람이 위치 페이지를 열 때까지 기다리는 중입니다.';
+
+  @override
+  String get chatLocationMapsAppleProviders => 'Apple 지도에서 먼저 엽니다. 열 수 없으면 OpenStreetMap을 사용합니다.';
+
+  @override
+  String get chatLocationMapsSystemProviders => '기본 지도 앱에서 먼저 엽니다. 열 수 없으면 OpenStreetMap을 사용합니다.';
+
+  @override
+  String get chatLocationMapsWebProvider => '브라우저에서 OpenStreetMap을 엽니다.';
+
+  @override
+  String get chatMemberLocationsOnMap => '지도에서 구성원 위치 보기';
+
+  @override
+  String get chatMemberMapView => '지도';
+
+  @override
+  String get chatMemberListView => '목록';
+
+  @override
+  String get chatMemberMapFit => '모든 위치 표시';
+
+  @override
+  String get chatMemberMapAccessibility => '그룹 구성원이 공유한 위치 지도';
+
+  @override
+  String get chatMemberMapEmpty => '현재 그룹 구성원 중 위치를 공유한 사람이 없습니다.';
+
+  @override
+  String get chatMemberMapZoomIn => '확대';
+
+  @override
+  String get chatMemberMapZoomOut => '축소';
 }
