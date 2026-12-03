@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 part 'member_map_basemap.dart';
+part 'member_map_labels.dart';
 
 class MemberMapPoint {
   const MemberMapPoint({
@@ -85,6 +86,12 @@ class _MemberLocationMapState extends State<MemberLocationMap> {
         if (size.isEmpty) return const SizedBox.shrink();
         final camera = _camera ?? _MapCamera.fit(points, size);
         final markers = _placedMarkers(points, camera, size);
+        final labels = _placeMarkerLabels(
+          context,
+          markers,
+          size,
+          selectedId: widget.selectedId,
+        );
         return Semantics(
           container: true,
           explicitChildNodes: true,
@@ -141,12 +148,10 @@ class _MemberLocationMapState extends State<MemberLocationMap> {
                           ),
                         ),
                       ),
+                      for (final label in labels) label.build(colors),
                       for (final marker in markers)
-                        Positioned(
-                          left: marker.anchor.dx - 22,
-                          top: marker.anchor.dy - 22,
-                          width: 44,
-                          height: 44,
+                        Positioned.fromRect(
+                          rect: marker.bounds,
                           child: _marker(marker, colors),
                         ),
                       PositionedDirectional(
@@ -202,7 +207,7 @@ class _MemberLocationMapState extends State<MemberLocationMap> {
                               vertical: 2,
                             ),
                             child: Text(
-                              'Natural Earth', // ui-literal-ok: proper source name
+                              _mapSourceName,
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                           ),
@@ -278,6 +283,8 @@ class _PlacedMarker {
 
   final Offset anchor;
   final List<MemberMapPoint> points;
+
+  Rect get bounds => Rect.fromCenter(center: anchor, width: 44, height: 44);
 }
 
 List<_PlacedMarker> _placedMarkers(
