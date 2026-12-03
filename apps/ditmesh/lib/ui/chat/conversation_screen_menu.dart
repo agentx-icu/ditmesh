@@ -426,6 +426,19 @@ mixin _ConversationMenuActions on State<ConversationScreen> {
               widget.target.id == conversation &&
               !_clearing,
         );
+      case 'shareLiveLocation':
+        final conversation = widget.target.id;
+        final generation = _generation;
+        await LiveLocationActions.share(
+          context,
+          service: _service,
+          target: widget.target,
+          isCurrent: () =>
+              mounted &&
+              generation == _generation &&
+              widget.target.id == conversation &&
+              !_clearing,
+        );
       case 'viewLocation':
         final conversation = widget.target.id;
         final generation = _generation;

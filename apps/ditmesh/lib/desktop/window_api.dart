@@ -10,6 +10,8 @@ abstract interface class WindowEventHandler {
 
   /// The window was moved, resized, maximised or restored.
   void onBoundsChanged();
+
+  void onMinimizedChanged(bool minimized);
 }
 
 /// The subset of `window_manager` the shell uses, behind an interface so the

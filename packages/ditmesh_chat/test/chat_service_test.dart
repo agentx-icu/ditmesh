@@ -528,6 +528,34 @@ void main() {
     ]);
   });
 
+  test('latest shared location can come from an archive', () async {
+    const id = 'c2c_$kPeerKey';
+    await bind();
+    final directory = IdentityPaths(
+      '${tempRoot.path}/identity',
+    ).historyDirectory;
+    final archive = File('$directory/$kPeerKey.archive.jsonl');
+    final archived = native.ChatMessage(
+      text: const ChatLocation(latitude: 1, longitude: 2).encode(),
+      fromUserId: kPeerKey,
+      isSelf: false,
+      timestamp: DateTime.utc(2026, 10, 4),
+      msgID: 'archived-location',
+    );
+    await archive.writeAsString('${jsonEncode(archived.toJson())}\n');
+    engineService.ingestC2cText(
+      peer: kPeerKey,
+      text: '__location__:{"latitude":91,"longitude":0}',
+      isSelf: false,
+    );
+    final matches = await chat.latestSharedLocations(id, {
+      kPeerKey.toLowerCase(),
+    }, cancel: MessageSearchCancel());
+    expect(matches.keys, [kPeerKey]);
+    expect(matches[kPeerKey]?.id, 'archived-location');
+    expect(matches[kPeerKey]?.location?.latitude, 1);
+  });
+
   test('a failed strict clear restores the already staged archive', () async {
     const id = 'c2c_$kPeerKey';
     await bind();

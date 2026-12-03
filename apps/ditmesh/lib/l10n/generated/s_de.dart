@@ -4185,4 +4185,89 @@ class SDe extends S {
 
   @override
   String get deliveryFailedNext => 'Öffne den Postausgang, um diese Nachricht erneut zu senden.';
+
+  @override
+  String get chatMemberLocations => 'Standorte der Mitglieder';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return 'Aktuellen Standort an $name senden? Gruppenmitglieder können ihn speichern oder weiterleiten.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return 'Geschätzte Genauigkeit: $meters m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => 'Die ausgewählten Koordinaten werden möglicherweise an einen externen Kartendienst gesendet.';
+
+  @override
+  String get chatLiveLocationTitle => 'Live-Standort';
+
+  @override
+  String get chatLiveLocationShare => 'Live-Standort teilen';
+
+  @override
+  String get chatLiveLocationDetails => 'Nur die ausgewählten Personen erhalten Aktualisierungen. Wenn Sie die App verlassen oder ihr Fenster ausblenden, endet die Freigabe.';
+
+  @override
+  String get chatLiveLocationApproximate => 'Ungefährer Standort (Raster von etwa 1 km)';
+
+  @override
+  String get chatLiveLocationPrecise => 'Genauen Standort für diese Freigabe zulassen';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count ausgewählt · $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => 'Freigabe starten';
+
+  @override
+  String get chatLiveLocationStop => 'Freigabe beenden';
+
+  @override
+  String get chatLiveLocationUnsupported => 'Live-Standort ist in diesem Chat nicht verfügbar. Sie können einen einzelnen Standort senden.';
+
+  @override
+  String get chatLiveLocationNoPeers => 'Keine geeigneten Empfänger sind online.';
+
+  @override
+  String get chatLiveLocationWaiting => 'Warten, bis diese Person ihren Live-Standort teilt.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'Live-Standort · empfangen um $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => 'Wählen Sie bis zu 32 aktuelle Gruppenmitglieder.';
+
+  @override
+  String get chatLiveLocationEnded => 'Die Live-Freigabe ist beendet.';
+
+  @override
+  String get chatLiveLocationShareOther => 'Beenden Sie die aktuelle Freigabe, bevor Sie eine neue starten.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => 'Standortaktualisierung nicht verfügbar';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'Die Gruppenmitglieder können sich ändern. Nur die bestätigten Personen erhalten diesen Live-Standort.';
+
+  @override
+  String get chatLiveLocationView => 'Live-Standort ansehen';
+
+  @override
+  String get chatLiveLocationUpdateSent => 'Standortaktualisierung gesendet.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => 'Warten, bis ein Empfänger die Standortseite öffnet.';
 }

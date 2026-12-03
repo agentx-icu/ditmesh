@@ -14,6 +14,7 @@ import '../lifecycle/network_change_rebootstrapper.dart';
 import '../notifications/connection_banner_policy.dart';
 import '../notifications/notification_center.dart';
 import '../notifications/notification_prefs.dart';
+import '../nearby/chat_location_controller.dart';
 import '../nearby/nearby_controller.dart';
 import '../startup/startup_controller.dart';
 import '../training/guest_profile.dart';
@@ -103,6 +104,12 @@ class _AppScopeState extends State<AppScope> {
     chat: _chat,
     store: _store,
   );
+  late final ChatLocationController _chatLocation = ChatLocationController(
+    chat: _chat,
+    identity: _identity,
+    nearby: _nearby,
+    desktopShell: widget.desktopShell,
+  );
   late final AppPreferences _preferences = AppPreferences(
     _store,
     backendLabel: widget.factory.label,
@@ -181,6 +188,7 @@ class _AppScopeState extends State<AppScope> {
     _settings.addListener(_connectAfterTermsAcceptance);
     // Construct before routes can request location; no OS reads on startup.
     _nearby;
+    _chatLocation;
     _services.start();
   }
 
@@ -197,6 +205,7 @@ class _AppScopeState extends State<AppScope> {
   @override
   void dispose() {
     if (LocaleController.active == _locale) LocaleController.active = null;
+    _chatLocation.dispose();
     _nearby.dispose();
     _training.dispose().ignore();
     _bookmarkBarrier.dispose();
@@ -221,6 +230,9 @@ class _AppScopeState extends State<AppScope> {
         Provider<NetworkBootstrapService?>.value(value: _network),
         Provider<ChatService>.value(value: _chat),
         ChangeNotifierProvider<NearbyController>.value(value: _nearby),
+        ChangeNotifierProvider<ChatLocationController>.value(
+          value: _chatLocation,
+        ),
         Provider<BackupFileGateway>.value(value: _backupFiles),
         Provider<AppPreferences>.value(value: _preferences),
         ChangeNotifierProvider<FirstChatProgress>.value(

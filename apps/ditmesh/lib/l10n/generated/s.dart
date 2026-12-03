@@ -7741,6 +7741,156 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Open the outbox to retry this message.'**
   String get deliveryFailedNext;
+
+  /// Chat location or live location sharing: chatMemberLocations.
+  ///
+  /// In en, this message translates to:
+  /// **'Member locations'**
+  String get chatMemberLocations;
+
+  /// Chat location or live location sharing: chatLocationShareGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Send your current location to {name}? Group members can save or forward it.'**
+  String chatLocationShareGroup(String name);
+
+  /// Chat location or live location sharing: chatLocationAccuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated accuracy: {meters} m'**
+  String chatLocationAccuracy(int meters);
+
+  /// Chat location or live location sharing: chatLocationMapsConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected coordinates may be sent to an external map service.'**
+  String get chatLocationMapsConfirm;
+
+  /// Chat location or live location sharing: chatLiveLocationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Live location'**
+  String get chatLiveLocationTitle;
+
+  /// Chat location or live location sharing: chatLiveLocationShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share live location'**
+  String get chatLiveLocationShare;
+
+  /// Chat location or live location sharing: chatLiveLocationDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the people you select can receive updates. Sharing stops when you leave the app or hide its window.'**
+  String get chatLiveLocationDetails;
+
+  /// Chat location or live location sharing: chatLiveLocationApproximate.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate location (about a 1 km grid)'**
+  String get chatLiveLocationApproximate;
+
+  /// Chat location or live location sharing: chatLiveLocationPrecise.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow precise location for this share'**
+  String get chatLiveLocationPrecise;
+
+  /// Chat location or live location sharing: chatLiveLocationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String chatLiveLocationMinutes(int minutes);
+
+  /// Chat location or live location sharing: chatLiveLocationCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {count} selected · {remaining}'**
+  String chatLiveLocationCurrent(String name, int count, String remaining);
+
+  /// Chat location or live location sharing: chatLiveLocationStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start sharing'**
+  String get chatLiveLocationStart;
+
+  /// Chat location or live location sharing: chatLiveLocationStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing'**
+  String get chatLiveLocationStop;
+
+  /// Chat location or live location sharing: chatLiveLocationUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Live sharing is unavailable in this chat. You can still send a single position.'**
+  String get chatLiveLocationUnsupported;
+
+  /// Chat location or live location sharing: chatLiveLocationNoPeers.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible recipients are online.'**
+  String get chatLiveLocationNoPeers;
+
+  /// Chat location or live location sharing: chatLiveLocationWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for this person to share a live location.'**
+  String get chatLiveLocationWaiting;
+
+  /// Chat location or live location sharing: chatLiveLocationReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Live location · received at {time}'**
+  String chatLiveLocationReceived(String time);
+
+  /// Chat location or live location sharing: chatLiveLocationAudienceLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Select up to 32 current group members.'**
+  String get chatLiveLocationAudienceLimit;
+
+  /// Chat location or live location sharing: chatLiveLocationEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Live location has ended.'**
+  String get chatLiveLocationEnded;
+
+  /// Chat location or live location sharing: chatLiveLocationShareOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop your current live share before starting another.'**
+  String get chatLiveLocationShareOther;
+
+  /// Chat location or live location sharing: chatLiveLocationUpdateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Location update unavailable'**
+  String get chatLiveLocationUpdateUnavailable;
+
+  /// Chat location or live location sharing: chatLiveLocationGroupAudience.
+  ///
+  /// In en, this message translates to:
+  /// **'Group membership may change. Only the people you confirm can receive this live location.'**
+  String get chatLiveLocationGroupAudience;
+
+  /// Live location action or status.
+  ///
+  /// In en, this message translates to:
+  /// **'View live location'**
+  String get chatLiveLocationView;
+
+  /// Live location action or status.
+  ///
+  /// In en, this message translates to:
+  /// **'Location update sent.'**
+  String get chatLiveLocationUpdateSent;
+
+  /// Shown on a share that has not yet been opened by a recipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a recipient to open the location page.'**
+  String get chatLiveLocationWaitingForViewer;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

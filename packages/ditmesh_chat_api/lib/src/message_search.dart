@@ -191,3 +191,13 @@ enum MessageActionResult {
   /// Persisting the change failed; the message keeps its previous status.
   failure,
 }
+
+/// Optional single-pass query over persisted and buffered location messages.
+/// [senders] contains the authenticated members eligible for the current view.
+abstract interface class ChatLocationHistoryProvider {
+  Future<Map<String, ChatMessage>> latestSharedLocations(
+    String conversationId,
+    Set<String> senders, {
+    required MessageSearchCancel cancel,
+  });
+}

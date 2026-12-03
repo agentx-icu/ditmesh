@@ -82,6 +82,9 @@ void main() {
       expect(launched, isEmpty);
       await tester.tap(find.byKey(const Key('location_bubble_open_maps')));
       await tester.pumpAndSettle();
+      expect(launched, isEmpty);
+      await tester.tap(find.byKey(const Key('location_bubble_confirm_maps')));
+      await tester.pumpAndSettle();
       expect(launched, isNotEmpty);
       expect(launched.last.host, 'www.openstreetmap.org');
       expect(

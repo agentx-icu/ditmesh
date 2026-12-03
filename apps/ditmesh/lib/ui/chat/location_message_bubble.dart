@@ -43,10 +43,7 @@ class LocationMessageBubble extends StatelessWidget {
       return Uri.parse('geo:$lat,$lon?q=$lat,$lon');
     }
     if (target == TargetPlatform.iOS || target == TargetPlatform.macOS) {
-      final label = location.description.isEmpty
-          ? '$lat,$lon'
-          : location.description;
-      return Uri.parse('maps://?ll=$lat,$lon&q=${Uri.encodeComponent(label)}');
+      return Uri.parse('maps://?ll=$lat,$lon&q=$lat,$lon');
     }
     return webMapsUri(location);
   }
@@ -60,6 +57,26 @@ class LocationMessageBubble extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context, ChatLocation location) async {
+    final s = context.s;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s.chatOpenMaps),
+        content: Text(s.chatLocationMapsConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(s.actionCancel),
+          ),
+          FilledButton(
+            key: const Key('location_bubble_confirm_maps'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(s.chatOpenMaps),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || confirmed != true) return;
     final launch =
         launcher ??
         (Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);

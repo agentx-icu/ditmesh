@@ -4179,4 +4179,89 @@ class SEs extends S {
 
   @override
   String get deliveryFailedNext => 'Abre la bandeja de salida para reintentar este mensaje.';
+
+  @override
+  String get chatMemberLocations => 'Ubicación de los miembros';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return '¿Enviar tu ubicación actual a $name? Los miembros pueden guardarla o reenviarla.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return 'Precisión estimada: $meters m';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => 'Las coordenadas seleccionadas podrían enviarse a un servicio de mapas externo.';
+
+  @override
+  String get chatLiveLocationTitle => 'Ubicación en tiempo real';
+
+  @override
+  String get chatLiveLocationShare => 'Compartir ubicación en tiempo real';
+
+  @override
+  String get chatLiveLocationDetails => 'Solo las personas que selecciones recibirán actualizaciones. El uso compartido se detiene al salir de la aplicación u ocultar su ventana.';
+
+  @override
+  String get chatLiveLocationApproximate => 'Ubicación aproximada (cuadrícula de 1 km aprox.)';
+
+  @override
+  String get chatLiveLocationPrecise => 'Permitir la ubicación precisa en esta sesión';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · $count seleccionados · $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => 'Empezar a compartir';
+
+  @override
+  String get chatLiveLocationStop => 'Dejar de compartir';
+
+  @override
+  String get chatLiveLocationUnsupported => 'La ubicación en tiempo real no está disponible en este chat. Puedes enviar una sola ubicación.';
+
+  @override
+  String get chatLiveLocationNoPeers => 'No hay destinatarios elegibles en línea.';
+
+  @override
+  String get chatLiveLocationWaiting => 'Esperando que esta persona comparta su ubicación en tiempo real.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'Ubicación en tiempo real · recibida a las $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => 'Selecciona hasta 32 miembros actuales del grupo.';
+
+  @override
+  String get chatLiveLocationEnded => 'La ubicación en tiempo real ha finalizado.';
+
+  @override
+  String get chatLiveLocationShareOther => 'Deja de compartir la ubicación actual antes de iniciar otra sesión.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => 'Actualización de ubicación no disponible';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'Los miembros del grupo pueden cambiar. Solo las personas que confirmes recibirán tu ubicación en tiempo real.';
+
+  @override
+  String get chatLiveLocationView => 'Ver ubicación en tiempo real';
+
+  @override
+  String get chatLiveLocationUpdateSent => 'Actualización de ubicación enviada.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => 'Esperando que un destinatario abra la página de ubicación.';
 }

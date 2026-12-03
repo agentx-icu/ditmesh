@@ -4209,4 +4209,89 @@ class SRu extends S {
 
   @override
   String get deliveryFailedNext => 'Откройте исходящие, чтобы повторить отправку этого сообщения.';
+
+  @override
+  String get chatMemberLocations => 'Геопозиции участников';
+
+  @override
+  String chatLocationShareGroup(String name) {
+    return 'Отправить текущую геопозицию в «$name»? Участники группы могут сохранить или переслать её.';
+  }
+
+  @override
+  String chatLocationAccuracy(int meters) {
+    return 'Оценка точности: $meters м';
+  }
+
+  @override
+  String get chatLocationMapsConfirm => 'Выбранные координаты могут быть переданы внешнему картографическому сервису.';
+
+  @override
+  String get chatLiveLocationTitle => 'Текущая геопозиция';
+
+  @override
+  String get chatLiveLocationShare => 'Делиться геопозицией';
+
+  @override
+  String get chatLiveLocationDetails => 'Обновления получат только выбранные вами люди. Передача прекращается при выходе из приложения или скрытии окна.';
+
+  @override
+  String get chatLiveLocationApproximate => 'Приблизительная геопозиция (сетка около 1 км)';
+
+  @override
+  String get chatLiveLocationPrecise => 'Разрешить точную геопозицию для этой передачи';
+
+  @override
+  String chatLiveLocationMinutes(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String chatLiveLocationCurrent(String name, int count, String remaining) {
+    return '$name · выбрано: $count · осталось $remaining';
+  }
+
+  @override
+  String get chatLiveLocationStart => 'Начать передачу';
+
+  @override
+  String get chatLiveLocationStop => 'Остановить передачу';
+
+  @override
+  String get chatLiveLocationUnsupported => 'Передача текущей геопозиции в этом чате недоступна. Можно отправить одну точку.';
+
+  @override
+  String get chatLiveLocationNoPeers => 'Нет доступных получателей в сети.';
+
+  @override
+  String get chatLiveLocationWaiting => 'Ожидание, пока собеседник поделится текущей геопозицией.';
+
+  @override
+  String chatLiveLocationReceived(String time) {
+    return 'Текущая геопозиция · получена в $time';
+  }
+
+  @override
+  String get chatLiveLocationAudienceLimit => 'Выберите до 32 текущих участников группы.';
+
+  @override
+  String get chatLiveLocationEnded => 'Передача текущей геопозиции завершена.';
+
+  @override
+  String get chatLiveLocationShareOther => 'Завершите текущую передачу, прежде чем начать новую.';
+
+  @override
+  String get chatLiveLocationUpdateUnavailable => 'Обновление геопозиции недоступно';
+
+  @override
+  String get chatLiveLocationGroupAudience => 'Состав группы может измениться. Текущую геопозицию получат только подтверждённые вами люди.';
+
+  @override
+  String get chatLiveLocationView => 'Посмотреть текущую геопозицию';
+
+  @override
+  String get chatLiveLocationUpdateSent => 'Геопозиция отправлена.';
+
+  @override
+  String get chatLiveLocationWaitingForViewer => 'Ожидание, пока получатель откроет страницу геопозиции.';
 }

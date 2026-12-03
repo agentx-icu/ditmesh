@@ -25,13 +25,32 @@ void main() {
     kind: ConversationKind.c2c,
   );
 
-  Future<void> pump(WidgetTester tester) async {
+  const groupTarget = ConversationTarget(
+    id: 'group_1',
+    title: 'Field team',
+    kind: ConversationKind.group,
+  );
+  const member =
+      'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
+  const nonmember =
+      'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD';
+
+  Future<void> pump(
+    WidgetTester tester, {
+    ConversationTarget opened = target,
+  }) async {
     identity = FakeIdentityService(connectDelay: Duration.zero);
     await identity.create(displayName: 'Alice');
     chat = FakeChatService(identity: identity)
       ..addFakeFriend(
         const Friend(publicKey: peer, displayName: 'Bob', online: true),
       );
+    chat.addFakeGroup(
+      const Group(id: '1', name: 'Field team', kind: GroupKind.group),
+      members: const [
+        GroupMember(publicKey: member, displayName: 'Group member'),
+      ],
+    );
     await identity.connect();
     location = DeviceLocation();
     controller = NearbyController(
@@ -65,7 +84,7 @@ void main() {
                     onPressed: () => ConversationLocationActions.share(
                       context,
                       service: chat,
-                      target: target,
+                      target: opened,
                     ),
                     child: const Text('share'),
                   ),
@@ -73,7 +92,7 @@ void main() {
                     onPressed: () => ConversationLocationActions.view(
                       context,
                       service: chat,
-                      target: target,
+                      target: opened,
                     ),
                     child: const Text('view'),
                   ),
@@ -142,7 +161,10 @@ void main() {
     await tester.tap(find.byKey(const Key('chat-location-share-confirm')));
     await tester.pumpAndSettle();
     expect(await chat.loadHistory(target.id), isEmpty);
-    expect(find.text('Turn on Location in settings to use your current position.'), findsOneWidget);
+    expect(
+      find.text('Turn on Location in settings to use your current position.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('changing identities while confirming prevents disclosure', (
@@ -153,12 +175,47 @@ void main() {
     await tester.pumpAndSettle();
     await identity.deleteIdentity();
     await identity.create(displayName: 'Other');
+    chat.addFakeGroup(
+      const Group(id: '1', name: 'Field team', kind: GroupKind.group),
+      members: const [
+        GroupMember(publicKey: member, displayName: 'Group member'),
+      ],
+    );
     await identity.connect();
     await tester.pump();
     await tester.tap(find.byKey(const Key('chat-location-share-confirm')));
     await tester.pumpAndSettle();
     expect(await chat.loadHistory(target.id), isEmpty);
   });
+
+  testWidgets(
+    'group positions include only current members and valid snapshots',
+    (tester) async {
+      await pump(tester, opened: groupTarget);
+      chat.receiveMessage(
+        groupTarget.id,
+        const ChatLocation(latitude: 1, longitude: 2).encode(),
+        senderId: member,
+      );
+      chat.receiveMessage(
+        groupTarget.id,
+        '__location__:{"latitude":91,"longitude":2}',
+        senderId: member,
+      );
+      chat.receiveMessage(
+        groupTarget.id,
+        const ChatLocation(latitude: 3, longitude: 4).encode(),
+        senderId: nonmember,
+      );
+      await controller.setLocationEnabled(false);
+      await tester.tap(find.text('view'));
+      await tester.pumpAndSettle();
+      expect(find.text('Group member'), findsOneWidget);
+      expect(find.text('1.00000, 2.00000'), findsOneWidget);
+      expect(find.text('3.00000, 4.00000'), findsNothing);
+      expect(location.reads, 0);
+    },
+  );
 
   testWidgets(
     'view uses latest valid received snapshot without reading device location',

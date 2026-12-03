@@ -12,6 +12,7 @@ import 'package:tim2tox_dart/utils/offline_message_queue_persistence.dart'
 import '../adapters/key_value_store.dart';
 import '../adapters/prefs_adapter.dart';
 import '../engine/chat_engine.dart';
+import '../engine/chat_live_location.dart';
 import '../engine/nearby_transport.dart';
 import '../logging/chat_logger.dart';
 import '../util/value_stream.dart';
@@ -23,7 +24,6 @@ import 'message_mapper.dart';
 import 'recording_metadata.dart';
 import '../engine/rhythm_protocol.dart';
 import 'pending_message_status.dart';
-
 part 'chat_service_blocking.dart';
 part 'chat_service_conversations.dart';
 part 'chat_service_friends.dart';
