@@ -5,6 +5,8 @@ const _deletionCleanupPending = ChatException(
   'The identity was removed and its on-disk cleanup is pending',
 );
 
+final _legacyIdentityKey = RegExp(r'^[0-9A-F]{64}$');
+
 /// Recovery from a restore the process did not survive, and the guard that
 /// keeps the profile tree untouched while a native teardown is unconfirmed.
 ///
@@ -48,7 +50,11 @@ extension _IdentityRecovery on Tim2ToxIdentityService {
     try {
       _requireTeardownConfirmed();
       final record = await IdentityRecord.read(_paths.deletedIdentityFile);
-      if (record != null && ToxAddress.isValid(record.toxId)) {
+      // Older releases could recover an identity using just its public key.
+      // Delete the verifier under the identifier that was actually stored.
+      if (record != null &&
+          (ToxAddress.isValid(record.toxId) ||
+              _legacyIdentityKey.hasMatch(record.toxId))) {
         await _clearPreferences(record.toxId);
         final publicKey = record.toIdentity().publicKey;
         for (final store in _dataStores.whereType<IdentityDeletionStore>()) {

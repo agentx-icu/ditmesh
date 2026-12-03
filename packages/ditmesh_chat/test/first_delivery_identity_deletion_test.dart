@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ditmesh_chat/ditmesh_chat.dart';
@@ -204,6 +205,33 @@ void main() {
       fault.reject = false;
       expect(await reopened.inspect(), IdentityState.none);
       expect(await fault.deletionCommitted, isFalse);
+    },
+  );
+
+  test(
+    'deletion clears the credentials and scope of an old public-key identity',
+    () async {
+      await service().create(
+        displayName: 'Synthetic identity',
+        password: 'fixture',
+      );
+      final file = File(paths.identityFile);
+      final meta =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      meta['toxId'] = kSelfKey;
+      await file.writeAsString(jsonEncode(meta));
+      final verifier = PasswordVerifier(secure, iterations: 10);
+      await verifier.removePassword(kSelfToxId);
+      await verifier.setPassword(kSelfKey, 'fixture');
+      await preferences.setStringList(groupsKey, ['legacy group']);
+
+      final reopened = service();
+      expect((await reopened.unlock('fixture')).toxId, kSelfKey);
+      await reopened.deleteIdentity();
+
+      expect(await reopened.inspect(), IdentityState.none);
+      expect(await verifier.hasPassword(kSelfKey), isFalse);
+      expect(preferences.getStringList(groupsKey), isNull);
     },
   );
 }

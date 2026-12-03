@@ -68,13 +68,12 @@ extension NearbyServiceIntents on NearbyService {
     }
     if (bytes == null) return fail(NearbyIntentFailure.messageTooLong);
     // A newly discovered peer may not have seen our periodic presence yet.
-    // Concurrent greetings to that peer share the same announcement.
-    await _intentAnnouncements.putIfAbsent(peer.skHex, _broadcastPresence);
+    final announced = await _announceForIntent();
     if (!_live(gen)) return fail(NearbyIntentFailure.notRunning);
     if (!_hasLivePeer(peer) || peer.ekHex != recipient) {
       return fail(NearbyIntentFailure.peerGone);
     }
-    if (!_sendToPeer(peer, bytes)) {
+    if (!_sendToPeer(peer, bytes, announced)) {
       return fail(NearbyIntentFailure.peerGone);
     }
     final pending = PendingIntent(
@@ -89,6 +88,17 @@ extension NearbyServiceIntents on NearbyService {
     _pendingByNonce[nonceHex] = pending;
     _notify();
     return pending;
+  }
+
+  Future<Set<String>> _announceForIntent() {
+    if (_intentAnnouncement case final current?) return current;
+    late final Future<Set<String>> announcement;
+    announcement = _broadcastPresence().whenComplete(() {
+      if (identical(_intentAnnouncement, announcement)) {
+        _intentAnnouncement = null;
+      }
+    });
+    return _intentAnnouncement = announcement;
   }
 
   bool _hasLivePeer(NearbyPeer peer) {
@@ -113,10 +123,11 @@ extension NearbyServiceIntents on NearbyService {
         : null;
   }
 
-  bool _sendToPeer(NearbyPeer peer, Uint8List bytes) {
+  bool _sendToPeer(NearbyPeer peer, Uint8List bytes, Set<String> announced) {
     final preferred = peer.cellChatIdHex;
     final routes = {?preferred, ...peer.cells};
     for (final chatId in routes) {
+      if (!announced.contains(chatId)) continue;
       final key = _routeKey(peer, chatId);
       if (key == null) continue;
       final result = _transport.send(chatId, bytes, peerPkHex: key);

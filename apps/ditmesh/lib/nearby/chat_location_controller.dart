@@ -234,6 +234,7 @@ final class ChatLocationController extends ChangeNotifier
     final next = _identity.current?.publicKey;
     if (next != _account || !_connected) _retire();
     _account = next;
+    if (_active) _publish();
   }
 
   void _onConsentChanged() {

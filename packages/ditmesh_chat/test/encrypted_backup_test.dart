@@ -992,6 +992,95 @@ void main() {
       );
     });
   });
+
+  test('identity-only backup survives a damaged outbox', () async {
+    final svc = await seeded();
+    addTearDown(svc.dispose);
+    await File(paths.offlineQueueFile).writeAsString('{malformed');
+    await File('${paths.offlineQueueFile}.bak').writeAsString('{malformed');
+
+    final bytes = await svc.exportEncryptedBackup(
+      request({BackupCategory.identity}),
+    );
+    final preview = await svc.previewEncryptedBackup(bytes, 'correct horse');
+    expect(preview.sizes.keys, {BackupCategory.identity});
+
+    await expectLater(
+      svc.exportEncryptedBackup(request({BackupCategory.chatHistory})),
+      throwsCode('invalid_backup'),
+    );
+  });
+
+  test('identity-only backup survives a damaged pending review file', () async {
+    final svc = await seeded();
+    addTearDown(svc.dispose);
+    final dir = await svc.dataDirectory();
+    await File(p.join(dir, restoredPendingDoc)).writeAsString('{malformed');
+
+    final bytes = await svc.exportEncryptedBackup(
+      request({BackupCategory.identity}),
+    );
+    final preview = await svc.previewEncryptedBackup(bytes, 'correct horse');
+    expect(preview.sizes.keys, {BackupCategory.identity});
+
+    await expectLater(
+      svc.exportEncryptedBackup(request({BackupCategory.pendingMessages})),
+      throwsCode('invalid_backup'),
+    );
+  });
+
+  for (final control in [OfflineSendControl.dispatchUncertain, null]) {
+    test(
+      'a delivered message survives restore without a review item, control=$control',
+      () async {
+        final svc = await seeded();
+        addTearDown(svc.dispose);
+        final file = File(historyFile(paths));
+        final history = jsonDecode(await file.readAsString()) as Map;
+        ((history['messages'] as List).last as Map)['isReceived'] = true;
+        await file.writeAsString(jsonEncode(history));
+        await OfflineMessageQueuePersistence(
+          queueFilePath: paths.offlineQueueFile,
+        ).saveQueue({
+          kPeerKey: [_item('QRL?', t1, 'queued-1', control: control)],
+        });
+
+        final bytes = await svc.exportEncryptedBackup(
+          request({BackupCategory.chatHistory, BackupCategory.pendingMessages}),
+        );
+        final other = IdentityPaths(p.join(tempRoot.path, 'copy'));
+        final restored = service(other);
+        addTearDown(restored.dispose);
+        final report = await restored.restoreEncryptedBackup(
+          bytes,
+          'correct horse',
+        );
+        expect(report.pendingForReview, 0);
+
+        final exported =
+            jsonDecode(await File(historyFile(other)).readAsString()) as Map;
+        final messages = exported['messages'] as List;
+        expect(
+          messages
+              .where((row) => (row as Map)['msgID'] == 'queued-1')
+              .single['isReceived'],
+          isTrue,
+        );
+        expect((await svc.backupInventory()).unconfirmedMessages, 0);
+        expect((await svc.backupInventory()).pendingMessages, 0);
+        expect(File(other.offlineQueueFile).existsSync(), isFalse);
+
+        final pendingOnly = await svc.exportEncryptedBackup(
+          request({BackupCategory.pendingMessages}),
+        );
+        final preview = await svc.previewEncryptedBackup(
+          pendingOnly,
+          'correct horse',
+        );
+        expect(preview.pendingMessages, 0);
+      },
+    );
+  }
 }
 
 /// Fails the next `setStringList` once when [failNextListWrite] is set.

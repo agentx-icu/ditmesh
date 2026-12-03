@@ -190,4 +190,19 @@ void main() {
       expect(device.reads, 0);
     },
   );
+
+  test('reconnection announces the live location entry has returned', () async {
+    var notifications = 0;
+    live.addListener(() => notifications++);
+    await identity.disconnect();
+    await Future<void>.delayed(Duration.zero);
+    expect(live.roomFor(target), isNull);
+    final beforeReconnect = notifications;
+
+    await identity.connect();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(live.roomFor(target), isNotNull);
+    expect(notifications, greaterThan(beforeReconnect));
+  });
 }

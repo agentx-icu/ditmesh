@@ -142,7 +142,10 @@ abstract final class BackupSnapshot {
 
   /// The durable outbox, read from a private copy of the queue files so the
   /// loader's own recovery writes never touch the live identity.
-  static Future<List<QueuedRow>> readQueue(IdentityPaths paths) async {
+  static Future<List<QueuedRow>> readQueue(
+    IdentityPaths paths, {
+    bool requireReadable = true,
+  }) async {
     final source = File(paths.offlineQueueFile);
     final backup = File('${paths.offlineQueueFile}.bak');
     if (!await source.exists() && !await backup.exists()) return const [];
@@ -179,6 +182,7 @@ abstract final class BackupSnapshot {
       }
       return out;
     } on OfflineMessageQueueCorruptionException {
+      if (!requireReadable) return const [];
       throw const ChatException(
         'invalid_backup',
         'The unsent-message queue is unreadable',
@@ -247,7 +251,7 @@ abstract final class BackupSnapshot {
     String dir, {
     TrainingBackupSource? resolveSource,
     bool Function(String)? includes,
-    bool requireReadable = true,
+    bool Function(String)? requiresReadable,
   }) async {
     final root = Directory(dir);
     if (!await root.exists()) return const [];
@@ -275,7 +279,7 @@ abstract final class BackupSnapshot {
           ? await _readableJsonFile(primary)
           : await resolveSource(relative, primary);
       if (source == null) {
-        if (!requireReadable) continue;
+        if (requiresReadable?.call(relative) == false) continue;
         throw const ChatException(
           'invalid_backup',
           'Training data is unreadable',
@@ -330,18 +334,18 @@ abstract final class BackupSnapshot {
 
   // ---- history ---------------------------------------------------------------
 
-  /// [bytes] of a native history file with every row still in the outbox
-  /// removed (a restored "sent" row that never left would be a false
-  /// claim). Unparseable files and files without queued rows pass through
-  /// unchanged. Returns the bytes and how many rows were removed.
+  /// Redacts queued rows from a native history file. A durable receipt beats
+  /// a stale queue entry and keeps the delivered row in history. When
+  /// [delivered] is supplied, also collect those matching queue entries.
   static (Uint8List, int) withoutQueued(
     String relPath,
     Uint8List bytes,
-    List<QueuedRow> queued,
-  ) {
+    List<QueuedRow> queued, {
+    Set<QueuedRow>? delivered,
+  }) {
     if (queued.isEmpty) return (bytes, 0);
     if (relPath.endsWith('.archive.jsonl')) {
-      return _filterJsonl(bytes, queued);
+      return _filterJsonl(bytes, queued, delivered);
     }
     if (!relPath.endsWith('.json')) return (bytes, 0);
     final Object? decoded;
@@ -355,7 +359,7 @@ abstract final class BackupSnapshot {
     final mine = _queuedFor(conv, queued);
     if (mine.isEmpty) return (bytes, 0);
     final rows = decoded['messages'] as List;
-    final kept = rows.where((r) => !_isQueuedRow(r, mine)).toList();
+    final kept = rows.where((r) => !_isQueuedRow(r, mine, delivered)).toList();
     if (kept.length == rows.length) return (bytes, 0);
     final out = Map<String, Object?>.from(decoded)..['messages'] = kept;
     return (
@@ -364,7 +368,11 @@ abstract final class BackupSnapshot {
     );
   }
 
-  static (Uint8List, int) _filterJsonl(Uint8List bytes, List<QueuedRow> all) {
+  static (Uint8List, int) _filterJsonl(
+    Uint8List bytes,
+    List<QueuedRow> all,
+    Set<QueuedRow>? delivered,
+  ) {
     final String text;
     try {
       text = utf8.decode(bytes);
@@ -382,7 +390,7 @@ abstract final class BackupSnapshot {
       }
       // Archive rows carry no conversation id for C2C; match on id/content
       // across every queued row (ids are unique, legacy needs text + time).
-      if (_isQueuedRow(row, all)) {
+      if (_isQueuedRow(row, all, delivered)) {
         removed++;
         continue;
       }
@@ -398,22 +406,29 @@ abstract final class BackupSnapshot {
     return all.where((q) => q.historyId.toUpperCase() == id).toList();
   }
 
-  static bool _isQueuedRow(Object? row, List<QueuedRow> queued) {
+  static bool _isQueuedRow(
+    Object? row,
+    List<QueuedRow> queued,
+    Set<QueuedRow>? delivered,
+  ) {
     if (row is! Map || row['isSelf'] != true) return false;
     final id = row['msgID'];
     final at = DateTime.tryParse('${row['timestamp']}');
     for (final q in queued) {
-      if (q.msgId != null) {
-        if (id == q.msgId) return true;
-        continue;
-      }
       // Legacy queue items predate durable ids: same rule as the live
       // PendingMessageStatus matcher (enqueue time and text).
-      if (at != null &&
-          at.millisecondsSinceEpoch == q.queuedAt.millisecondsSinceEpoch &&
-          row['text'] == q.text) {
-        return true;
+      final matches = q.msgId != null
+          ? id == q.msgId
+          : at != null &&
+                at.millisecondsSinceEpoch ==
+                    q.queuedAt.millisecondsSinceEpoch &&
+                row['text'] == q.text;
+      if (!matches) continue;
+      if (row['isReceived'] == true || row['isRead'] == true) {
+        delivered?.add(q);
+        return false;
       }
+      return true;
     }
     return false;
   }
