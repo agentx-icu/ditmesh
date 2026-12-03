@@ -214,6 +214,23 @@ fi
         self.assertEqual(snapshot(self.output), before)
         self.assertEqual(snapshot(self.source), staged_before)
 
+    def test_indexed_png_without_palette_cannot_replace_gallery(self):
+        before = self.protect_destination()
+        rng = random.Random("indexed screenshot")
+        raw = b"".join(b"\x00" + rng.randbytes(96) for _ in range(96))
+
+        def chunk(kind, payload):
+            return (struct.pack(">I", len(payload)) + kind + payload
+                    + struct.pack(">I", zlib.crc32(kind + payload)))
+
+        png = (b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", 96, 96, 8, 3, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+        (self.source / "macos" / "en" / f"{self.scenes[0]}.png").write_bytes(png)
+        result = self.run_import(expected=1)
+        self.assertIn("palette", result.stderr)
+        self.assertEqual(snapshot(self.output), before)
+
     def test_truncated_png_cannot_replace_gallery(self):
         before = self.protect_destination()
         frame = self.source / "macos/en/welcome.png"

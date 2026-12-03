@@ -66,9 +66,19 @@ def inspect_png(data):
             if kind != b"IHDR" or size != 13:
                 raise ValueError("missing image header")
             header = struct.unpack(">IIBBBBB", payload)
-        elif kind in (b"PLTE", b"tRNS"):
+        elif kind == b"PLTE":
+            depth, color = header[2:4]
+            entries, remainder = divmod(size, 3)
+            if (kind in color_mapping or image_chunks or color in (0, 4)
+                    or remainder or not 1 <= entries <= 256
+                    or (color == 3 and entries > (1 << depth))):
+                raise ValueError("invalid PNG palette")
+            color_mapping[kind] = payload
+        elif kind == b"tRNS":
             color_mapping[kind] = payload
         elif kind == b"IDAT":
+            if header[3] == 3 and b"PLTE" not in color_mapping:
+                raise ValueError("indexed PNG is missing its palette")
             image_chunks.append(payload)
         elif kind == b"IEND":
             if not size and offset == len(data) and image_chunks:
