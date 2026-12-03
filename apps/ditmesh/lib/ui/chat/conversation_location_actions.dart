@@ -33,6 +33,7 @@ abstract final class ConversationLocationActions {
     final identity = context.read<IdentityService?>();
     final account = identity?.current?.publicKey;
     final controller = context.read<NearbyController?>();
+    final route = ModalRoute.of(context);
     var leftForeground = _outsideForeground(
       WidgetsBinding.instance.lifecycleState,
     );
@@ -44,6 +45,7 @@ abstract final class ConversationLocationActions {
     bool current() =>
         context.mounted &&
         !leftForeground &&
+        (route?.isCurrent ?? true) &&
         (isCurrent?.call() ?? true) &&
         token.isCurrent(service) &&
         account != null &&
@@ -124,7 +126,7 @@ abstract final class ConversationLocationActions {
       if (!controller.locationEnabled ||
           !identical(controller.fix, fix) ||
           !fresh(fix) ||
-          permission != LocationPermissionState.granted) {
+          !permission.canRead) {
         showSnack(context, context.s.locationUnavailable);
         return;
       }

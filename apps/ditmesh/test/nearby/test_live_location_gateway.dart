@@ -49,6 +49,8 @@ final class TestLocationSession implements ChatLiveLocationSession {
   @override
   bool get hasViewers => false;
   @override
+  bool get isViewing => view != null;
+  @override
   DateTime? get lastSentAt => null;
   @override
   Duration? get remaining => sharing?.duration;
@@ -90,8 +92,11 @@ final class TestLocationSession implements ChatLiveLocationSession {
   void stopShare() => sharing = null;
 
   @override
-  void openView(ChatLiveLocationRoom room, {required Set<String> peers}) {
+  bool openView(ChatLiveLocationRoom room, {required Set<String> peers}) {
+    if (peers.intersection(_eligiblePeers(room)).isEmpty) return false;
+    closeView();
     view = room;
+    return true;
   }
 
   @override

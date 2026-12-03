@@ -108,7 +108,9 @@ class NearbyService extends ChangeNotifier {
     _pruneExpired(_clock());
     final nearby = <({NearbyPeer peer, double distance})>[];
     for (final peer in _peers.values) {
-      if (_blockedSk.contains(peer.skHex)) continue;
+      if (_blockedSk.contains(peer.skHex) || !_hasPeerRoute(peer)) {
+        continue;
+      }
       final distance = distanceTo(peer);
       if (distance != null && distance <= _discoveryRadiusM) {
         nearby.add((peer: peer, distance: distance));
@@ -122,7 +124,8 @@ class NearbyService extends ChangeNotifier {
   final Map<String, ({String sk, String ek})> _bindingByNgcPk = {};
   final Map<String, List<DateTime>> _rebindsByNgcPk = {};
   final Map<String, DateTime> _lastRecordByNgcPk = {};
-  final Map<String, Future<void>> _presenceInFlight = {};
+  final Map<String, ({Uint8List payload, Future<PresenceRecord?> record})>
+  _presenceInFlight = {};
   // The last accepted presence bytes per NGC key: the same record arrives
   // once per shared cell (identical bytes and seq); copies only add a cell.
   final Map<String, Uint8List> _lastPayloadByNgcPk = {};
@@ -244,7 +247,7 @@ class NearbyService extends ChangeNotifier {
       _pruneExpired(_clock());
       final permission = await _location.permissionState();
       if (!_live(gen)) return;
-      if (permission != LocationPermissionState.granted) {
+      if (!permission.canRead) {
         _stop();
         _setStatus(NearbyStatus.noLocation);
         return;
@@ -257,7 +260,7 @@ class NearbyService extends ChangeNotifier {
         // but stops broadcasting it once it is older than its presence TTL.
         final permission = await _location.permissionState();
         if (!_live(gen)) return;
-        if (permission != LocationPermissionState.granted) {
+        if (!permission.canRead) {
           _stop();
           _setStatus(NearbyStatus.noLocation);
           return;

@@ -58,8 +58,10 @@ extension _Sending on Tim2ToxChatService {
     final id = recording == null
         ? 'dmt:${RhythmProtocol.freshId()}'
         : 'dmr:${RhythmProtocol.freshId()}';
-    final intent = _conversationsPart.recordSendIntent(conversationId, id)
-      ..ignore();
+    // Location snapshots come from their own confirmation, not the composer.
+    final intent = ChatLocation.tryDecode(text) != null
+        ? null
+        : (_conversationsPart.recordSendIntent(conversationId, id)..ignore());
     if (checked) await _requireFriend(svc, key);
     try {
       await intent;

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:ditmesh/desktop/desktop.dart' as desktop;
+import 'package:ditmesh/desktop/testing/testing.dart' as desktop_test;
 import 'package:ditmesh/i18n/key_value_store.dart';
 import 'package:ditmesh/nearby/location_source.dart';
 import 'package:ditmesh/nearby/nearby_controller.dart';
@@ -165,6 +167,50 @@ void main() {
     await controller.startIfEnabled();
     expect(controller.nearby!.running, isTrue);
   });
+
+  test(
+    'hiding to the desktop tray stops discovery without a lifecycle event',
+    () async {
+      final shell = desktop.DesktopShellController(
+        config: desktop.DesktopShellConfig(
+          store: desktop_test.InMemoryKeyValueStore(),
+          platform: TargetPlatform.macOS,
+        ),
+        window: desktop_test.FakeWindowApi(),
+        tray: desktop_test.FakeTrayApi(),
+        screen: desktop_test.FakeScreenApi(const [
+          Rect.fromLTWH(0, 0, 1920, 1040),
+        ]),
+      );
+      addTearDown(shell.dispose);
+      await shell.initialize();
+      controller.dispose();
+      controller = NearbyController(
+        identity: identity,
+        chat: chat,
+        store: store,
+        location: location,
+        transport: () => wire,
+        desktopShell: shell,
+      );
+      await controller.setLocationEnabled(true);
+      controller.pageOpened();
+      await controller.setNearbyVisible(true, consent: true);
+      expect(controller.nearby!.running, isTrue);
+      expect(await controller.locate(), isNotNull);
+
+      await shell.hideToTray();
+      expect(shell.isWindowVisible, isFalse);
+      expect(controller.nearby!.running, isFalse);
+      expect(controller.fix, isNull);
+      expect(await controller.locate(), isNull);
+
+      await shell.showWindow();
+      expect(await controller.startIfEnabled(), isTrue);
+      shell.onMinimizedChanged(true);
+      expect(controller.nearby!.running, isFalse);
+    },
+  );
 
   test('settings persist per identity but positions do not', () async {
     await controller.setLocationEnabled(true);

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:flutter/widgets.dart';
 
+import '../desktop/desktop_shell_controller.dart';
 import '../i18n/key_value_store.dart';
 import 'location_source.dart';
 import 'nearby_service.dart';
@@ -25,32 +26,35 @@ class NearbyController extends ChangeNotifier
     required IdentityService identity,
     required ChatService chat,
     required KeyValueStore store,
+    DesktopShellController? desktopShell,
     this.location = const GeolocatorLocationSource(),
     NearbyTransport? Function()? transport,
   }) : _identity = identity,
        _chat = chat,
        _store = store,
+       _desktopShell = desktopShell,
        _transport =
            transport ??
            (() => chat is NearbyTransportProvider
                ? (chat as NearbyTransportProvider).nearbyTransport
                : null) {
-    _foreground = !{
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.detached,
-    }.contains(WidgetsBinding.instance.lifecycleState);
+    _appForeground = !_outsideForeground(
+      WidgetsBinding.instance.lifecycleState,
+    );
+    _foreground = _appForeground && _windowVisible;
     _loadIdentity();
     _identitySub = identity.identityChanges.listen((_) => _loadIdentity());
     _sessionSub = chat.sessionChanges.listen((_) => _syncTransport());
     _requestsSub = chat.friendRequestChanges.listen(_matchReplies);
     if (identity is PersistentIdentityService) identity.registerDataStore(this);
     WidgetsBinding.instance.addObserver(this);
+    _desktopShell?.addListener(_syncForeground);
   }
 
   final IdentityService _identity;
   final ChatService _chat;
   final KeyValueStore _store;
+  final DesktopShellController? _desktopShell;
   final LocationSource location;
   final NearbyTransport? Function() _transport;
   StreamSubscription<Identity?>? _identitySub;
@@ -65,6 +69,7 @@ class NearbyController extends ChangeNotifier
       _replies[_replyKey(request)];
   String? _key;
   bool _disposed = false;
+  late bool _appForeground;
   bool _foreground = true;
   bool _replacing = false;
   int _generation = 0;
@@ -95,6 +100,7 @@ class NearbyController extends ChangeNotifier
   Future<LocationPermissionState>? _permissionFuture;
 
   bool get _allowed => !_disposed && !_replacing && _foreground && _key != null;
+  bool get _windowVisible => _desktopShell?.isWindowVisible ?? true;
   bool get _canDiscover =>
       _allowed &&
       locationEnabled &&
@@ -228,7 +234,8 @@ class NearbyController extends ChangeNotifier
 
   void _permissionIssue(LocationPermissionState state) {
     _issue = switch (state) {
-      LocationPermissionState.granted => null,
+      LocationPermissionState.granted ||
+      LocationPermissionState.providerManaged => null,
       LocationPermissionState.serviceDisabled => LocationIssue.serviceDisabled,
       LocationPermissionState.denied ||
       LocationPermissionState.deniedForever => LocationIssue.permissionDenied,
@@ -256,7 +263,7 @@ class NearbyController extends ChangeNotifier
       final state = await _permission();
       if (!_allowed || key != _key || epoch != _consentEpoch) return false;
       _permissionIssue(state);
-      if (state != LocationPermissionState.granted) return false;
+      if (!state.canRead) return false;
     } else {
       _generation++;
       _fix = null;
@@ -316,7 +323,7 @@ class NearbyController extends ChangeNotifier
       final state = await _permission();
       if (!current()) return null;
       _permissionIssue(state);
-      if (state != LocationPermissionState.granted) {
+      if (!state.canRead) {
         await _nearby?.stop();
         return null;
       }
@@ -370,19 +377,32 @@ class NearbyController extends ChangeNotifier
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _foreground = true;
+      _appForeground = true;
+    } else if (_outsideForeground(state)) {
+      _appForeground = false;
+    }
+    _syncForeground();
+  }
+
+  static bool _outsideForeground(AppLifecycleState? state) =>
+      state == AppLifecycleState.paused ||
+      state == AppLifecycleState.hidden ||
+      state == AppLifecycleState.detached;
+
+  void _syncForeground() {
+    final foreground = _appForeground && _windowVisible;
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    if (foreground) {
       if (_pages > 0) startIfEnabled().ignore();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.detached) {
-      _foreground = false;
+    } else {
       _generation++;
       _fix = null;
       _fixFuture = null;
       _locating = false;
       _nearby?.stop().ignore();
-      _notify();
     }
+    _notify();
   }
 
   Future<void> _drainRemovals() async {
@@ -419,6 +439,7 @@ class NearbyController extends ChangeNotifier
     _consentEpoch++;
     _generation++;
     WidgetsBinding.instance.removeObserver(this);
+    _desktopShell?.removeListener(_syncForeground);
     final identity = _identity;
     if (identity is PersistentIdentityService) {
       identity.unregisterDataStore(this);

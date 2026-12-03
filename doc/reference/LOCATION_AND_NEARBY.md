@@ -44,9 +44,10 @@ SDK-free `NearbyTransportProvider` capability supplies one-session transports;
 `packages/ditmesh_chat` guards native calls against retired sessions. Android
 uses framework LocationManager and asks for coarse/fine foreground permission;
 Apple bundles localized usage descriptions, macOS has the location entitlement,
-and iOS bypasses the always-location permission. Linux uses GeoClue; Windows
-uses the system location provider. Permission denial and provider failures
-show localized recovery actions.
+and iOS bypasses the always-location permission. Linux uses GeoClue, which
+applies system policy when a position is requested. Windows uses the system
+location provider. Permission denial and provider failures show localized
+recovery actions.
 
 Validation: `flutter test test/nearby` from `apps/ditmesh`; backend transport
 coverage is `packages/ditmesh_chat/test/nearby_transport_test.dart`. The app's

@@ -83,6 +83,29 @@ void main() {
     expect(gateway.sessions.single.view, isNull);
   });
 
+  test('an invalid watch selection preserves an existing view', () {
+    final key = live.openView(target, {peer});
+    final session = gateway.sessions.single;
+    expect(key, isNotNull);
+    final now = DateTime.now();
+    session.publishLocations({
+      peer: (
+        fix: (
+          latitude: 1,
+          longitude: 2,
+          accuracyMeters: 20,
+          approximate: true,
+          at: now,
+        ),
+        precise: false,
+        receivedAt: now,
+      ),
+    });
+
+    expect(live.openView(target, {'a' * 64}), isNull);
+    expect(live.locations(key), contains(peer));
+  });
+
   test(
     'backgrounding retires the view and discards an in-flight fix',
     () async {

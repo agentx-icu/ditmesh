@@ -103,6 +103,7 @@ class _AppScopeState extends State<AppScope> {
     identity: _identity,
     chat: _chat,
     store: _store,
+    desktopShell: widget.desktopShell,
   );
   late final ChatLocationController _chatLocation = ChatLocationController(
     chat: _chat,

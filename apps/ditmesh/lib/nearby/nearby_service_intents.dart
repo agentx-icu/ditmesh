@@ -74,7 +74,9 @@ extension NearbyServiceIntents on NearbyService {
     if (!_hasLivePeer(peer) || peer.ekHex != recipient) {
       return fail(NearbyIntentFailure.peerGone);
     }
-    if (!_sendToPeer(peer, bytes)) return fail(NearbyIntentFailure.peerGone);
+    if (!_sendToPeer(peer, bytes)) {
+      return fail(NearbyIntentFailure.peerGone);
+    }
     final pending = PendingIntent(
       nonceHex: nonceHex,
       expiresAt: now.add(
@@ -90,7 +92,9 @@ extension NearbyServiceIntents on NearbyService {
   }
 
   bool _hasLivePeer(NearbyPeer peer) {
-    if (!identical(_peers[peer.skHex], peer) ||
+    if (_blockedSk.contains(peer.skHex) ||
+        !_hasPeerRoute(peer) ||
+        !identical(_peers[peer.skHex], peer) ||
         peer.record.exp <= _clock().millisecondsSinceEpoch ~/ 1000) {
       return false;
     }
@@ -98,13 +102,23 @@ extension NearbyServiceIntents on NearbyService {
     return distance != null && distance <= NearbyService._discoveryRadiusM;
   }
 
+  bool _hasPeerRoute(NearbyPeer peer) =>
+      peer.cells.any((chatId) => _routeKey(peer, chatId) != null);
+
+  String? _routeKey(NearbyPeer peer, String chatId) {
+    if (!_isWantedJoined(chatId)) return null;
+    final key = peer.peerKeyForCell(chatId);
+    return _bindingByNgcPk[key] == (sk: peer.skHex, ek: peer.ekHex)
+        ? key
+        : null;
+  }
+
   bool _sendToPeer(NearbyPeer peer, Uint8List bytes) {
     final preferred = peer.cellChatIdHex;
     final routes = {?preferred, ...peer.cells};
-    for (final chatId in routes.where(_joinedChatIds.contains)) {
-      if (!_inWantedCell(chatId)) continue;
-      final key = peer.peerKeyForCell(chatId);
-      if (key == null || _bindingByNgcPk[key]?.sk != peer.skHex) continue;
+    for (final chatId in routes) {
+      final key = _routeKey(peer, chatId);
+      if (key == null) continue;
       final result = _transport.send(chatId, bytes, peerPkHex: key);
       if (result == 1) return true;
       if (result != -2 && result != -3) return false;

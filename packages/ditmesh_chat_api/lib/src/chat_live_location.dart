@@ -47,6 +47,7 @@ abstract interface class ChatLiveLocationSession {
   DateTime? get lastSentAt;
   Duration? get remaining;
   bool get hasViewers;
+  bool get isViewing;
   ChatLiveLocationShare? get sharing;
   Map<String, ChatLiveLocationSample> get locations;
 
@@ -57,7 +58,8 @@ abstract interface class ChatLiveLocationSession {
     required bool precise,
   });
 
-  void openView(ChatLiveLocationRoom room, {required Set<String> peers});
+  /// Starts a view if at least one selected peer remains eligible.
+  bool openView(ChatLiveLocationRoom room, {required Set<String> peers});
   void revokePeer(ChatLiveLocationRoom room, String key);
   void stopShare();
   void closeView();

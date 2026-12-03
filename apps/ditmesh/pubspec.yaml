@@ -36,6 +36,7 @@ dependencies:
   # Opens the Tox bootstrap site and maps on explicit user actions.
   url_launcher: ^6.3.2
   mobile_scanner: ^7.4.2
+  geoclue: ^0.1.1
   geolocator: ^14.0.2
   # macOS regression in 2.4.2+: background permission reads can report denied
   # after authorization. https://github.com/Baseflow/flutter-geolocator/issues/1819

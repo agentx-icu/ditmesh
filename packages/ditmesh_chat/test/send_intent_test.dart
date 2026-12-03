@@ -222,6 +222,43 @@ void main() {
     expect(meta.draft(dm), '');
   });
 
+  test('sending a location preserves the independent Morse draft', () async {
+    const draft = 'CQ DE W1AW';
+    await chat.setDraft(dm, draft);
+    final sent = await chat.sendText(
+      dm,
+      const ChatLocation(latitude: 39.9, longitude: 116.4).encode(),
+    );
+    expect(sent.status, MessageStatus.pending);
+
+    final disk = _snapshot(store);
+    final meta = ConversationMetaStore(disk, accountPrefix: prefix);
+    final intent = meta.sendIntent(dm);
+    final next = await restart(disk);
+    await reconcileSendIntents(meta, next);
+    expect(meta.draft(dm), draft);
+    expect(intent, isNull);
+
+    // Older builds may have persisted an intent for the location.
+    await meta.setSendIntent(dm, sent.id);
+    await reconcileSendIntents(meta, next);
+    expect(meta.draft(dm), draft);
+    expect(meta.sendIntent(dm), isNull);
+  });
+
+  test('text with a malformed location prefix keeps draft recovery', () async {
+    const text = '${ChatLocation.prefix}still plain text';
+    await chat.setDraft(dm, text);
+    final sent = await chat.sendText(dm, text);
+    final disk = _snapshot(store);
+    final meta = ConversationMetaStore(disk, accountPrefix: prefix);
+    expect(meta.sendIntent(dm)?.id, sent.id);
+
+    final next = await restart(disk);
+    await reconcileSendIntents(meta, next);
+    expect(meta.draft(dm), '');
+  });
+
   test(
     'a group removed while its composer is open is no longer sendable',
     () async {

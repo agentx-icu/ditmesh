@@ -27,7 +27,8 @@ Tox 好友申请，发起者仍需在申请收件箱主动接受。匹配的回�
 提供会话传输接口；`packages/ditmesh_chat` 拒绝对已失效会话调用原生接口。
 Android 使用系统 LocationManager 和前台粗略/精确定位权限；Apple 提供本地化
 权限说明，macOS 声明定位 entitlement，iOS 不申请始终定位。Linux 使用 GeoClue，
-Windows 使用系统位置提供方。权限被拒绝或定位不可用时显示本地化恢复操作。
+在请求坐标时由其应用系统权限策略。Windows 使用系统位置提供方。权限被拒绝或
+定位不可用时显示本地化恢复操作。
 
 应用测试：在 `apps/ditmesh` 运行 `flutter test test/nearby`。底层适配器测试为
 `packages/ditmesh_chat/test/nearby_transport_test.dart`。本功能遵守现有本地化、SDK
