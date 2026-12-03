@@ -94,6 +94,13 @@ extension _WorkbenchRecordingView on _WorkbenchScreenState {
             ),
           ],
         ),
+        if (_savedNotice != null) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(s.workbenchSaved, style: theme.textTheme.bodyMedium),
+          ),
+        ],
         if (c.positionOf(c.end - c.start) > WorkbenchController.maxPlay)
           Text(s.workbenchPlayLimit, style: theme.textTheme.bodySmall),
         const Divider(height: 32),
