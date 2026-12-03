@@ -6,6 +6,7 @@ part of 'tim2tox_chat_service.dart';
 /// are the service's own.
 mixin _MessageManagement implements ChatService, ChatLocationHistoryProvider {
   FfiChatService _requireService();
+  bool _isCurrent(FfiChatService svc);
   void _ensureCurrent(FfiChatService svc);
   MessageMapper get _mapper;
   _ConversationsPart get _conversationsPart;
@@ -26,26 +27,6 @@ mixin _MessageManagement implements ChatService, ChatLocationHistoryProvider {
       Tim2ToxChatService.debugScanYield?.call(phase) ??
       Future<void>.delayed(Duration.zero);
 
-  Future<List<t2t.ChatMessage>> _rawRows(
-    FfiChatService svc,
-    String conversationId,
-    MessageSearchCancel? cancel,
-  ) async {
-    final peer = ConversationIds.peerOf(conversationId);
-    final rows = List<t2t.ChatMessage>.of(svc.getHistory(peer));
-    final hasArchive = await svc.hasArchivedHistory(peer);
-    _ensureCurrent(svc);
-    if (cancel?.isCancelled ?? false) throw const MessageSearchCancelled();
-    if (hasArchive) {
-      final archived = await svc.getArchivedHistory(peer);
-      _ensureCurrent(svc);
-      if (cancel?.isCancelled ?? false) throw const MessageSearchCancelled();
-      final seen = rows.map((r) => r.msgID).whereType<String>().toSet();
-      rows.addAll(archived.where((r) => !seen.contains(r.msgID)));
-    }
-    return rows;
-  }
-
   /// Every persisted row of [conversationId] (live window plus archive) in
   /// [svc]'s session, mapped, in no particular order. Scanned in chunks.
   Future<List<ChatMessage>> _allRows(
@@ -53,8 +34,17 @@ mixin _MessageManagement implements ChatService, ChatLocationHistoryProvider {
     String conversationId, {
     MessageSearchCancel? cancel,
   }) async {
-    final rows = await _rawRows(svc, conversationId, cancel);
+    final peer = ConversationIds.peerOf(conversationId);
+    final rows = List<t2t.ChatMessage>.of(svc.getHistory(peer));
+    final hasArchive = await svc.hasArchivedHistory(peer);
+    // The session may have changed during any await: never map old rows.
     _ensureCurrent(svc);
+    if (hasArchive) {
+      final archived = await svc.getArchivedHistory(peer);
+      _ensureCurrent(svc);
+      final seen = rows.map((r) => r.msgID).whereType<String>().toSet();
+      rows.addAll(archived.where((r) => !seen.contains(r.msgID)));
+    }
     final mapper = _mapper;
     final out = <ChatMessage>[];
     for (var i = 0; i < rows.length; i++) {
@@ -117,35 +107,38 @@ mixin _MessageManagement implements ChatService, ChatLocationHistoryProvider {
     final svc = _requireService();
     final targets = {for (final key in senders) key.toUpperCase()};
     if (targets.isEmpty) return const {};
-    await svc.loadHistory(ConversationIds.peerOf(conversationId));
+    if (cancel.isCancelled) throw const MessageSearchCancelled();
+    final peer = ConversationIds.peerOf(conversationId);
+    final group = ConversationIds.isGroup(conversationId);
+    await svc.loadHistory(peer);
+    _ensureCurrent(svc);
+    final rows = await svc.messageHistoryPersistence.latestHistoryByKey(
+      peer,
+      keys: targets,
+      isCurrent: () => _isCurrent(svc) && !cancel.isCancelled,
+      keyOf: (row) {
+        if (row.isSelf || !_shows(row)) return null;
+        final source = MessageMapper.conversationOf(row);
+        if (source == null ||
+            ConversationIds.isGroup(source) != group ||
+            ConversationIds.peerOf(source).toUpperCase() !=
+                peer.toUpperCase()) {
+          return null;
+        }
+        final sender = ConversationIds.normalizeKey(row.fromUserId);
+        return targets.contains(sender) &&
+                ChatLocation.tryDecode(row.text) != null
+            ? sender
+            : null;
+      },
+    );
     _ensureCurrent(svc);
     if (cancel.isCancelled) throw const MessageSearchCancelled();
-    final rows = await _rawRows(svc, conversationId, cancel);
-    final latest = <String, ChatMessage>{};
     final mapper = _mapper;
-    for (var i = 0; i < rows.length; i++) {
-      if (i > 0 && i % _scanChunk == 0) {
-        await _yield('location');
-        _ensureCurrent(svc);
-        if (cancel.isCancelled) throw const MessageSearchCancelled();
-      }
-      final raw = rows[i];
-      if (raw.isSelf ||
-          !raw.text.startsWith(ChatLocation.prefix) ||
-          !targets.contains(ConversationIds.normalizeKey(raw.fromUserId)) ||
-          !_shows(raw)) {
-        continue;
-      }
-      final message = mapper.map(raw, conversationId: conversationId);
-      if (message.location == null) continue;
-      final previous = latest[message.senderId];
-      if (previous == null || MessageOrder.newestFirst(message, previous) < 0) {
-        latest[message.senderId] = message;
-      }
-    }
-    _ensureCurrent(svc);
-    if (cancel.isCancelled) throw const MessageSearchCancelled();
-    latest.removeWhere((_, message) => _hiddenNow(message));
+    final latest = {
+      for (final entry in rows.entries)
+        entry.key: mapper.map(entry.value, conversationId: conversationId),
+    }..removeWhere((_, message) => _hiddenNow(message));
     return Map.unmodifiable(latest);
   }
 

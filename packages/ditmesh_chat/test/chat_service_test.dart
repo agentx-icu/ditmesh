@@ -542,7 +542,17 @@ void main() {
       timestamp: DateTime.utc(2026, 10, 4),
       msgID: 'archived-location',
     );
-    await archive.writeAsString('${jsonEncode(archived.toJson())}\n');
+    final wrongRoom = native.ChatMessage(
+      text: const ChatLocation(latitude: 0, longitude: 0).encode(),
+      fromUserId: kPeerKey,
+      groupId: 'tox_99',
+      isSelf: false,
+      timestamp: DateTime.utc(2026, 10, 5),
+      msgID: 'other-room-location',
+    );
+    await archive.writeAsString(
+      '${jsonEncode(archived.toJson())}\n${jsonEncode(wrongRoom.toJson())}\n',
+    );
     engineService.ingestC2cText(
       peer: kPeerKey,
       text: '__location__:{"latitude":91,"longitude":0}',
@@ -554,6 +564,12 @@ void main() {
     expect(matches.keys, [kPeerKey]);
     expect(matches[kPeerKey]?.id, 'archived-location');
     expect(matches[kPeerKey]?.location?.latitude, 1);
+
+    final cancelled = MessageSearchCancel()..cancel();
+    await expectLater(
+      chat.latestSharedLocations(id, {kPeerKey}, cancel: cancelled),
+      throwsA(isA<MessageSearchCancelled>()),
+    );
   });
 
   test('a failed strict clear restores the already staged archive', () async {
