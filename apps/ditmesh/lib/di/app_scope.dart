@@ -15,6 +15,7 @@ import '../notifications/connection_banner_policy.dart';
 import '../notifications/notification_center.dart';
 import '../notifications/notification_prefs.dart';
 import '../nearby/chat_location_controller.dart';
+import '../nearby/location_source.dart';
 import '../nearby/nearby_controller.dart';
 import '../startup/startup_controller.dart';
 import '../training/guest_profile.dart';
@@ -55,6 +56,7 @@ class AppScope extends StatefulWidget {
     this.desktopShell,
     this.backgroundTasks,
     this.networkSnapshots,
+    this.locationSource,
     this.features = AppFeatures.fromEnvironment,
   });
 
@@ -87,6 +89,7 @@ class AppScope extends StatefulWidget {
 
   /// Explicit platform stream from main; tests leave platform channels untouched.
   final Stream<NetworkPathSnapshot>? networkSnapshots;
+  final LocationSource? locationSource;
 
   @override
   State<AppScope> createState() => _AppScopeState();
@@ -100,6 +103,7 @@ class _AppScopeState extends State<AppScope> {
   late final KeyValueStore _store =
       widget.localeStore ?? InMemoryKeyValueStore();
   late final NearbyController _nearby = NearbyController(
+    location: widget.locationSource ?? const GeolocatorLocationSource(),
     identity: _identity,
     chat: _chat,
     store: _store,
