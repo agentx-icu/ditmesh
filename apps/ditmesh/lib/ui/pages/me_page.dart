@@ -92,7 +92,7 @@ class _MeBody extends StatelessWidget {
       aside: [
         AccountPanel(
           children: [
-            _SectionHeader(s.accountSectionTraining),
+            _SectionHeader(s.actionSettings),
             ListTile(
               key: const ValueKey('me-location'),
               leading: const Icon(Icons.location_on_outlined),
@@ -100,21 +100,6 @@ class _MeBody extends StatelessWidget {
               subtitle: Text(s.locationServicesDesc),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => LocationSettingsPage.open(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.tune),
-              title: Text(s.accountTrainingDefaults),
-              subtitle: Text(s.accountTrainingDefaultsSubtitle),
-              onTap: () =>
-                  Navigator.of(context).pushNamed(kTrainingSettingsRoute),
-            ),
-            ListTile(
-              key: const ValueKey('me-keys'),
-              leading: const Icon(Icons.keyboard_outlined),
-              title: Text(s.keysTitle),
-              subtitle: Text(s.keysMeSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => KeySetupPage.open(context),
             ),
             const LanguageSettingsTile(),
             if (desktop != null && desktop.isActive)
@@ -146,6 +131,22 @@ class _MeBody extends StatelessWidget {
               title: Text(s.accountSectionPrivacy),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _push(context, const _PrivacySettingsPage()),
+            ),
+            _SectionHeader(s.accountSectionTraining),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: Text(s.accountTrainingDefaults),
+              subtitle: Text(s.accountTrainingDefaultsSubtitle),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(kTrainingSettingsRoute),
+            ),
+            ListTile(
+              key: const ValueKey('me-keys'),
+              leading: const Icon(Icons.keyboard_outlined),
+              title: Text(s.keysTitle),
+              subtitle: Text(s.keysMeSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => KeySetupPage.open(context),
             ),
             _SectionHeader(s.accountSectionAbout),
             const MeNotes(),

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import '../account/test_app.dart' show ClipboardSpy;
+
 /// Checklist N10: the network pages on a 320 px phone (2x device pixel ratio)
 /// at 2x text with the node strings that stretch them: a long host name, a
 /// bracketed IPv6 literal with an IPv4 alternate, 64-hex public keys, a long
@@ -33,6 +35,8 @@ const _ipv6 = BootstrapNode(
   location: 'US',
 );
 const _ipv6Endpoint = '[2600:3c03:0000:0000:f03c:93ff:fe7f:6096]:33445';
+const _ipv6DisplayKey =
+    '2016 A0F2 797E E3A8 B004 BA62 3F11 AAFC 8146 F1B8 F451 0723 2A1A 1AEC CE85 6674';
 
 Future<void> _pumpPhone(
   WidgetTester tester,
@@ -104,7 +108,7 @@ void main() {
       expect(service.configuration.current, _ipv6);
       // Back on the settings page, the current-node card shows it.
       expect(find.text(_ipv6Endpoint), findsOneWidget);
-      expect(find.text(_ipv6.publicKey), findsOneWidget);
+      expect(find.text(_ipv6DisplayKey), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -117,11 +121,19 @@ void main() {
     await service.setMode(BootstrapMode.manual);
     await _pumpPhone(tester, service);
     expect(find.text(_ipv6Endpoint), findsOneWidget);
-    // Once in the card (selectable) and once in the manual form's field.
+    // The card groups the key for reading; copying preserves its raw form.
     expect(
-      find.widgetWithText(SelectableText, _ipv6.publicKey),
+      find.widgetWithText(SelectableText, _ipv6DisplayKey),
       findsOneWidget,
     );
+    final clipboard = ClipboardSpy(tester);
+    final copy = find.byTooltip(
+      S.of(tester.element(find.byType(BootstrapPage))).actionCopy,
+    );
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(clipboard.copied, [_ipv6.publicKey]);
     // The manual form edits the bare address, as NETWORK.md says.
     final host = tester.widget<TextField>(
       find.byKey(const ValueKey('bootstrap-manual-host')),

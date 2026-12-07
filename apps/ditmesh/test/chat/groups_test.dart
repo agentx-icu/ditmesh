@@ -3,11 +3,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/conversation_target.dart';
 import 'package:ditmesh/ui/pages/groups_page.dart';
+import 'package:ditmesh/ui/groups/join_group_sheet.dart';
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 
 import 'test_support.dart';
 
 void main() {
+  for (final locale in const [Locale('en'), Locale('de')]) {
+    for (final scale in [2.0, 3.0]) {
+      testWidgets(
+        'group actions scroll at 320 px in ${locale.languageCode} at ${scale}x',
+        (tester) async {
+          await pumpChat(
+            tester,
+            (_) => const Scaffold(
+              body: GroupsPage(),
+              bottomNavigationBar: SizedBox(height: 128),
+            ),
+            size: const Size(320, 568),
+            locale: locale,
+            textScaler: TextScaler.linear(scale),
+          );
+          final strings = S.of(tester.element(find.byType(GroupsPage)));
+          expect(tester.takeException(), isNull);
+          final join = find.byTooltip(strings.chatJoinGroup);
+          await tester.ensureVisible(join);
+          await tester.tap(join);
+          await tester.pumpAndSettle();
+          await tester.scrollUntilVisible(find.byType(JoinGroupForm), 140);
+          final form = find.byType(TextFormField).first;
+          await tester.ensureVisible(form);
+          await tester.pumpAndSettle();
+          expect(form.hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   testWidgets('the Chinese join form uses the localized group ID term', (
     tester,
   ) async {
@@ -35,6 +68,8 @@ void main() {
       size: kPhone,
     );
     expect(find.text(s.chatNoGroups), findsOneWidget);
+    expect(find.text(s.chatCreateGroup), findsOneWidget);
+    expect(find.text(s.chatJoinGroup), findsOneWidget);
 
     await tester.tap(find.byTooltip(s.chatCreateGroup));
     await tester.pumpAndSettle();
@@ -120,7 +155,12 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'abc');
     await tester.pump();
     expect(find.text(s.chatChatIdInvalid), findsOneWidget);
-    await tester.tap(find.text(s.chatJoin));
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, s.chatJoin))
+          .onPressed,
+      isNull,
+    );
     await tester.pumpAndSettle();
     expect(h.service.groups, isEmpty);
 

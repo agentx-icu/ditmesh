@@ -311,7 +311,7 @@ class SZh extends S {
   String get accountWelcomePointNoServer => '无需中心消息服务器、手机号或电子邮件。报务员之间直接用莫尔斯电码通联。';
 
   @override
-  String get accountWelcomePointTraining => '使用直键或双桨键拍发 Morse code，进行单聊和群聊。';
+  String get accountWelcomePointTraining => '使用直键或双桨键拍发莫尔斯电码，进行单聊和群聊。';
 
   @override
   String get accountWelcomePointBackup => '没有人能为你找回身份。创建后请立即备份，否则设备丢失时身份也会一起丢失。';
@@ -533,6 +533,9 @@ class SZh extends S {
   String get accountAboutBackend => '后端';
 
   @override
+  String get screenshotDemoBackend => '演示会话，网络状态为模拟数据';
+
+  @override
   String get accountDeleteIdentity => '删除身份';
 
   @override
@@ -709,7 +712,7 @@ class SZh extends S {
   String get chatToxIdLabel => 'Tox ID（76 位十六进制字符）';
 
   @override
-  String get chatRequestPublicKey => '申请者公钥（64 位十六进制）';
+  String get chatRequestPublicKey => '申请者公钥（64 个十六进制字符）';
 
   @override
   String get chatToxIdInvalid => 'Tox ID 必须正好是 76 位十六进制字符';
@@ -1698,6 +1701,9 @@ class SZh extends S {
   String get referenceNoResults => '没有匹配的结果。';
 
   @override
+  String get referenceCategories => '全部分类';
+
+  @override
   String get referenceSectionAlphabet => '字母与数字';
 
   @override
@@ -1716,7 +1722,7 @@ class SZh extends S {
   String get referenceSectionKoch => 'Koch 顺序';
 
   @override
-  String get referenceAlphabetHint => '点按卡片试听。长按查看记忆口诀。';
+  String get referenceAlphabetHint => '选择卡片即可试听字符并查看可用的记忆口诀。';
 
   @override
   String get referenceKochHint => 'Koch 法引入字符的顺序（LCWO 序列）。从 K 和 M 开始；抄收正确率达 90% 时再加一个字符。';
@@ -1846,6 +1852,9 @@ class SZh extends S {
 
   @override
   String get listenIdleHint => '点击「开始」以收听莫尔斯电码音。';
+
+  @override
+  String get listenNotListening => '未在收听';
 
   @override
   String get listenPending => '接收中';
@@ -2799,7 +2808,7 @@ class SZh extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => '身份密码仍保留在配置文件上：新设备除备份口令外还会要求输入它。';
+  String get backupXIdentityPasswordNote => '请同时保管好原身份密码。恢复此身份时，需要输入原身份密码和备份口令。';
 
   @override
   String backupXTotal(String size) {
@@ -3347,7 +3356,10 @@ class SZh extends S {
   String get bootstrapLanDescription => '在此桌面设备上运行本地 UDP/DHT 节点，供其他局域网设备使用。';
 
   @override
-  String get bootstrapCurrentNode => '当前节点';
+  String get bootstrapCurrentNode => '已配置的引导节点';
+
+  @override
+  String get bootstrapNotTested => '尚未测试';
 
   @override
   String get bootstrapHost => '主机名或 IP 地址';
@@ -3761,7 +3773,7 @@ class SZh extends S {
   String get nearbyPrivacyBody => 'DitMesh 会在你所在区域的公开 Tox 群组中分享你的显示名和大致位置（约 100 米精度）。任何加入这些群组的人都可以收到这些信息，无需验证实际位置。只有你主动发送或回应附近请求时才会分享 Tox ID。此功能仅在应用处于前台时运行。 离开附近的人页面后，如果应用仍在前台，分享可能继续最多 5 分钟。关闭“对附近的人可见”即可停止分享。';
 
   @override
-  String get nearbyPrivacyAccept => '开启';
+  String get nearbyPrivacyAccept => '开启附近可见性';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3841,7 +3853,7 @@ class SZh extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return '$time 分享 · 单次位置，不会实时更新';
+    return '$time 分享';
   }
 
   @override
@@ -4273,6 +4285,26 @@ class SZh extends S {
 
   @override
   String get chatMemberMapZoomOut => '缩小地图';
+
+  @override
+  String get nearbyNotSharing => '当前未共享大致位置';
+
+  @override
+  String get nearbySharingNow => '正在共享大致位置';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return '正在共享大致位置，最迟 $time 停止';
+  }
+
+  @override
+  String get chatLocationSnapshotType => '单次位置，不会实时更新';
+
+  @override
+  String get chatMemberMapSnapshotLegend => '单次位置图钉显示成员上次分享的位置。';
+
+  @override
+  String get chatMemberMapChoosePin => '点按图钉可查看分享时间。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4582,7 +4614,7 @@ class SZhHant extends SZh {
   String get accountWelcomePointNoServer => '不需中央訊息伺服器、電話號碼或電子郵件。報務員之間直接以摩斯電碼通聯。';
 
   @override
-  String get accountWelcomePointTraining => '使用直鍵或雙槳鍵拍發 Morse code，進行單聊和群聊。';
+  String get accountWelcomePointTraining => '使用直鍵或雙槳鍵拍發摩斯電碼，進行單聊和群聊。';
 
   @override
   String get accountWelcomePointBackup => '沒有人能為你找回身分。建立後請立即備份，以免裝置遺失時連同身分一起遺失。';
@@ -4804,6 +4836,9 @@ class SZhHant extends SZh {
   String get accountAboutBackend => '後端';
 
   @override
+  String get screenshotDemoBackend => '示範工作階段，網路狀態為模擬資料';
+
+  @override
   String get accountDeleteIdentity => '刪除身分';
 
   @override
@@ -4980,7 +5015,7 @@ class SZhHant extends SZh {
   String get chatToxIdLabel => 'Tox ID（76 位十六進位字元）';
 
   @override
-  String get chatRequestPublicKey => '申請者公鑰（64 位十六進位）';
+  String get chatRequestPublicKey => '申請者公鑰（64 個十六進位字元）';
 
   @override
   String get chatToxIdInvalid => 'Tox ID 必須正好是 76 位十六進位字元';
@@ -5969,6 +6004,9 @@ class SZhHant extends SZh {
   String get referenceNoResults => '沒有匹配的結果。';
 
   @override
+  String get referenceCategories => '全部分類';
+
+  @override
   String get referenceSectionAlphabet => '字母與數字';
 
   @override
@@ -5987,7 +6025,7 @@ class SZhHant extends SZh {
   String get referenceSectionKoch => 'Koch 順序';
 
   @override
-  String get referenceAlphabetHint => '點按卡片試聽。長按查看記憶口訣。';
+  String get referenceAlphabetHint => '選取卡片即可試聽字元並查看可用的記憶口訣。';
 
   @override
   String get referenceKochHint => 'Koch 法引入字元的順序（LCWO 序列）。從 K 和 M 開始；抄收正確率達 90% 時再加一個字元。';
@@ -6117,6 +6155,9 @@ class SZhHant extends SZh {
 
   @override
   String get listenIdleHint => '點選「開始」以收聽摩斯電碼音。';
+
+  @override
+  String get listenNotListening => '未在收聽';
 
   @override
   String get listenPending => '接收中';
@@ -7070,7 +7111,7 @@ class SZhHant extends SZh {
   }
 
   @override
-  String get backupXIdentityPasswordNote => '身分密碼仍保留在設定檔上：新裝置除備份通關密語外還會要求輸入它。';
+  String get backupXIdentityPasswordNote => '請一併保管好原本的身分密碼。還原此身分時，需要輸入原本的身分密碼及備份通關密語。';
 
   @override
   String backupXTotal(String size) {
@@ -7618,7 +7659,10 @@ class SZhHant extends SZh {
   String get bootstrapLanDescription => '在此桌面裝置上執行本地 UDP/DHT 節點，供其他區域網路裝置使用。';
 
   @override
-  String get bootstrapCurrentNode => '目前節點';
+  String get bootstrapCurrentNode => '已設定的引導節點';
+
+  @override
+  String get bootstrapNotTested => '尚未測試';
 
   @override
   String get bootstrapHost => '主機名稱或 IP 位址';
@@ -8032,7 +8076,7 @@ class SZhHant extends SZh {
   String get nearbyPrivacyBody => 'DitMesh 會在你所在區域的公開 Tox 群組中分享你的顯示名稱和大致位置（約 100 公尺精度）。任何加入這些群組的人都可以收到這些資訊，無須驗證實際位置。只有你主動傳送或回應附近請求時才會分享 Tox ID。這項功能僅在應用程式處於前景時運作。 離開附近的人頁面後，如果應用程式仍在前景，分享可能繼續最多 5 分鐘。關閉「對附近的人可見」即可停止分享。';
 
   @override
-  String get nearbyPrivacyAccept => '開啟';
+  String get nearbyPrivacyAccept => '開啟附近可見性';
 
   @override
   String nearbyReplyBody(String name) {
@@ -8112,7 +8156,7 @@ class SZhHant extends SZh {
 
   @override
   String chatLocationSnapshot(String time) {
-    return '$time 分享 · 單次位置，不會即時更新';
+    return '$time 分享';
   }
 
   @override
@@ -8544,4 +8588,24 @@ class SZhHant extends SZh {
 
   @override
   String get chatMemberMapZoomOut => '縮小地圖';
+
+  @override
+  String get nearbyNotSharing => '目前未分享大致位置';
+
+  @override
+  String get nearbySharingNow => '正在分享大致位置';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return '正在分享大致位置，最晚於 $time 停止';
+  }
+
+  @override
+  String get chatLocationSnapshotType => '單次位置，不會即時更新';
+
+  @override
+  String get chatMemberMapSnapshotLegend => '單次位置圖釘顯示成員上次分享的位置。';
+
+  @override
+  String get chatMemberMapChoosePin => '點按圖釘可查看分享時間。';
 }

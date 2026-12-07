@@ -87,7 +87,10 @@ void main() {
       await tester.tap(find.text('Open sheet'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, action.input);
-      await tester.tap(find.widgetWithText(FilledButton, action.submit));
+      await tester.pump();
+      final submit = find.widgetWithText(FilledButton, action.submit);
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+      await tester.tap(submit);
       await tester.pumpAndSettle();
       unawaited(
         navigator!.push<void>(

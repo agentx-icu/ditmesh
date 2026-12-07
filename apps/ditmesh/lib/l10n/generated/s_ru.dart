@@ -542,6 +542,9 @@ class SRu extends S {
   String get accountAboutBackend => 'Внутренний модуль';
 
   @override
+  String get screenshotDemoBackend => 'Демонстрационный сеанс с имитацией состояния сети';
+
+  @override
   String get accountDeleteIdentity => 'Удалить учётную запись';
 
   @override
@@ -1707,6 +1710,9 @@ class SRu extends S {
   String get referenceNoResults => 'По вашему запросу ничего не найдено.';
 
   @override
+  String get referenceCategories => 'Все категории';
+
+  @override
   String get referenceSectionAlphabet => 'Алфавит';
 
   @override
@@ -1725,7 +1731,7 @@ class SRu extends S {
   String get referenceSectionKoch => 'Порядок Коха';
 
   @override
-  String get referenceAlphabetHint => 'Нажмите на карточку, чтобы прослушать. Удерживайте её, чтобы увидеть подсказку для запоминания.';
+  String get referenceAlphabetHint => 'Выберите карточку, чтобы услышать знак и увидеть подсказку для запоминания, если она есть.';
 
   @override
   String get referenceKochHint => 'Порядок введения символов по методу Коха (последовательность LCWO). Начните с K и M; добавляйте символ, когда точность приёма достигнет 90%.';
@@ -1855,6 +1861,9 @@ class SRu extends S {
 
   @override
   String get listenIdleHint => 'Нажмите «Начать», чтобы принимать сигнал Морзе.';
+
+  @override
+  String get listenNotListening => 'Приём выключен';
 
   @override
   String get listenPending => 'Приём';
@@ -2829,7 +2838,7 @@ class SRu extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'Пароль личности остаётся на профиле: новое устройство спросит его вместе с парольной фразой копии.';
+  String get backupXIdentityPasswordNote => 'Сохраните также исходный пароль личности. Для её восстановления понадобятся и этот пароль, и парольная фраза резервной копии.';
 
   @override
   String backupXTotal(String size) {
@@ -3401,7 +3410,10 @@ class SRu extends S {
   String get bootstrapLanDescription => 'Запустить локальный узел UDP/DHT на этом компьютере для других устройств LAN.';
 
   @override
-  String get bootstrapCurrentNode => 'Текущий узел';
+  String get bootstrapCurrentNode => 'Настроенный загрузочный узел';
+
+  @override
+  String get bootstrapNotTested => 'Ещё не проверен';
 
   @override
   String get bootstrapHost => 'Хост или IP-адрес';
@@ -3815,7 +3827,7 @@ class SRu extends S {
   String get nearbyPrivacyBody => 'DitMesh передаёт ваше отображаемое имя и приблизительное местоположение (с точностью около 100 м) в открытых группах Tox вашей зоны. Эти сведения может получить любой участник такой группы, где бы он ни находился. Ваш Tox ID передаётся, только когда вы сами отправляете запрос пользователю поблизости или отвечаете на него. Поиск работает только на переднем плане. После выхода с экрана людей поблизости данные могут передаваться ещё до 5 минут, пока приложение открыто. Отключите видимость, чтобы остановить передачу.';
 
   @override
-  String get nearbyPrivacyAccept => 'Включить';
+  String get nearbyPrivacyAccept => 'Включить видимость для людей поблизости';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3895,7 +3907,7 @@ class SRu extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return 'Передано $time · разовая геопозиция, без обновления в реальном времени';
+    return 'Отправлено: $time';
   }
 
   @override
@@ -4327,4 +4339,24 @@ class SRu extends S {
 
   @override
   String get chatMemberMapZoomOut => 'Отдалить';
+
+  @override
+  String get nearbyNotSharing => 'Приблизительное местоположение не передаётся';
+
+  @override
+  String get nearbySharingNow => 'Идёт передача приблизительного местоположения';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return 'Приблизительное местоположение передаётся не позднее чем до $time';
+  }
+
+  @override
+  String get chatLocationSnapshotType => 'Разовое местоположение без обновлений в реальном времени';
+
+  @override
+  String get chatMemberMapSnapshotLegend => 'Разовая метка показывает последнюю переданную позицию.';
+
+  @override
+  String get chatMemberMapChoosePin => 'Нажмите на метку, чтобы узнать время отправки позиции.';
 }

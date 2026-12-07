@@ -259,7 +259,11 @@ class _ListenScreenState extends State<ListenScreen>
           height: 160,
           child: ListenDecodedText(
             text: _controller.text,
-            isListening: listening,
+            emptyHint: switch (_controller.status) {
+              ListenStatus.idle => s.listenIdleHint,
+              ListenStatus.listening => s.listenEmptyHint,
+              ListenStatus.starting || ListenStatus.failed => null,
+            },
             scrollController: _scroll,
             onCopy: _copy,
             textKey: ListenScreen.decodedTextKey,

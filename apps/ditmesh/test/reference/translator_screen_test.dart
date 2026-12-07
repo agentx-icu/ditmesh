@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morse_io/morse_io.dart';
@@ -41,15 +42,85 @@ String _display(String raw) => displayMorsePattern(raw);
 
 void main() {
   group('Text -> Morse', () {
+    for (final scale in [1.0, 1.8]) {
+      testWidgets('wraps between Morse characters at phone scale $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final fake = await _pump(tester, size: const Size(440, 956));
+        await tester.enterText(
+          find.byKey(TextToMorseView.inputKey),
+          'CQ CQ DE DITMESH K',
+        );
+        await tester.pump();
+
+        void checkLines({int? active}) {
+          final output = find.byType(MorsePatternText);
+          final raw = tester.widget<MorsePatternText>(output).pattern;
+          final display = displayMorsePattern(raw);
+          final paragraphs = tester.renderObjectList<RenderParagraph>(
+            find.descendant(of: output, matching: find.byType(RichText)),
+          );
+          final visual = StringBuffer();
+          final lines = <int>[];
+          final highlighted = <int>[];
+          for (final paragraph in paragraphs) {
+            final text = paragraph.text.toPlainText(
+              includeSemanticsLabels: false,
+            );
+            visual.write(text);
+            for (var i = 0; i < text.length; i++) {
+              if (text[i] != kDitGlyph && text[i] != kDahGlyph) continue;
+              final box = paragraph.getBoxesForSelection(
+                TextSelection(baseOffset: i, extentOffset: i + 1),
+              ).single;
+              final top = paragraph.localToGlobal(Offset(0, box.top)).dy;
+              final span = paragraph.text.getSpanForPosition(
+                TextPosition(offset: i, affinity: TextAffinity.downstream),
+              );
+              if (span?.style?.backgroundColor != null) {
+                highlighted.add(lines.length);
+              }
+              lines.add(top.round());
+            }
+          }
+          expect(visual.toString(), display);
+          expect(find.bySemanticsLabel(display), findsOneWidget);
+          expect(highlighted, [?active]);
+          var offset = 0;
+          for (final group in RegExp(r'[.-]+').allMatches(raw)) {
+            final end = offset + group.group(0)!.length;
+            expect(
+              lines.sublist(offset, end).toSet(),
+              hasLength(1),
+              reason: 'One line for ${group[0]}',
+            );
+            offset = end;
+          }
+          expect(lines.toSet().length, greaterThan(1));
+        }
+
+        checkLines();
+        await tester.tap(find.byKey(TextToMorseView.playKey));
+        await tester.pump();
+        checkLines(active: 0);
+        // After the first word and the next C, the second Q starts.
+        fake.clock.advance(_dit15 * 48);
+        await tester.pump();
+        checkLines(active: 12);
+      });
+    }
+
     testWidgets('pattern follows the text live', (tester) async {
       await _pump(tester);
       await tester.enterText(find.byKey(TextToMorseView.inputKey), 'SOS');
       await tester.pump();
-      expect(find.text(_display('... --- ...'), findRichText: true), findsOneWidget);
+      expect(find.bySemanticsLabel(_display('... --- ...')), findsOneWidget);
       await tester.enterText(find.byKey(TextToMorseView.inputKey), 'CQ DX');
       await tester.pump();
       expect(
-        find.text(_display('-.-. --.- / -.. -..-'), findRichText: true),
+        find.bySemanticsLabel(_display('-.-. --.- / -.. -..-')),
         findsOneWidget,
       );
     });
@@ -59,7 +130,7 @@ void main() {
       await _pump(tester);
       await tester.enterText(find.byKey(TextToMorseView.inputKey), 'K <AR> é');
       await tester.pump();
-      expect(find.text(_display('-.- / .-.-.'), findRichText: true), findsOneWidget);
+      expect(find.bySemanticsLabel(_display('-.- / .-.-.')), findsOneWidget);
       expect(find.text(en.referenceSkippedChars('é')), findsOneWidget);
     });
 
@@ -70,9 +141,8 @@ void main() {
       await tester.pump();
       // 中 = 0022, 文 = 2429: the digits are what goes on the key.
       expect(
-        find.text(
+        find.bySemanticsLabel(
           _display('-.-. --.- / ----- ----- ..--- ..--- / ..--- ....- ..--- ----.'),
-          findRichText: true,
         ),
         findsOneWidget,
       );

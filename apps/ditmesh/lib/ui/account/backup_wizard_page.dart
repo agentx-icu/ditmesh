@@ -78,7 +78,10 @@ class _BackupWizardPageState extends State<BackupWizardPage> {
   Widget build(BuildContext context) {
     final s = context.s;
     final theme = Theme.of(context);
-    final identity = context.read<IdentityService>().current;
+    final service = context.read<IdentityService>();
+    final identity = service.current;
+    final completeBackup = service is EncryptedBackupService;
+    final hasIdentityPassword = identity?.hasPassword ?? false;
     final platform = theme.platform;
     final isMobile = backupUsesShare(platform);
     return Scaffold(
@@ -134,13 +137,20 @@ class _BackupWizardPageState extends State<BackupWizardPage> {
               // A complete backup (F10) is sealed as a whole with a passphrase;
               // in a legacy archive only a password-protected key is encrypted.
               Text(
-                context.read<IdentityService>() is EncryptedBackupService
+                completeBackup
                     ? s.backupXWizardInside
-                    : identity?.hasPassword ?? false
+                    : hasIdentityPassword
                     ? s.accountBackupWhatIsInside
                     : s.accountBackupWhatIsInsidePlain,
                 style: theme.textTheme.bodyMedium,
               ),
+              if (completeBackup && hasIdentityPassword) ...[
+                const SizedBox(height: 12),
+                Text(
+                  s.backupXIdentityPasswordNote,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
               const SizedBox(height: 24),
               Builder(
                 // The button's own context anchors the iPad share popover.

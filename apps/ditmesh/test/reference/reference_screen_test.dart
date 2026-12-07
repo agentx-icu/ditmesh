@@ -117,6 +117,29 @@ void main() {
   }
 
   group('search', () {
+    testWidgets('compact category menu reaches the last section', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await tester.tap(find.byKey(const ValueKey('reference-section-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(
+          PopupMenuItem<ReferenceSection>,
+          en.referenceSectionKoch,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TabBar>(find.byType(TabBar)).tabs,
+        hasLength(ReferenceSection.values.length),
+      );
+      expect(
+        DefaultTabController.of(tester.element(find.byType(TabBar))).index,
+        ReferenceSection.koch.index,
+      );
+    });
+
     testWidgets('filters every section and hides the tabs', (tester) async {
       await _pump(tester);
       await tester.enterText(find.byKey(ReferenceScreen.searchFieldKey), 'QRL');

@@ -127,18 +127,22 @@ class _StatusChip extends StatelessWidget {
     // Material ancestor; inside a card it is transparent and harmless.
     return Material(
       type: MaterialType.transparency,
-      child: Tooltip(
-        message: offline ? s.accountConnectionTapToReconnect : label,
-        child: ActionChip(
-          avatar: Icon(icon, size: 18, color: color),
-          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          labelStyle: TextStyle(color: color, fontSize: 12),
-          visualDensity: VisualDensity.compact,
-          onPressed: offline
-              ? () => context.read<StartupController>().reconnect().ignore()
-              : null,
-        ),
-      ),
+      child: offline
+          ? ActionChip(
+              tooltip: s.accountConnectionTapToReconnect,
+              avatar: Icon(icon, size: 18, color: color),
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              labelStyle: TextStyle(color: color, fontSize: 12),
+              visualDensity: VisualDensity.compact,
+              onPressed: () =>
+                  context.read<StartupController>().reconnect().ignore(),
+            )
+          : Chip(
+              avatar: Icon(icon, size: 18, color: color),
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              labelStyle: TextStyle(color: color, fontSize: 12),
+              visualDensity: VisualDensity.compact,
+            ),
     );
   }
 }

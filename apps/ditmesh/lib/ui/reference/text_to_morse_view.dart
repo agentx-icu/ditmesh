@@ -164,6 +164,7 @@ class _TextToMorseViewState extends State<TextToMorseView> {
       child: MorsePatternText(
         hasPattern ? _pattern : s.referenceEmptyOutput,
         activeMark: active,
+        wrapAtCharacterGaps: hasPattern,
         style: theme.textTheme.headlineSmall,
       ),
     );

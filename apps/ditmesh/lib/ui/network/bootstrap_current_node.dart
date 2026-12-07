@@ -1,6 +1,7 @@
 import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:flutter/material.dart';
 import '../../i18n/l10n_extension.dart';
+import '../account/account_widgets.dart';
 import 'bootstrap_labels.dart';
 
 /// A saved custom node can be tested without finding it in the public list.
@@ -65,9 +66,26 @@ class _BootstrapCurrentNodeState extends State<BootstrapCurrentNode> {
             const SizedBox(height: 8),
             SelectableText(widget.node.endpoint),
             const SizedBox(height: 8),
-            Text(s.bootstrapPublicKey),
-            SelectableText(widget.node.publicKey),
-            if (_verdict != null) BootstrapProbeStatus(verdict: _verdict!),
+            Row(
+              children: [
+                Expanded(child: Text(s.bootstrapPublicKey)),
+                IconButton(
+                  tooltip: s.actionCopy,
+                  onPressed: () =>
+                      copyToClipboard(context, widget.node.publicKey),
+                  icon: const Icon(Icons.copy_outlined),
+                ),
+              ],
+            ),
+            SelectableText(groupToxId(widget.node.publicKey)),
+            const SizedBox(height: 8),
+            if (_verdict case final verdict?)
+              BootstrapProbeStatus(verdict: verdict)
+            else if (!_testing)
+              Text(
+                s.bootstrapNotTested,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             const SizedBox(height: 12),
             OutlinedButton(
               key: const ValueKey('bootstrap-current-test'),

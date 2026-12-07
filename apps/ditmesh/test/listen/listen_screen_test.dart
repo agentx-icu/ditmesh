@@ -120,6 +120,9 @@ void main() {
     await _pump(tester, source);
     expect(find.text(en.listenStart), findsOneWidget);
     expect(find.text(en.listenIdleHint), findsOneWidget);
+    expect(find.text(en.listenToneSearching), findsNothing);
+    expect(find.text(en.listenPending), findsNothing);
+    expect(find.text(en.listenNotListening), findsOneWidget);
 
     await tester.tap(find.text(en.listenStart));
     await tester.pumpAndSettle();
@@ -128,6 +131,9 @@ void main() {
     expect(source.lastChannels, 1);
     expect(find.text(en.listenStop), findsOneWidget);
     expect(find.text(en.listenEmptyHint), findsOneWidget);
+    expect(find.text(en.listenToneSearching), findsOneWidget);
+    expect(find.text(en.listenPending), findsOneWidget);
+    expect(find.text(en.listenNotListening), findsNothing);
 
     _pushText(source, 'SOS');
     await tester.pump();
@@ -150,6 +156,9 @@ void main() {
     expect(find.text(en.listenStart), findsOneWidget);
     // Text survives stopping.
     expect(_decodedText(tester), 'SOS');
+    expect(find.text(en.listenToneLocked), findsNothing);
+    expect(find.text(en.listenPending), findsNothing);
+    expect(find.text(en.listenNotListening), findsOneWidget);
   });
 
   testWidgets('shows the permission-denied state and lets the user retry', (
@@ -222,6 +231,11 @@ void main() {
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await _pump(tester, source);
     await tester.tap(find.text(en.listenStart));
+    await tester.pump();
+    expect(find.text(en.listenStarting), findsOneWidget);
+    expect(find.text(en.listenIdleHint), findsNothing);
+    expect(find.text(en.listenToneSearching), findsNothing);
+    expect(find.text(en.listenPending), findsNothing);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     probe.complete();
@@ -434,12 +448,20 @@ void main() {
     expect(find.text(en.listenStart), findsOneWidget);
     // Never resumes the microphone on its own.
     expect(source.isStreaming, isFalse);
+    expect(find.text(en.listenToneSearching), findsNothing);
+    expect(find.text(en.listenPending), findsNothing);
+    expect(find.text(en.listenNotListening), findsOneWidget);
+    await tester.tap(find.text(en.listenStart));
+    await tester.pumpAndSettle();
+    expect(source.isStreaming, isTrue);
+    expect(find.text(en.listenToneSearching), findsOneWidget);
+    expect(find.text(en.listenPending), findsOneWidget);
   });
 
   testWidgets('dragging the tuning slider switches to manual', (tester) async {
     final source = FakePcmSource();
     await _pump(tester, source);
-    expect(find.text(en.listenToneSearching), findsOneWidget);
+    expect(find.text(en.listenAutoTune), findsOneWidget);
     final slider = find.byType(Slider).first;
     final rect = tester.getRect(slider);
     await tester.tapAt(Offset(rect.left + rect.width * 0.9, rect.center.dy));
@@ -449,7 +471,7 @@ void main() {
 
     await tester.tap(find.text(en.listenRetune));
     await tester.pumpAndSettle();
-    expect(find.text(en.listenToneSearching), findsOneWidget);
+    expect(find.text(en.listenAutoTune), findsOneWidget);
   });
 
   testWidgets('disposing the screen stops and releases the source', (

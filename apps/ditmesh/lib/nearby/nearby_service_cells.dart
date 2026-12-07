@@ -40,6 +40,7 @@ extension _NearbyServiceCells on NearbyService {
     _cellByChatId.remove(chatId);
     _chatIdByCell.remove(cell);
     _joinedChatIds.remove(chatId);
+    _publishedUntil.remove(chatId);
     _unavailableCells.remove(cell);
     _planner.dropped(cell);
     _dropPeersOfCell(chatId);
@@ -50,6 +51,7 @@ extension _NearbyServiceCells on NearbyService {
     _planner.reset();
     _wantedCells.clear();
     _joinedChatIds.clear();
+    _publishedUntil.clear();
     _cellByChatId.clear();
     _chatIdByCell.clear();
     _unavailableCells.clear();
@@ -89,6 +91,7 @@ extension _NearbyServiceCells on NearbyService {
         _notify();
       case RendezvousLeft():
         _joinedChatIds.remove(e.chatIdHex);
+        _publishedUntil.remove(e.chatIdHex);
         _dropPeersOfCell(e.chatIdHex);
         if (e.reason == 'left') {
           // A previous leave can complete after a rejoin has been accepted.

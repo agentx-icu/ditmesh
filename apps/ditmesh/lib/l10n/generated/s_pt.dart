@@ -536,6 +536,9 @@ class SPt extends S {
   String get accountAboutBackend => 'Motor interno';
 
   @override
+  String get screenshotDemoBackend => 'Sessão de demonstração com estado de rede simulado';
+
+  @override
   String get accountDeleteIdentity => 'Excluir identidade';
 
   @override
@@ -1701,6 +1704,9 @@ class SPt extends S {
   String get referenceNoResults => 'Nenhum resultado para sua busca.';
 
   @override
+  String get referenceCategories => 'Todas as categorias';
+
+  @override
   String get referenceSectionAlphabet => 'Alfabeto';
 
   @override
@@ -1719,7 +1725,7 @@ class SPt extends S {
   String get referenceSectionKoch => 'Ordem Koch';
 
   @override
-  String get referenceAlphabetHint => 'Toque em um cartão para ouvir. Pressione e segure para ver uma dica de memorização.';
+  String get referenceAlphabetHint => 'Selecione um cartão para ouvir o caractere e ver a dica de memorização, se houver.';
 
   @override
   String get referenceKochHint => 'Ordem de introdução dos caracteres no método Koch (sequência LCWO). Comece com K e M; adicione um ao atingir 90% de acertos na recepção.';
@@ -1849,6 +1855,9 @@ class SPt extends S {
 
   @override
   String get listenIdleHint => 'Toque em Iniciar para escutar um tom Morse.';
+
+  @override
+  String get listenNotListening => 'Escuta inativa';
 
   @override
   String get listenPending => 'Recebendo';
@@ -2809,7 +2818,7 @@ class SPt extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'A senha da sua identidade continua no perfil: o novo dispositivo vai pedi-la além da frase-senha do backup.';
+  String get backupXIdentityPasswordNote => 'Guarde também a senha original da sua identidade. Para restaurá-la, você precisará dessa senha e da frase-senha do backup.';
 
   @override
   String backupXTotal(String size) {
@@ -3365,7 +3374,10 @@ class SPt extends S {
   String get bootstrapLanDescription => 'Executar um nó UDP/DHT local neste computador para outros dispositivos LAN.';
 
   @override
-  String get bootstrapCurrentNode => 'Nó atual';
+  String get bootstrapCurrentNode => 'Nó de bootstrap configurado';
+
+  @override
+  String get bootstrapNotTested => 'Ainda não testado';
 
   @override
   String get bootstrapHost => 'Host ou endereço IP';
@@ -3779,7 +3791,7 @@ class SPt extends S {
   String get nearbyPrivacyBody => 'O DitMesh compartilha seu nome de exibição e sua localização aproximada (com cerca de 100 m de precisão) em grupos públicos do Tox da sua região. Qualquer pessoa que entre em um desses grupos pode receber esses dados, independentemente da sua localização real. Seu ID Tox só é compartilhado se você enviar ou responder a uma solicitação de Pessoas próximas de forma explícita. O recurso só funciona com o app em primeiro plano. Ao sair da tela de pessoas próximas, o compartilhamento pode continuar por até 5 minutos enquanto o aplicativo estiver em primeiro plano. Desative a visibilidade para parar de compartilhar.';
 
   @override
-  String get nearbyPrivacyAccept => 'Ativar';
+  String get nearbyPrivacyAccept => 'Ativar visibilidade nas proximidades';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3859,7 +3871,7 @@ class SPt extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return 'Compartilhada $time · posição única, sem atualização em tempo real';
+    return 'Partilhada em $time';
   }
 
   @override
@@ -4297,4 +4309,24 @@ class SPt extends S {
 
   @override
   String get chatMemberMapZoomOut => 'Reduzir';
+
+  @override
+  String get nearbyNotSharing => 'A localização aproximada não está a ser partilhada';
+
+  @override
+  String get nearbySharingNow => 'A partilhar a localização aproximada';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return 'A partilhar a localização aproximada até, no máximo, às $time';
+  }
+
+  @override
+  String get chatLocationSnapshotType => 'Localização pontual, sem atualizações em direto';
+
+  @override
+  String get chatMemberMapSnapshotLegend => 'Os marcadores pontuais mostram a última localização partilhada.';
+
+  @override
+  String get chatMemberMapChoosePin => 'Toque num marcador para ver quando a localização foi partilhada.';
 }

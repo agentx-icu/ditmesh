@@ -53,7 +53,8 @@ class _NearbyPeerCardState extends State<NearbyPeerCard> {
           children: [
             if (distanceText.isNotEmpty) Text(distanceText),
             Wrap(
-              spacing: 4,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   icon: const Icon(Icons.visibility_off_outlined),

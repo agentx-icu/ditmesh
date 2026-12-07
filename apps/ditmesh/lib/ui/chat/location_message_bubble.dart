@@ -189,6 +189,7 @@ class LocationMessageBubble extends StatelessWidget {
             ),
           ],
           Text(s.chatLocationSnapshot(time), style: theme.textTheme.labelSmall),
+          Text(s.chatLocationSnapshotType, style: theme.textTheme.labelSmall),
           if (location != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),

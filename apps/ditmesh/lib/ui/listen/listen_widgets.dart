@@ -155,11 +155,12 @@ class ListenFrequencyPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final S s = context.s;
     final auto = controller.settings.autoTune;
-    final String badge = !auto
-        ? s.listenToneManual
-        : controller.isToneLocked
-        ? s.listenToneLocked
-        : s.listenToneSearching;
+    final badge = switch ((auto, controller.isListening)) {
+      (false, _) => s.listenToneManual,
+      (true, false) => s.listenAutoTune,
+      (true, true) =>
+        controller.isToneLocked ? s.listenToneLocked : s.listenToneSearching,
+    };
     final hz = controller.frequencyHz.clamp(
       ListenSettings.minHz,
       ListenSettings.maxHz,
@@ -230,14 +231,14 @@ class ListenDecodedText extends StatelessWidget {
   const ListenDecodedText({
     super.key,
     required this.text,
-    required this.isListening,
+    required this.emptyHint,
     required this.scrollController,
     required this.onCopy,
     this.textKey,
   });
 
   final String text;
-  final bool isListening;
+  final String? emptyHint;
   final ScrollController scrollController;
   final VoidCallback? onCopy;
   final Key? textKey;
@@ -293,11 +294,11 @@ class ListenDecodedText extends StatelessWidget {
                     child: SelectableText(text, key: textKey, style: mono),
                   ),
                 ),
-                if (text.isEmpty)
+                if (text.isEmpty && emptyHint != null)
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      isListening ? s.listenEmptyHint : s.listenIdleHint,
+                      emptyHint!,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -333,30 +334,34 @@ class ListenStatsRow extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          _pair(
-            Text(s.listenPending, style: theme.textTheme.labelMedium),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
-              child: Text(
-                pending.isEmpty ? '—' : pending,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontFamily: 'monospace',
-                  letterSpacing: 2,
+          if (controller.isListening)
+            _pair(
+              Text(s.listenPending, style: theme.textTheme.labelMedium),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(
+                  pending.isEmpty ? '—' : pending,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontFamily: 'monospace',
+                    letterSpacing: 2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              ),
+            )
+          else if (!controller.isBusy)
+            Text(s.listenNotListening, style: theme.textTheme.labelMedium),
+          if (controller.isListening || wpm != null)
+            _pair(
+              Text(s.listenSpeed, style: theme.textTheme.labelMedium),
+              Text(
+                wpm == null
+                    ? s.listenSpeedUnknown
+                    : s.listenWpmValue(wpm.round()),
+                style: theme.textTheme.titleMedium,
               ),
             ),
-          ),
-          _pair(
-            Text(s.listenSpeed, style: theme.textTheme.labelMedium),
-            Text(
-              wpm == null
-                  ? s.listenSpeedUnknown
-                  : s.listenWpmValue(wpm.round()),
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
         ],
       ),
     );

@@ -1064,6 +1064,12 @@ abstract class S {
   /// **'Backend'**
   String get accountAboutBackend;
 
+  /// Backend description for public screenshots using synthetic network state
+  ///
+  /// In en, this message translates to:
+  /// **'Demo session with simulated network status'**
+  String get screenshotDemoBackend;
+
   /// Me page, danger zone: tile that deletes the identity
   ///
   /// In en, this message translates to:
@@ -1595,7 +1601,7 @@ abstract class S {
   /// Join group sheet: label of the group chat id field
   ///
   /// In en, this message translates to:
-  /// **'Chat id (64 hex characters)'**
+  /// **'Group chat ID (64 hex characters)'**
   String get chatChatIdLabel;
 
   /// Join group sheet: error for a malformed chat id
@@ -3362,10 +3368,16 @@ abstract class S {
   /// **'Nothing matches your search.'**
   String get referenceNoResults;
 
+  /// Menu showing every Morse reference category on compact screens
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get referenceCategories;
+
   /// Reference section tab: letters and digits
   ///
   /// In en, this message translates to:
-  /// **'Alphabet'**
+  /// **'Letters and numbers'**
   String get referenceSectionAlphabet;
 
   /// Reference section tab: punctuation marks
@@ -3401,7 +3413,7 @@ abstract class S {
   /// Reference alphabet: hint above the grid on tapping and long-pressing
   ///
   /// In en, this message translates to:
-  /// **'Tap a card to hear it. Long-press for a mnemonic.'**
+  /// **'Select a card to hear it and see available mnemonics.'**
   String get referenceAlphabetHint;
 
   /// Reference, Koch order section: explanation of the Koch character order
@@ -3661,6 +3673,12 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Tap Start to listen for a Morse tone.'**
   String get listenIdleHint;
+
+  /// Listen screen: capture is inactive; no audio is being decoded
+  ///
+  /// In en, this message translates to:
+  /// **'Not listening'**
+  String get listenNotListening;
 
   /// Listen screen: label of the character currently being received
   ///
@@ -5297,7 +5315,7 @@ abstract class S {
   /// Backup: the profile keeps its identity password
   ///
   /// In en, this message translates to:
-  /// **'Your identity password stays on the profile: the new device asks for it as well as for the backup passphrase.'**
+  /// **'Keep your original identity password, too. You need both that password and the backup passphrase to restore this identity.'**
   String get backupXIdentityPasswordNote;
 
   /// Backup: estimated total size
@@ -6233,8 +6251,14 @@ abstract class S {
   /// Tox bootstrap network settings: CurrentNode
   ///
   /// In en, this message translates to:
-  /// **'Current node'**
+  /// **'Configured bootstrap node'**
   String get bootstrapCurrentNode;
+
+  /// Configured bootstrap node has not been tested during this visit
+  ///
+  /// In en, this message translates to:
+  /// **'Not tested yet'**
+  String get bootstrapNotTested;
 
   /// Tox bootstrap network settings: Host
   ///
@@ -7013,7 +7037,7 @@ abstract class S {
   /// Location and nearby discovery: nearbyPrivacyAccept.
   ///
   /// In en, this message translates to:
-  /// **'Turn on'**
+  /// **'Turn on nearby visibility'**
   String get nearbyPrivacyAccept;
 
   /// Location and nearby discovery: nearbyReplyBody.
@@ -7151,7 +7175,7 @@ abstract class S {
   /// Chat single-location sharing: chatLocationSnapshot.
   ///
   /// In en, this message translates to:
-  /// **'Shared {time} · single position, not live'**
+  /// **'Shared {time}'**
   String chatLocationSnapshot(String time);
 
   /// Chat single-location sharing: chatLocationInvalid.
@@ -7957,6 +7981,42 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Zoom out'**
   String get chatMemberMapZoomOut;
+
+  /// Nearby settings status when the app is not advertising approximate location.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate location is not being shared'**
+  String get nearbyNotSharing;
+
+  /// Nearby settings status when the app is advertising approximate location.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing approximate location now'**
+  String get nearbySharingNow;
+
+  /// Nearby location is being advertised until this local time at the latest.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing approximate location until {time} at the latest'**
+  String nearbySharingUntil(String time);
+
+  /// A location shared once in chat, without live updates.
+  ///
+  /// In en, this message translates to:
+  /// **'Single position, not live'**
+  String get chatLocationSnapshotType;
+
+  /// Explains the meaning of one-time position pins on the group member map.
+  ///
+  /// In en, this message translates to:
+  /// **'Pins show the last shared position unless it is live.'**
+  String get chatMemberMapSnapshotLegend;
+
+  /// Explains how to see when a member location was shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a pin to see when the position was shared.'**
+  String get chatMemberMapChoosePin;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

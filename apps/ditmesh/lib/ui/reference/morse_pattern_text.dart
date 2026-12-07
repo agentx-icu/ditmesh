@@ -56,6 +56,7 @@ class MorsePatternText extends StatelessWidget {
     this.textAlign,
     this.color,
     this.highlightColor,
+    this.wrapAtCharacterGaps = false,
   });
 
   /// Raw `.`/`-` pattern; may already contain display glyphs.
@@ -69,6 +70,9 @@ class MorsePatternText extends StatelessWidget {
   final Color? color;
   final Color? highlightColor;
 
+  /// For encoded translator output, each space is a legal wrap point.
+  final bool wrapAtCharacterGaps;
+
   static bool _isMark(String ch) =>
       ch == '.' || ch == '-' || ch == kDitGlyph || ch == kDahGlyph;
 
@@ -81,7 +85,48 @@ class MorsePatternText extends StatelessWidget {
       color: color,
     );
     final String display = displayMorsePattern(pattern);
-    final int? active = activeMark;
+    if (!wrapAtCharacterGaps) {
+      return _text(display, activeMark, base, theme.colorScheme);
+    }
+    final groups = display.split(' ');
+    final children = <Widget>[];
+    var markOffset = 0;
+    for (var i = 0; i < groups.length; i++) {
+      final group = groups[i];
+      // Keep the actual separator in the text (including when selecting
+      // across groups), rather than using visual spacing alone.
+      final text = i == groups.length - 1 ? group : '$group ';
+      final active = activeMark;
+      children.add(
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: _text(
+            text,
+            active == null ? null : active - markOffset,
+            base,
+            theme.colorScheme,
+          ),
+        ),
+      );
+      if (group != '/') markOffset += group.length;
+    }
+    return Semantics(
+      container: true,
+      label: display,
+      excludeSemantics: true,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Wrap(children: children),
+      ),
+    );
+  }
+
+  Widget _text(
+    String display,
+    int? active,
+    TextStyle base,
+    ColorScheme colors,
+  ) {
     if (active == null || active < 0) {
       return Text(
         display,
@@ -92,10 +137,10 @@ class MorsePatternText extends StatelessWidget {
       );
     }
 
-    final Color hot = highlightColor ?? theme.colorScheme.primary;
+    final Color hot = highlightColor ?? colors.primary;
     final TextStyle played = base.copyWith(color: hot);
     final TextStyle current = base.copyWith(
-      color: theme.colorScheme.onPrimary,
+      color: colors.onPrimary,
       backgroundColor: hot,
       fontWeight: FontWeight.bold,
     );

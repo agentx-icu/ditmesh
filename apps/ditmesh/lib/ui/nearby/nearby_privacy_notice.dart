@@ -28,6 +28,8 @@ Future<bool> showNearbyPrivacyNotice(BuildContext context) async {
             aside: [
               AccountPanel(
                 children: [
+                  Text(l10n.nearbyVisibleDesc),
+                  const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: () => Navigator.of(ctx).pop(false),
                     child: Text(l10n.actionCancel),

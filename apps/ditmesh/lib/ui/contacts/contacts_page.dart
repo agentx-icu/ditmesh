@@ -283,12 +283,17 @@ class _FriendTile extends StatelessWidget {
         ],
       ),
       title: Text(friend.displayName),
-      subtitle: Text(
-        friend.statusMessage.isNotEmpty
-            ? friend.statusMessage
-            : (friend.online ? s.connectionOnline : s.connectionOffline),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Wrap(
+        spacing: 8,
+        children: [
+          Text(friend.online ? s.connectionOnline : s.connectionOffline),
+          if (friend.statusMessage.isNotEmpty)
+            Text(
+              friend.statusMessage,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
       ),
       trailing: PopupMenuButton<String>(
         onSelected: (_) => onRemove(),

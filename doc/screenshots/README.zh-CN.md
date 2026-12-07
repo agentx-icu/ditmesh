@@ -22,12 +22,25 @@
 
 ### 加密备份
 
-[加密备份截图](desktop-layout/zh/encrypted_backup.png)展示一条送达状态未确认、将被备份排除的排队消息。另有一条消息可随备份恢复后查看，需先勾选**未发送的消息**。图中该选项尚未勾选。截图由 `0156c57` 的实际 Flutter 页面按 1120 × 800 桌面布局渲染，使用模拟备份数量，口令栏为空。
+[加密备份截图](desktop-layout/zh/encrypted_backup.png)展示一条送达状态未确认、将被备份排除的排队消息。另有一条消息可随备份恢复后查看，需先勾选**未发送的消息**。图中该选项尚未勾选。截图由实际 Flutter 页面按 1120 × 800 桌面布局渲染，保留示例备份数量。两个口令栏为空时，“创建加密备份”按钮为禁用状态。
+
+### 定位与附近的人
+
+2026 年 12 月 4 日基于 DitMesh `5cd7a3f` 的本地 P2 修复版重拍，使用简体中文和演示位置。地图注明历史位置和查看分享时间的方法，确认页注明开启的功能和共享对象。[iPhone 群成员地图](location/ios/zh/group_member_map.png) · [macOS 附近可见性说明](location/macos/zh/nearby_consent.png)
 
 ### 截图来源
 
-macOS、Linux 和 Windows 各有 26 张原生窗口截图，来自 DitMesh 提交 `c2cdf7d` 对应的成功桌面任务，macOS 的应用内容区域为 1280 × 645，Linux 和 Windows 为 1280 × 800。[桌面 E2E 运行记录](https://github.com/agentx-icu/ditmesh/actions/runs/45850160991)
+2026 年 12 月 4 日的截图使用 Flutter 3.41.9，基于 [DitMesh 版本 5cd7a3f](https://github.com/agentx-icu/ditmesh/commit/5cd7a3fb9e29d05024b493acef0a8b7e3afecbd9) 采集。下表说明各场景在本次界面修复后的重拍情况。
 
-同一版本还用真实 Flutter 页面和演示会话按 430 × 932 的手机布局渲染了[单聊](compact/zh/conversation.png)和[群聊](compact/zh/group_conversation.png)。这些图片展示应用内容区域。上表中的 iPhone（1320 × 2868）、iPad（2064 × 2752）和 Android（823 × 1829）图片保留自上一次设备采集，界面可能与本版不同。[手机布局渲染记录](https://github.com/agentx-icu/ditmesh/actions/runs/45850160654)
+| 平台或布局 | 图像尺寸 | 采集依据 |
+|---|---|---|
+| macOS | 1280 × 800 | 原生窗口，中英文双语。UI Atlas 在修复后重拍了欢迎页、单聊、联系人、群组列表、群聊、莫尔斯电码手册、转换器、个人页，以及网络与引导节点。备份向导和收听页来自首次备份、收听状态修复后的采集。创建身份与会话列表保留 12 月 4 日最初的截图。 |
+| Linux | 1280 × 800 | 12 月 4 日在 Ubuntu 24.04 arm64 上运行 GTK 应用，由 Xvfb 提供显示环境，从 `5cd7a3f` 重拍中英文各 13 张。 |
+| Windows | 1280 × 800 | 12 月 4 日在 Windows Server 2022 上运行原生应用，重拍中英文各 13 张。[Windows 采集记录与逐图哈希](https://github.com/agentx-icu/ditmesh/actions/runs/47260148267)。 |
+| iPhone | 1320 × 2868 | iOS 18.4 的 iPhone 16 Pro Max 模拟器。与 macOS 相同的九个 UI Atlas 场景，以及备份向导、收听页，均已重拍中英文两版。创建身份与会话列表保留 12 月 4 日最初的截图。 |
+| iPad | 2064 × 2752 | iPadOS 18.4 的 13 英寸 iPad Pro (M4) 模拟器。中文个人页在演示后端说明本地化后重拍，其余 25 张来自 12 月 4 日最初的采集。 |
+| Android | 823 × 1829 | 12 月 4 日在 Android 16（API 36）arm64 模拟器中从 `5cd7a3f` 重拍中英文各 13 张。 |
+| 紧凑手机布局 | 430 × 932 | [单聊](compact/zh/conversation.png)在修复后重新渲染了中英文两版，电键上方可见两条完整报文。[群聊](compact/zh/group_conversation.png)来自 12 月 4 日最初的 Flutter 渲染。 |
+| 加密备份布局 | 1120 × 800 | 使用实际 Flutter 页面在修复后重新渲染中英文两版，保留示例备份数量和空口令字段。 |
 
-[截图采集流程](../../tool/screenshots/README.zh-CN.md)
+[采集流程](../../tool/screenshots/README.zh-CN.md)

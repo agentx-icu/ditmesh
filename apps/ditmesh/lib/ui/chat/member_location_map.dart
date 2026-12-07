@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -86,7 +87,7 @@ class _MemberLocationMapState extends State<MemberLocationMap> {
         if (size.isEmpty) return const SizedBox.shrink();
         final camera = _camera ?? _MapCamera.fit(points, size);
         final markers = _placedMarkers(points, camera, size);
-        final labels = _placeMarkerLabels(
+        final placement = _placeMarkerLabels(
           context,
           markers,
           size,
@@ -145,10 +146,11 @@ class _MemberLocationMapState extends State<MemberLocationMap> {
                             snapshot.data,
                             colors,
                             locale,
+                            placement.occupied,
                           ),
                         ),
                       ),
-                      for (final label in labels) label.build(colors),
+                      for (final label in placement.labels) label.build(colors),
                       for (final marker in markers)
                         Positioned.fromRect(
                           rect: marker.bounds,

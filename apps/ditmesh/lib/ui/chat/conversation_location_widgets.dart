@@ -36,9 +36,21 @@ class GroupMemberLocationMapPanel extends StatelessWidget {
     final height = (MediaQuery.sizeOf(context).height * 0.43)
         .clamp(200.0, 360.0)
         .toDouble();
+    final legendStyle = Theme.of(context).textTheme.bodySmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (points.any((point) => !point.live))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                Text(context.s.chatMemberMapSnapshotLegend, style: legendStyle),
+                Text(context.s.chatMemberMapChoosePin, style: legendStyle),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: ClipRRect(

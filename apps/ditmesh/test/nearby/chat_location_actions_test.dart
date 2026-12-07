@@ -312,11 +312,21 @@ void main() {
       expect(point.longitude, 2);
       expect(point.live, isFalse);
       expect(find.byType(LocationMessageBubble), findsNothing);
+      expect(
+        find.textContaining('Tap a pin to see when the position was shared.'),
+        findsOneWidget,
+      );
       map.onSelected!(point);
       await tester.pumpAndSettle();
       expect(find.byType(LocationMessageBubble), findsOneWidget);
       await tester.tap(find.byKey(const Key('chat-member-location-list-view')));
       await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Live sharing is unavailable in this chat. You can still send a single position.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Group member'), findsOneWidget);
       expect(find.text('1.00000, 2.00000'), findsOneWidget);
       expect(find.text('3.00000, 4.00000'), findsNothing);

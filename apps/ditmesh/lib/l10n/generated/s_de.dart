@@ -536,6 +536,9 @@ class SDe extends S {
   String get accountAboutBackend => 'Backend';
 
   @override
+  String get screenshotDemoBackend => 'Demositzung mit simuliertem Netzwerkstatus';
+
+  @override
   String get accountDeleteIdentity => 'Identität löschen';
 
   @override
@@ -1701,6 +1704,9 @@ class SDe extends S {
   String get referenceNoResults => 'Keine passenden Suchergebnisse.';
 
   @override
+  String get referenceCategories => 'Alle Kategorien';
+
+  @override
   String get referenceSectionAlphabet => 'Alphabet';
 
   @override
@@ -1719,7 +1725,7 @@ class SDe extends S {
   String get referenceSectionKoch => 'Koch-Reihenfolge';
 
   @override
-  String get referenceAlphabetHint => 'Tippe auf eine Karte, um sie zu hören. Halte sie gedrückt, um eine Merkhilfe anzuzeigen.';
+  String get referenceAlphabetHint => 'Wähle eine Karte, um das Zeichen zu hören und die zugehörige Merkhilfe zu sehen, falls vorhanden.';
 
   @override
   String get referenceKochHint => 'Die Reihenfolge, in der die Koch-Methode Zeichen einführt (LCWO-Abfolge). Beginne mit K und M; füge bei 90 % richtig aufgenommenen Zeichen ein weiteres hinzu.';
@@ -1849,6 +1855,9 @@ class SDe extends S {
 
   @override
   String get listenIdleHint => 'Tippe auf „Starten“, um einen Morseton mitzuhören.';
+
+  @override
+  String get listenNotListening => 'Empfang inaktiv';
 
   @override
   String get listenPending => 'Empfang läuft';
@@ -2809,7 +2818,7 @@ class SDe extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'Dein Identitätspasswort bleibt am Profil: Das neue Gerät fragt danach und nach der Sicherungs-Passphrase.';
+  String get backupXIdentityPasswordNote => 'Bewahre auch dein ursprüngliches Identitätspasswort auf. Um diese Identität wiederherzustellen, brauchst du dieses Passwort und die Sicherungs-Passphrase.';
 
   @override
   String backupXTotal(String size) {
@@ -3365,7 +3374,10 @@ class SDe extends S {
   String get bootstrapLanDescription => 'Auf diesem Desktop einen lokalen UDP/DHT-Knoten für andere LAN-Geräte betreiben.';
 
   @override
-  String get bootstrapCurrentNode => 'Aktueller Knoten';
+  String get bootstrapCurrentNode => 'Konfigurierter Bootstrap-Knoten';
+
+  @override
+  String get bootstrapNotTested => 'Noch nicht getestet';
 
   @override
   String get bootstrapHost => 'Host oder IP-Adresse';
@@ -3779,7 +3791,7 @@ class SDe extends S {
   String get nearbyPrivacyBody => 'DitMesh teilt deinen Anzeigenamen und ungefähren Standort (auf etwa 100 m genau) in öffentlichen Tox-Gruppen für deine Region. Wer einer dieser Gruppen beitritt, kann diese Daten unabhängig vom tatsächlichen Standort empfangen. Deine Tox-ID wird nur geteilt, wenn du ausdrücklich eine Anfrage in der Umgebungssuche sendest oder beantwortest. Die Umgebungssuche funktioniert nur im Vordergrund. Wenn du die Seite „Personen in der Nähe“ verlässt, kann die Freigabe bei geöffneter App noch bis zu 5 Minuten weiterlaufen. Deaktiviere die Sichtbarkeit, um die Freigabe zu beenden.';
 
   @override
-  String get nearbyPrivacyAccept => 'Aktivieren';
+  String get nearbyPrivacyAccept => 'Sichtbarkeit in der Nähe aktivieren';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3859,7 +3871,7 @@ class SDe extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return 'Geteilt $time · einmaliger Standort, keine Live-Aktualisierung';
+    return 'Geteilt: $time';
   }
 
   @override
@@ -4303,4 +4315,24 @@ class SDe extends S {
 
   @override
   String get chatMemberMapZoomOut => 'Verkleinern';
+
+  @override
+  String get nearbyNotSharing => 'Ungefährer Standort wird nicht geteilt';
+
+  @override
+  String get nearbySharingNow => 'Ungefährer Standort wird gerade geteilt';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return 'Ungefährer Standort wird bis spätestens $time geteilt';
+  }
+
+  @override
+  String get chatLocationSnapshotType => 'Einmaliger Standort ohne Live-Aktualisierung';
+
+  @override
+  String get chatMemberMapSnapshotLegend => 'Einmalige Markierungen zeigen den zuletzt geteilten Standort.';
+
+  @override
+  String get chatMemberMapChoosePin => 'Tippe auf eine Markierung, um die Freigabezeit zu sehen.';
 }

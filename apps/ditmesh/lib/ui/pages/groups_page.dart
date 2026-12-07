@@ -151,23 +151,18 @@ class _GroupsPageState extends State<GroupsPage> {
               );
             },
           ),
-          if (!twoPane || _selected != null)
+          if (twoPane && _selected != null)
             IconButton(
               tooltip: s.chatJoinGroup,
               icon: const Icon(Icons.login),
-              onPressed: () {
-                if (twoPane) {
-                  unawaited(_join(context, service));
-                } else {
-                  setState(() => _joinInline = !_joinInline);
-                }
-              },
+              onPressed: () => unawaited(_join(context, service)),
             ),
-          IconButton(
-            tooltip: s.chatCreateGroup,
-            icon: const Icon(Icons.group_add_outlined),
-            onPressed: () => unawaited(_create(context, service)),
-          ),
+          if (twoPane)
+            IconButton(
+              tooltip: s.chatCreateGroup,
+              icon: const Icon(Icons.group_add_outlined),
+              onPressed: () => unawaited(_create(context, service)),
+            ),
         ],
       ),
       body: StreamBuilder<List<Group>>(
@@ -192,8 +187,35 @@ class _GroupsPageState extends State<GroupsPage> {
               });
             }
           }
-          return Column(
-            children: [
+          return GroupList(
+            service: service,
+            selectedId: _selected?.peerId,
+            onOpen: (g) => _open(context, g),
+            header: [
+              if (!twoPane)
+                Wrap(
+                  spacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    Tooltip(
+                      message: s.chatJoinGroup,
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _joinInline = !_joinInline),
+                        icon: const Icon(Icons.login),
+                        label: Text(s.chatJoinGroup),
+                      ),
+                    ),
+                    Tooltip(
+                      message: s.chatCreateGroup,
+                      child: TextButton.icon(
+                        onPressed: () => unawaited(_create(context, service)),
+                        icon: const Icon(Icons.group_add_outlined),
+                        label: Text(s.chatCreateGroup),
+                      ),
+                    ),
+                  ],
+                ),
               if (groups.isEmpty && service.groupInvites.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
@@ -205,30 +227,23 @@ class _GroupsPageState extends State<GroupsPage> {
                     ),
                   ),
                 ),
-              Expanded(
-                child: GroupList(
-                  service: service,
-                  selectedId: _selected?.peerId,
-                  onOpen: (g) => _open(context, g),
-                  footer: !twoPane && _joinInline
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                          child: AccountPanel(
-                            children: [
-                              JoinGroupForm(
-                                service: service,
-                                onJoined: () {
-                                  setState(() => _joinInline = false);
-                                  showSnack(context, s.chatJoinRequested);
-                                },
-                              ),
-                            ],
-                          ),
-                        )
-                      : null,
-                ),
-              ),
             ],
+            footer: !twoPane && _joinInline
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    child: AccountPanel(
+                      children: [
+                        JoinGroupForm(
+                          service: service,
+                          onJoined: () {
+                            setState(() => _joinInline = false);
+                            showSnack(context, s.chatJoinRequested);
+                          },
+                        ),
+                      ],
+                    ),
+                  )
+                : null,
           );
         },
       ),
