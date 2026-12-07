@@ -109,12 +109,13 @@ void main() {
     await tapText(tester, s.locationUseCurrent);
     expect(find.text('39.904200, 116.407400'), findsOneWidget);
     expect(location.positionRequests, greaterThan(beforeManualRead));
+    expect(transport.joined, containsAll(advertised));
+    final leavesBeforeDisable = transport.leaveAllCalls;
     await _tapKey(tester, _locationSwitch);
     expect(_switch(tester, _visibilitySwitch).value, isFalse);
     expect(_switch(tester, _visibilitySwitch).onChanged, isNull);
     expect(find.text('39.904200, 116.407400'), findsNothing);
-    expect(transport.leaveAllCalls, greaterThan(0));
-    expect(transport.left, containsAll(advertised));
+    expect(transport.leaveAllCalls, greaterThan(leavesBeforeDisable));
     expect(transport.joined, isEmpty);
     await _back(tester);
     expect(find.text(s.nearbyOff), findsOneWidget);
@@ -231,7 +232,6 @@ _LocationFixture _installLocationFixture() {
 class _NearbyFixture implements NearbyTransport {
   final _events = StreamController<RendezvousEvent>.broadcast();
   final joined = <String>{};
-  final left = <String>{};
   final published = <String>[];
   var joinRequests = 0;
   var leaveAllCalls = 0;
@@ -253,10 +253,7 @@ class _NearbyFixture implements NearbyTransport {
   }
 
   @override
-  bool leave(String chatIdHex) {
-    left.add(chatIdHex);
-    return joined.remove(chatIdHex);
-  }
+  bool leave(String chatIdHex) => joined.remove(chatIdHex);
 
   @override
   int leaveAll() {
