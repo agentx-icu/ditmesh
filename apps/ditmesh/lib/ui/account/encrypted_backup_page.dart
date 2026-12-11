@@ -48,7 +48,6 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
     BackupCategory.conversationMeta,
     BackupCategory.preferences,
   };
-  String? _passphraseError;
   String? _outcome;
   bool _busy = false;
 
@@ -70,21 +69,16 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
     super.dispose();
   }
 
+  bool get _validPassphrase =>
+      _passphrase.text.length >= EncryptedBackupPage.minPassphrase;
+  bool get _canExport =>
+      !_busy && _validPassphrase && _passphrase.text == _confirm.text;
+
   Future<void> _export(BuildContext anchor, BackupInventory inventory) async {
-    if (_busy) return;
+    if (!_canExport) return;
     final s = context.s;
     final platform = Theme.of(context).platform;
     final pass = _passphrase.text;
-    final error = pass.length < EncryptedBackupPage.minPassphrase
-        ? s.backupXPassphraseTooShort
-        : pass != _confirm.text
-        ? s.backupXPassphraseMismatch
-        : null;
-    setState(() {
-      _passphraseError = error;
-      _outcome = null;
-    });
-    if (error != null) return;
     final origin = shareOriginOf(anchor);
     final identityService = context.read<IdentityService>();
     final service = identityService as EncryptedBackupService;
@@ -94,7 +88,10 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
     final route = ModalRoute.of(context);
     final identity = identityService.current;
     if (identity == null) return;
-    setState(() => _busy = true);
+    setState(() {
+      _outcome = null;
+      _busy = true;
+    });
     BackupExportResult result;
     String message;
     try {
@@ -205,7 +202,10 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
               controller: _passphrase,
               label: s.backupXPassphrase,
               showStrength: true,
-              errorText: _passphraseError,
+              errorText: _passphrase.text.isNotEmpty && !_validPassphrase
+                  ? s.backupXPassphraseTooShort
+                  : null,
+              onChanged: (_) => setState(() {}),
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: 8),
@@ -213,6 +213,11 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
               key: const ValueKey('backup-x-confirm'),
               controller: _confirm,
               label: s.backupXPassphraseConfirm,
+              errorText:
+                  _confirm.text.isNotEmpty && _confirm.text != _passphrase.text
+                  ? s.backupXPassphraseMismatch
+                  : null,
+              onChanged: (_) => setState(() {}),
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 4),
@@ -228,7 +233,7 @@ class _EncryptedBackupPageState extends State<EncryptedBackupPage> {
             Builder(
               builder: (button) => FilledButton.icon(
                 key: EncryptedBackupPage.exportKey,
-                onPressed: _busy ? null : () => _export(button, inv),
+                onPressed: _canExport ? () => _export(button, inv) : null,
                 icon: _busy
                     ? const SizedBox.square(
                         dimension: 18,

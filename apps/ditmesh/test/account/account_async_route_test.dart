@@ -333,7 +333,9 @@ void main() {
       await tester.ensureVisible(field);
       await tester.enterText(field, 'a longer passphrase');
     }
+    await tester.pump();
     final button = find.byKey(EncryptedBackupPage.exportKey);
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pump();

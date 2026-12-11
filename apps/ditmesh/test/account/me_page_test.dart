@@ -123,6 +123,8 @@ void main() {
       of: find.byKey(ValueKey(key)),
       matching: find.byType(TextField),
     );
+    final export = find.byKey(const ValueKey('backup-x-export'));
+    expect(tester.widget<FilledButton>(export).onPressed, isNull);
     await tester.enterText(field('backup-x-passphrase'), 'short');
     await tapVisible(tester, find.byKey(const ValueKey('backup-x-export')));
     expect(find.text(en.backupXPassphraseTooShort), findsOneWidget);

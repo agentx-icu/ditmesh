@@ -8,6 +8,7 @@ import 'package:ditmesh/i18n/key_value_store.dart';
 import 'package:ditmesh/i18n/locale_controller.dart';
 import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/main.dart';
+import 'package:ditmesh/nearby/location_source.dart';
 import 'package:ditmesh/nearby/nearby_service.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/location_message_bubble.dart';
@@ -19,9 +20,11 @@ import 'package:ditmesh_chat_api/ditmesh_chat_api.dart';
 import 'package:ditmesh_chat_api/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geoclue/geoclue.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'support/fake_geoclue.dart';
 import 'support/scene_walk.dart';
 import 'support/seed_data.dart';
 import 'support/shot_harness.dart';
@@ -40,7 +43,7 @@ void main() {
     final location = _installLocationFixture();
     final transport = _NearbyFixture();
     addTearDown(transport.close);
-    await _openApp(tester, nearbyTransport: transport);
+    await _openApp(tester, location, nearbyTransport: transport);
     final s = S.of(tester.element(find.byType(AppShell)));
 
     await selectTab(tester, ShellTab.me);
@@ -109,12 +112,13 @@ void main() {
     await tapText(tester, s.locationUseCurrent);
     expect(find.text('39.904200, 116.407400'), findsOneWidget);
     expect(location.positionRequests, greaterThan(beforeManualRead));
+    expect(transport.joined, containsAll(advertised));
+    final leavesBeforeDisable = transport.leaveAllCalls;
     await _tapKey(tester, _locationSwitch);
     expect(_switch(tester, _visibilitySwitch).value, isFalse);
     expect(_switch(tester, _visibilitySwitch).onChanged, isNull);
     expect(find.text('39.904200, 116.407400'), findsNothing);
-    expect(transport.leaveAllCalls, greaterThan(0));
-    expect(transport.left, containsAll(advertised));
+    expect(transport.leaveAllCalls, greaterThan(leavesBeforeDisable));
     expect(transport.joined, isEmpty);
     await _back(tester);
     expect(find.text(s.nearbyOff), findsOneWidget);
@@ -124,7 +128,7 @@ void main() {
     tester,
   ) async {
     final location = _installLocationFixture()..grantRequests = true;
-    final seed = await _openApp(tester);
+    final seed = await _openApp(tester, location);
     final s = S.of(tester.element(find.byType(AppShell)));
     await tapHittable(
       tester,
@@ -171,7 +175,8 @@ void main() {
 }
 
 Future<SeededBackend> _openApp(
-  WidgetTester tester, {
+  WidgetTester tester,
+  _LocationFixture location, {
   NearbyTransport? nearbyTransport,
 }) async {
   final scratch = await Directory.systemTemp.createTemp('ditmesh_location_ui_');
@@ -183,6 +188,9 @@ Future<SeededBackend> _openApp(
   );
   await tester.pumpWidget(
     DitmeshApp(
+      locationSource: GeolocatorLocationSource(
+        linuxManager: location.linuxManager,
+      ),
       backend: FakeBackendFactory(
         identityService: seed.identity,
         chatService: (_) => seed.chat,
@@ -231,7 +239,6 @@ _LocationFixture _installLocationFixture() {
 class _NearbyFixture implements NearbyTransport {
   final _events = StreamController<RendezvousEvent>.broadcast();
   final joined = <String>{};
-  final left = <String>{};
   final published = <String>[];
   var joinRequests = 0;
   var leaveAllCalls = 0;
@@ -253,10 +260,7 @@ class _NearbyFixture implements NearbyTransport {
   }
 
   @override
-  bool leave(String chatIdHex) {
-    left.add(chatIdHex);
-    return joined.remove(chatIdHex);
-  }
+  bool leave(String chatIdHex) => joined.remove(chatIdHex);
 
   @override
   int leaveAll() {
@@ -300,6 +304,19 @@ class _LocationFixture extends GeolocatorPlatform {
   int permissionRequests = 0;
   int positionRequests = 0;
   LocationPermission _permission = LocationPermission.denied;
+
+  GeoClueManager linuxManager() {
+    positionRequests++;
+    final manager = FakeGeoClueManager();
+    manager.client.location = GeoClueLocation(
+      accuracy: 5,
+      latitude: _latitude,
+      longitude: _longitude,
+      timestamp: DateTime.now(),
+    );
+    addTearDown(manager.client.dispose);
+    return manager;
+  }
 
   @override
   Future<bool> isLocationServiceEnabled() async => true;

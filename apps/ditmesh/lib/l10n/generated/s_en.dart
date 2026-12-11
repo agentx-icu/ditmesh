@@ -536,6 +536,9 @@ class SEn extends S {
   String get accountAboutBackend => 'Backend';
 
   @override
+  String get screenshotDemoBackend => 'Demo session with simulated network status';
+
+  @override
   String get accountDeleteIdentity => 'Delete identity';
 
   @override
@@ -802,7 +805,7 @@ class SEn extends S {
   String get chatCreate => 'Create';
 
   @override
-  String get chatChatIdLabel => 'Chat id (64 hex characters)';
+  String get chatChatIdLabel => 'Group chat ID (64 hex characters)';
 
   @override
   String get chatChatIdInvalid => 'Chat id must be exactly 64 hex characters';
@@ -1701,7 +1704,10 @@ class SEn extends S {
   String get referenceNoResults => 'Nothing matches your search.';
 
   @override
-  String get referenceSectionAlphabet => 'Alphabet';
+  String get referenceCategories => 'All categories';
+
+  @override
+  String get referenceSectionAlphabet => 'Letters and numbers';
 
   @override
   String get referenceSectionPunctuation => 'Punctuation';
@@ -1719,7 +1725,7 @@ class SEn extends S {
   String get referenceSectionKoch => 'Koch order';
 
   @override
-  String get referenceAlphabetHint => 'Tap a card to hear it. Long-press for a mnemonic.';
+  String get referenceAlphabetHint => 'Select a card to hear it and see available mnemonics.';
 
   @override
   String get referenceKochHint => 'The order the Koch method introduces characters (LCWO sequence). Start with K and M; add one when you copy at 90 %.';
@@ -1849,6 +1855,9 @@ class SEn extends S {
 
   @override
   String get listenIdleHint => 'Tap Start to listen for a Morse tone.';
+
+  @override
+  String get listenNotListening => 'Not listening';
 
   @override
   String get listenPending => 'Receiving';
@@ -2815,7 +2824,7 @@ class SEn extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'Your identity password stays on the profile: the new device asks for it as well as for the backup passphrase.';
+  String get backupXIdentityPasswordNote => 'Keep your original identity password, too. You need both that password and the backup passphrase to restore this identity.';
 
   @override
   String backupXTotal(String size) {
@@ -3371,7 +3380,10 @@ class SEn extends S {
   String get bootstrapLanDescription => 'Run a local UDP/DHT node on this desktop for other LAN devices.';
 
   @override
-  String get bootstrapCurrentNode => 'Current node';
+  String get bootstrapCurrentNode => 'Configured bootstrap node';
+
+  @override
+  String get bootstrapNotTested => 'Not tested yet';
 
   @override
   String get bootstrapHost => 'Host or IP address';
@@ -3785,7 +3797,7 @@ class SEn extends S {
   String get nearbyPrivacyBody => 'DitMesh shares your display name and approximate location (about 100 m) in public Tox groups for your area. Anyone who joins one of those groups can receive this information, regardless of their actual location. Your Tox ID is shared only when you explicitly send or answer a nearby request. Nearby works only while the app is in the foreground. After you leave the Nearby screen, sharing may continue for up to 5 minutes while the app stays in the foreground. Turn off “Visible to people nearby” to stop sharing.';
 
   @override
-  String get nearbyPrivacyAccept => 'Turn on';
+  String get nearbyPrivacyAccept => 'Turn on nearby visibility';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3865,7 +3877,7 @@ class SEn extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return 'Shared $time · single position, not live';
+    return 'Shared $time';
   }
 
   @override
@@ -4309,4 +4321,24 @@ class SEn extends S {
 
   @override
   String get chatMemberMapZoomOut => 'Zoom out';
+
+  @override
+  String get nearbyNotSharing => 'Approximate location is not being shared';
+
+  @override
+  String get nearbySharingNow => 'Sharing approximate location now';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return 'Sharing approximate location until $time at the latest';
+  }
+
+  @override
+  String get chatLocationSnapshotType => 'Single position, not live';
+
+  @override
+  String get chatMemberMapSnapshotLegend => 'Pins show the last shared position unless it is live.';
+
+  @override
+  String get chatMemberMapChoosePin => 'Tap a pin to see when the position was shared.';
 }

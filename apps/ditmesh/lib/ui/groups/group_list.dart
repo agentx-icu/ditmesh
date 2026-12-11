@@ -18,12 +18,14 @@ class GroupList extends StatelessWidget {
     required this.service,
     required this.onOpen,
     this.selectedId,
+    this.header = const [],
     this.footer,
   });
 
   final ChatService service;
   final ValueChanged<Group> onOpen;
   final String? selectedId;
+  final List<Widget> header;
   final Widget? footer;
 
   Future<void> _leave(BuildContext context, Group g) async {
@@ -68,6 +70,7 @@ class GroupList extends StatelessWidget {
         )..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
         return ListView(
           children: [
+            ...header,
             GroupInvitesInbox(service: service),
             if (groups.isEmpty)
               Padding(

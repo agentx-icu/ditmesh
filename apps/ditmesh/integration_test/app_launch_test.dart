@@ -15,6 +15,7 @@ import 'package:ditmesh/l10n/generated/s.dart';
 import 'package:ditmesh/ui/chat/conversation_screen.dart';
 import 'package:ditmesh/ui/chat/message_bubble.dart';
 import 'package:ditmesh/ui/contacts/add_friend_sheet.dart';
+import 'package:ditmesh/ui/groups/create_group_sheet.dart';
 import 'package:ditmesh/ui/reference/morse_pattern_text.dart';
 import 'package:ditmesh/ui/reference/text_to_morse_view.dart';
 import 'package:ditmesh/ui/reference/translator_screen.dart';
@@ -186,10 +187,11 @@ void main() {
     expect(await probe.execute('open', [otherPeer]), 'already open');
     await popIfCan(tester);
 
-    // Groups tab renders.
+    // Both the compact labeled button and the desktop toolbar open creation.
     await selectTab(tester, ShellTab.groups);
-    expect(find.text(s().chatCreateGroup), findsNothing);
-    expect(find.byTooltip(s().chatCreateGroup), findsOneWidget);
+    await tapTooltip(tester, s().chatCreateGroup);
+    expect(find.byType(CreateGroupForm), findsOneWidget);
+    await popIfCan(tester);
 
     // Reference: translator encodes SOS.
     await selectTab(tester, ShellTab.reference);
@@ -198,7 +200,7 @@ void main() {
     await tester.enterText(find.byKey(TextToMorseView.inputKey), 'SOS');
     await settle(tester);
     expect(
-      find.text(displayMorsePattern('... --- ...'), findRichText: true),
+      find.bySemanticsLabel(displayMorsePattern('... --- ...')),
       findsOneWidget,
     );
     await popIfCan(tester);

@@ -393,6 +393,7 @@ Future<void> walkReference(
   expectScreen(TranslatorScreen);
   const plain = 'CQ CQ DE DITMESH K';
   await tester.enterText(find.byKey(TextToMorseView.inputKey), plain);
+  FocusManager.instance.primaryFocus?.unfocus();
   await settle(tester);
   final pattern = MorseEncoder.toPattern(plain);
   expect(

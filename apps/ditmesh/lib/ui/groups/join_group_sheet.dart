@@ -95,7 +95,9 @@ class _JoinGroupFormState extends State<JoinGroupForm> {
     final bool pinAction =
         !embedded && MediaQuery.viewInsetsOf(context).bottom > 0;
     final Widget joinAction = FilledButton.icon(
-      onPressed: _busy ? null : () => unawaited(_submit()),
+      onPressed: !_busy && isValidChatIdInput(_chatId.text)
+          ? () => unawaited(_submit())
+          : null,
       icon: const Icon(Icons.login),
       label: Text(s.chatJoin),
     );
@@ -125,7 +127,7 @@ class _JoinGroupFormState extends State<JoinGroupForm> {
             ),
             validator: (v) => validateChatIdInput(s, v),
             onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
+              setState(() => _error = null);
             },
           ),
           const SizedBox(height: 12),

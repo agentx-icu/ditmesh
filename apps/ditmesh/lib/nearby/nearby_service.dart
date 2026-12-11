@@ -72,6 +72,13 @@ class NearbyService extends ChangeNotifier {
   NearbyStatus get status => _status;
   bool _running = false;
   bool get running => _running;
+  bool get sharingApproximateLocation {
+    if (!_running || !_hasCurrentFix) return false;
+    final now = _clock().millisecondsSinceEpoch ~/ 1000;
+    return _joinedChatIds.any(
+      (id) => _inWantedCell(id) && (_publishedUntil[id] ?? 0) > now,
+    );
+  }
 
   /// Session generation: bumped by every [start] and [stop]. Every async
   /// step re-checks `_live(gen)` afterwards, so work that was in flight when
@@ -316,6 +323,7 @@ class NearbyService extends ChangeNotifier {
   }
 
   DateTime? _lastPresenceAt;
+  final _publishedUntil = <String, int>{};
   bool _dueForPresence() {
     final last = _lastPresenceAt;
     return last == null ||
@@ -367,11 +375,16 @@ class NearbyService extends ChangeNotifier {
       return const {};
     }
     final sent = <String>{};
+    final wasSharing = sharingApproximateLocation;
     for (final chatId in chats) {
       if (!_joinedChatIds.contains(chatId) || !_inWantedCell(chatId)) continue;
-      if (_transport.send(chatId, bytes) == 1) sent.add(chatId);
+      if (_transport.send(chatId, bytes) == 1) {
+        _publishedUntil[chatId] = exp;
+        sent.add(chatId);
+      }
     }
     if (sent.isNotEmpty) _lastPresenceAt = now;
+    if (wasSharing != sharingApproximateLocation) _notify();
     return sent;
   }
 

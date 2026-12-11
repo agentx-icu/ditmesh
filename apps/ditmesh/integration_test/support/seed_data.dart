@@ -157,6 +157,7 @@ Future<SeededBackend> buildSeed(
   DateTime? now,
   NearbyTransport? nearbyTransport,
   bool withPendingMessages = false,
+  bool shortConversation = false,
 }) async {
   final anchor = seedAnchor(now ?? DateTime.now());
   final identity = FakeIdentityService.withProfile(
@@ -197,7 +198,10 @@ Future<SeededBackend> buildSeed(
   }
 
   final qsoId = FakeChatService.c2cConversationId(seedKey(1));
-  for (final line in copy.qso) {
+  final conversation = shortConversation
+      ? [copy.qso.first, copy.qso.last]
+      : copy.qso;
+  for (final line in conversation) {
     final from = line.from;
     if (from == null) {
       tick(2);
@@ -216,6 +220,14 @@ Future<SeededBackend> buildSeed(
   );
 
   final group = await chat.createGroup(copy.groupName);
+  chat.addFakeGroupMember(
+    group.id,
+    GroupMember(
+      publicKey: identity.current!.publicKey,
+      displayName: copy.heroName,
+      isSelf: true,
+    ),
+  );
   for (var i = 0; i < copy.friends.length; i++) {
     chat.addFakeGroupMember(
       group.id,

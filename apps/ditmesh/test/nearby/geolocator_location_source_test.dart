@@ -7,6 +7,8 @@ import 'package:geoclue/geoclue.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import '../../integration_test/support/fake_geoclue.dart';
+
 class _Platform extends GeolocatorPlatform with MockPlatformInterfaceMixin {
   Future<bool>? enabled;
   Future<LocationPermission>? permission;
@@ -42,67 +44,6 @@ class _Platform extends GeolocatorPlatform with MockPlatformInterfaceMixin {
     }
     return position ?? Completer<Position>().future;
   }
-}
-
-class _GeoClueManager implements GeoClueManager {
-  final cleanup = <String>[];
-  late final client = _GeoClueClient(cleanup);
-  Future<void>? connection;
-  int clientRequests = 0;
-  bool closed = false;
-
-  @override
-  Future<void> connect() async => await connection;
-
-  @override
-  Future<GeoClueClient> getClient() async {
-    clientRequests++;
-    return client;
-  }
-
-  @override
-  Future<void> close() async {
-    cleanup.add('close');
-    closed = true;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _GeoClueClient implements GeoClueClient {
-  _GeoClueClient(this.cleanup);
-
-  final List<String> cleanup;
-  final updates = StreamController<GeoClueLocation>.broadcast();
-  bool? listenedAtStop;
-  @override
-  GeoClueLocation? location;
-  @override
-  String desktopId = '';
-
-  @override
-  Stream<GeoClueLocation> get locationUpdated => updates.stream;
-
-  @override
-  Future<void> setDesktopId(String id) async => desktopId = id;
-
-  @override
-  Future<void> setRequestedAccuracyLevel(GeoClueAccuracyLevel level) async {}
-
-  @override
-  Future<void> start() async {}
-
-  @override
-  Future<void> stop() async {
-    listenedAtStop = updates.hasListener;
-    cleanup.add('stop');
-  }
-
-  Future<void> dispose() async => await updates.close();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Position examplePosition() => Position(
@@ -230,7 +171,7 @@ void main() {
   test('Linux gets the initial fix before subscribing to updates', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final manager = _GeoClueManager();
+    final manager = FakeGeoClueManager();
     addTearDown(manager.client.dispose);
     final at = DateTime.now().subtract(const Duration(seconds: 3));
     manager.client.location = GeoClueLocation(
@@ -252,7 +193,7 @@ void main() {
   test('Linux timeout cancels the listener and disconnects GeoClue', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final manager = _GeoClueManager();
+    final manager = FakeGeoClueManager();
     addTearDown(manager.client.dispose);
     final source = GeolocatorLocationSource(linuxManager: () => manager);
     final locating = source.currentFix(
@@ -271,7 +212,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final connection = Completer<void>();
-    final manager = _GeoClueManager()..connection = connection.future;
+    final manager = FakeGeoClueManager()..connection = connection.future;
     addTearDown(manager.client.dispose);
     final source = GeolocatorLocationSource(linuxManager: () => manager);
     expect(

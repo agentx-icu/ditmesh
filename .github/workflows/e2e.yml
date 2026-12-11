@@ -56,8 +56,9 @@ jobs:
       - name: Bootstrap vendored dependencies
         run: dart run tool/bootstrap_deps.dart
 
-      - name: Install dependencies
-        run: dart pub get --enforce-lockfile
+      - name: Resolve workspace and generate Flutter plugin registrants
+        working-directory: apps/ditmesh
+        run: flutter pub get --enforce-lockfile
 
       - name: Drop flutter_soloud's cached CMake build
         run: bash tool/ci/clean_apple_plugin_cache.sh macos
@@ -115,8 +116,9 @@ jobs:
       - name: Bootstrap vendored dependencies
         run: dart run tool/bootstrap_deps.dart
 
-      - name: Install dependencies
-        run: dart pub get --enforce-lockfile
+      - name: Resolve workspace and generate Flutter plugin registrants
+        working-directory: apps/ditmesh
+        run: flutter pub get --enforce-lockfile
 
       # No libtim2tox_ffi: CMake only warns and the fake backend needs none.
       # The X screen is larger than the 1280x800 capture window so the
@@ -212,8 +214,9 @@ jobs:
       - name: Bootstrap vendored dependencies
         run: dart run tool/bootstrap_deps.dart
 
-      - name: Install dependencies
-        run: dart pub get --enforce-lockfile
+      - name: Resolve workspace and generate Flutter plugin registrants
+        working-directory: apps/ditmesh
+        run: flutter pub get --enforce-lockfile
 
       # No tim2tox_ffi.dll: CMake only warns and the fake backend needs none.
       # One app launch per file (see the macOS job).
@@ -280,8 +283,9 @@ jobs:
       - name: Bootstrap vendored dependencies
         run: dart run tool/bootstrap_deps.dart
 
-      - name: Install dependencies
-        run: dart pub get --enforce-lockfile
+      - name: Resolve workspace and generate Flutter plugin registrants
+        working-directory: apps/ditmesh
+        run: flutter pub get --enforce-lockfile
 
       - name: Real-UI tests on the emulator (fake backend)
         uses: reactivecircus/android-emulator-runner@v2
@@ -319,8 +323,9 @@ jobs:
       - name: Bootstrap vendored dependencies
         run: dart run tool/bootstrap_deps.dart
 
-      - name: Install dependencies
-        run: dart pub get --enforce-lockfile
+      - name: Resolve workspace and generate Flutter plugin registrants
+        working-directory: apps/ditmesh
+        run: flutter pub get --enforce-lockfile
 
       - name: Drop flutter_soloud's cached CMake build
         run: bash tool/ci/clean_apple_plugin_cache.sh ios

@@ -56,7 +56,9 @@ void main() {
     expect(find.text(s.connectionOffline), findsNWidgets(2));
   });
 
-  testWidgets('a status message replaces the online label', (tester) async {
+  testWidgets('presence remains readable alongside a status message', (
+    tester,
+  ) async {
     await pumpContacts(
       tester,
       seed: (h) => h.service.addFakeFriend(
@@ -69,7 +71,7 @@ void main() {
       ),
     );
     expect(find.text('QRV 7.030'), findsOneWidget);
-    expect(find.text(s.connectionOnline), findsNothing);
+    expect(find.text(s.connectionOnline), findsOneWidget);
   });
 
   testWidgets('tapping a friend opens the conversation', (tester) async {

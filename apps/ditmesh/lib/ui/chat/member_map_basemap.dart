@@ -69,12 +69,14 @@ class _MemberMapPainter extends CustomPainter {
     this.geography,
     this.colors,
     this.locale,
+    this.occupied,
   );
 
   final _MapCamera camera;
   final _MapGeography? geography;
   final ColorScheme colors;
   final Locale locale;
+  final List<Rect> occupied;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -148,6 +150,7 @@ class _MemberMapPainter extends CustomPainter {
   void _drawCities(Canvas canvas, Size size, _MapGeography data) {
     final bounds = (Offset.zero & size).deflate(5);
     final labels = <Rect>[];
+    final dotPaint = Paint()..color = colors.onSurfaceVariant;
     for (final city in data.cities) {
       final point = camera.project(city.latitude, city.longitude, size);
       if (!bounds.contains(point)) continue;
@@ -160,12 +163,26 @@ class _MemberMapPainter extends CustomPainter {
         maxLines: 1,
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: 110);
-      final place = (point + const Offset(4, -7)) & label.size;
-      if (bounds.contains(place.bottomRight) &&
-          !labels.any((existing) => existing.inflate(4).overlaps(place))) {
-        canvas.drawCircle(point, 1.7, Paint()..color = colors.onSurfaceVariant);
-        label.paint(canvas, place.topLeft);
-        labels.add(place);
+      final dot = Rect.fromCircle(center: point, radius: 2);
+      if (!occupied.any(dot.overlaps)) {
+        for (final offset in [
+          const Offset(4, -7),
+          Offset(-label.width - 4, -7),
+          Offset(-label.width / 2, -label.height - 4),
+          Offset(-label.width / 2, 4),
+        ]) {
+          final place = (point + offset) & label.size;
+          if (!bounds.contains(place.topLeft) ||
+              !bounds.contains(place.bottomRight) ||
+              occupied.any(place.overlaps) ||
+              labels.any((existing) => existing.inflate(4).overlaps(place))) {
+            continue;
+          }
+          canvas.drawCircle(point, 1.7, dotPaint);
+          label.paint(canvas, place.topLeft);
+          labels.add(place);
+          break;
+        }
       }
       label.dispose();
       if (labels.length >= 18) break;
@@ -179,5 +196,6 @@ class _MemberMapPainter extends CustomPainter {
       oldDelegate.camera.degreesPerPixel != camera.degreesPerPixel ||
       oldDelegate.geography != geography ||
       oldDelegate.colors != colors ||
-      oldDelegate.locale != locale;
+      oldDelegate.locale != locale ||
+      !listEquals(oldDelegate.occupied, occupied);
 }

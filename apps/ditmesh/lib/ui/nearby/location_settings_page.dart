@@ -38,6 +38,20 @@ class LocationSettingsPage extends StatelessWidget {
     await controller.setNearbyVisible(value, consent: value);
   }
 
+  String _sharingStatus(BuildContext context, NearbyController controller) {
+    final s = context.s;
+    if (controller.nearby?.sharingApproximateLocation != true) {
+      return s.nearbyNotSharing;
+    }
+    final endsAt = controller.nearbySharingEndsAt;
+    if (endsAt == null) return s.nearbySharingNow;
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(endsAt),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    return s.nearbySharingUntil(time);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
@@ -103,7 +117,20 @@ class LocationSettingsPage extends StatelessWidget {
                 key: const Key('settings_nearby_visible_switch'),
                 secondary: const Icon(Icons.people_outline),
                 title: Text(s.nearbyVisible),
-                subtitle: Text(s.nearbyVisibleDesc),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.nearbyVisibleDesc),
+                    if (controller.nearbyVisible)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          _sharingStatus(context, controller),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                      ),
+                  ],
+                ),
                 value: controller.nearbyVisible,
                 onChanged: controller.locationEnabled && !controller.busy
                     ? (value) => unawaited(_visible(context, controller, value))

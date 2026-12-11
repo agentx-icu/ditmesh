@@ -77,7 +77,11 @@ class NearbyController extends ChangeNotifier
   final Set<String> _removals = {};
   bool get hasIdentity => _key != null;
   int _pages = 0;
+  static const _idleGrace = Duration(minutes: 5);
   Timer? _idle;
+  DateTime? _nearbySharingEndsAt;
+  DateTime? get nearbySharingEndsAt =>
+      _idle?.isActive == true ? _nearbySharingEndsAt : null;
   NearbyTransport? _wire;
   NearbyService? _nearby;
   NearbyService? get nearby => _nearby;
@@ -156,6 +160,7 @@ class NearbyController extends ChangeNotifier
   void _retire() {
     _idle?.cancel();
     _idle = null;
+    _nearbySharingEndsAt = null;
     final old = _nearby;
     _nearby = null;
     _wire = null;
@@ -353,17 +358,22 @@ class NearbyController extends ChangeNotifier
     _pages++;
     _idle?.cancel();
     _idle = null;
+    _nearbySharingEndsAt = null;
     startIfEnabled().ignore();
+    scheduleMicrotask(_notify);
   }
 
   void pageClosed() {
     if (_pages > 0) _pages--;
     if (_disposed || _pages > 0 || !(_nearby?.running ?? false)) return;
     _idle?.cancel();
-    _idle = Timer(const Duration(minutes: 5), () {
+    _nearbySharingEndsAt = DateTime.now().add(_idleGrace);
+    _idle = Timer(_idleGrace, () {
       _idle = null;
+      _nearbySharingEndsAt = null;
       _nearby?.stop().ignore();
     });
+    scheduleMicrotask(_notify);
   }
 
   Future<bool> startIfEnabled() async {

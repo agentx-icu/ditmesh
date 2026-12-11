@@ -533,6 +533,9 @@ class SJa extends S {
   String get accountAboutBackend => 'バックエンド';
 
   @override
+  String get screenshotDemoBackend => 'デモセッション（ネットワーク状態はシミュレーション）';
+
+  @override
   String get accountDeleteIdentity => 'ID 情報を削除';
 
   @override
@@ -1698,6 +1701,9 @@ class SJa extends S {
   String get referenceNoResults => '検索に一致する項目がありません。';
 
   @override
+  String get referenceCategories => 'すべてのカテゴリー';
+
+  @override
   String get referenceSectionAlphabet => '文字表';
 
   @override
@@ -1716,7 +1722,7 @@ class SJa extends S {
   String get referenceSectionKoch => 'Koch 法の順番';
 
   @override
-  String get referenceAlphabetHint => 'カードをタップすると音を聞けます。長押しすると覚え方を表示します。';
+  String get referenceAlphabetHint => 'カードを選ぶと文字の符号音を再生し、覚え方がある場合は表示します。';
 
   @override
   String get referenceKochHint => 'Koch 法で文字を学ぶ順番です（LCWO の順番）。K と M から始め、受信の正答率が 90% に達したら 1 文字追加します。';
@@ -1846,6 +1852,9 @@ class SJa extends S {
 
   @override
   String get listenIdleHint => '「開始」をタップしてモールスの音を受信してください。';
+
+  @override
+  String get listenNotListening => '受信停止中';
 
   @override
   String get listenPending => '受信中';
@@ -2799,7 +2808,7 @@ class SJa extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'ID のパスワードはプロファイルに残ります。新しい端末ではバックアップのパスフレーズに加えて入力が必要です。';
+  String get backupXIdentityPasswordNote => '元の ID パスワードも大切に保管してください。この ID を復元するには、元のパスワードとバックアップのパスフレーズの両方が必要です。';
 
   @override
   String backupXTotal(String size) {
@@ -3347,7 +3356,10 @@ class SJa extends S {
   String get bootstrapLanDescription => 'このデスクトップで他の LAN 端末用の UDP/DHT ノードを実行します。';
 
   @override
-  String get bootstrapCurrentNode => '現在のノード';
+  String get bootstrapCurrentNode => '設定済みのブートストラップノード';
+
+  @override
+  String get bootstrapNotTested => '未テスト';
 
   @override
   String get bootstrapHost => 'ホスト名または IP アドレス';
@@ -3761,7 +3773,7 @@ class SJa extends S {
   String get nearbyPrivacyBody => 'DitMesh はあなたの表示名とおおよその位置（約 100 m 単位）を、そのエリアの公開 Tox グループで共有します。グループに参加した人は、実際の所在地にかかわらず、この情報を受け取れます。Tox ID は、自分で「近くの人」のリクエストを送信するか、応答したときだけ共有されます。この機能はアプリがフォアグラウンドにある間だけ動作します。 近くの人の画面を離れた後も、アプリが前面にある間は最長 5 分間共有が続くことがあります。共有を停止するには、近くの人への公開をオフにしてください。';
 
   @override
-  String get nearbyPrivacyAccept => 'オンにする';
+  String get nearbyPrivacyAccept => '近くの人への公開をオンにする';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3841,7 +3853,7 @@ class SJa extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return '共有日時：$time · この時点の位置（リアルタイム更新なし）';
+    return '$time に共有';
   }
 
   @override
@@ -4273,4 +4285,24 @@ class SJa extends S {
 
   @override
   String get chatMemberMapZoomOut => '縮小';
+
+  @override
+  String get nearbyNotSharing => '現在、概算位置は共有されていません';
+
+  @override
+  String get nearbySharingNow => '概算位置を共有中です';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return '概算位置を共有中です。最長で $time までです';
+  }
+
+  @override
+  String get chatLocationSnapshotType => '一度だけ共有した位置（リアルタイム更新なし）';
+
+  @override
+  String get chatMemberMapSnapshotLegend => '単発のピンは最後に共有された位置を表示します。';
+
+  @override
+  String get chatMemberMapChoosePin => 'ピンをタップすると共有時刻が表示されます。';
 }

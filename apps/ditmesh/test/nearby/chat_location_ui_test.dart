@@ -63,10 +63,26 @@ void main() {
       );
       expect(find.textContaining('__location__'), findsNothing);
       expect(find.textContaining('OM89'), findsOneWidget);
-      expect(find.textContaining('single position'), findsOneWidget);
+      expect(
+        find.text(lookupS(const Locale('en')).chatLocationSnapshotType),
+        findsOneWidget,
+      );
       expect(find.byIcon(Icons.play_arrow), findsNothing);
     },
   );
+
+  testWidgets('a snapshot separates its sharing time from its type', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      LocationMessageBubble(message: locationMessage()),
+      locale: const Locale('zh'),
+    );
+    expect(find.textContaining('12:30 分享'), findsOneWidget);
+    expect(find.text('单次位置，不会实时更新'), findsOneWidget);
+    expect(find.textContaining('· 单次位置'), findsNothing);
+  });
 
   testWidgets(
     'only explicit map action launches and handles provider failure',

@@ -65,7 +65,11 @@ void main() {
       await walkOnboarding(tester, shots, s, copy, locale: locale);
 
       // 2. Established identity with demo data: every shell scene.
-      final seed = await buildSeed(copy, dataDir: '${scratch.path}/seeded');
+      final seed = await buildSeed(
+        copy,
+        dataDir: '${scratch.path}/seeded',
+        shortConversation: true,
+      );
       final network = FakeNetworkBootstrapService(supportsLan: isDesktopHost);
       await network.selectNode(network.catalogue.nodes.first);
       await tester.pumpWidget(
@@ -74,6 +78,7 @@ void main() {
             key: ValueKey<String>('shell-$locale'),
             backend: FakeBackendFactory(
               identityService: seed.identity,
+              label: s.screenshotDemoBackend,
               networkBootstrapService: network,
               chatService: (_) => seed.chat,
             ),

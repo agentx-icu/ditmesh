@@ -25,6 +25,7 @@ import 'i18n/l10n_extension.dart';
 import 'i18n/locale_controller.dart';
 import 'lifecycle/background_task_api.dart';
 import 'lifecycle/network_change_rebootstrapper.dart';
+import 'nearby/location_source.dart';
 import 'notifications/app_badge_plus_api.dart';
 import 'notifications/flutter_local_notifications_api.dart';
 import 'startup/android_privacy_startup.dart';
@@ -163,6 +164,7 @@ class DitmeshApp extends StatelessWidget {
     this.notifications,
     this.backgroundTasks,
     this.networkSnapshots,
+    this.locationSource,
     this.features = AppFeatures.fromEnvironment,
   });
 
@@ -189,6 +191,7 @@ class DitmeshApp extends StatelessWidget {
   /// OS background-task bridge (iOS); null in tests.
   final BackgroundTaskApi? backgroundTasks;
   final Stream<NetworkPathSnapshot>? networkSnapshots;
+  final LocationSource? locationSource;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +204,7 @@ class DitmeshApp extends StatelessWidget {
       notificationApis: notifications,
       backgroundTasks: backgroundTasks,
       networkSnapshots: networkSnapshots,
+      locationSource: locationSource,
       features: features,
       child: Builder(
         builder: (context) {

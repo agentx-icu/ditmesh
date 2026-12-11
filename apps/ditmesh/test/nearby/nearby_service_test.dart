@@ -174,11 +174,13 @@ void main() {
       expect(wire.joins.single.nick.length, 8);
       expect(wire.joins.single.seed, NearbyCrypto.seedForCell('wx4g0'));
       expect(service.status, NearbyStatus.joining);
+      expect(service.sharingApproximateLocation, isFalse);
       final chat = await cellChat('wx4g0');
       wire.emit(RendezvousJoined(chat, founded: true));
       await settle();
       expect(service.status, NearbyStatus.active);
       expect(wire.sends.length, 1);
+      expect(service.sharingApproximateLocation, isTrue);
       final record = await PresenceRecord.decode(
         wire.sends.single.payload,
         nowS(),
@@ -189,6 +191,24 @@ void main() {
       expect(record.skHex, service.sessionKeys!.skHex);
     },
   );
+
+  test('joining without an accepted presence does not start sharing', () async {
+    await service.start();
+    final chat = await cellChat('wx4g0');
+    wire.sendRc = 0;
+    wire.emit(RendezvousJoined(chat, founded: true));
+    await settle();
+    expect(service.status, NearbyStatus.active);
+    expect(service.sharingApproximateLocation, isFalse);
+
+    wire.sendRc = 1;
+    await service.refresh();
+    expect(service.sharingApproximateLocation, isTrue);
+    nowMs += 180 * 1000;
+    expect(service.sharingApproximateLocation, isFalse);
+    await service.stop();
+    expect(service.sharingApproximateLocation, isFalse);
+  });
 
   test(
     'without a fix the status says so; with no announce-capable nodes it says DHT not ready',

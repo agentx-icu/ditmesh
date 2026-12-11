@@ -82,10 +82,32 @@ void main() {
     expect(controller.nearbyVisible, isFalse);
     final strings = lookupS(const Locale('en'));
     expect(find.text(strings.nearbyPrivacyBody), findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, 'Turn on nearby visibility'),
+      findsOneWidget,
+    );
     expect(find.textContaining('up to 5 minutes'), findsOneWidget);
-    await tester.tap(find.text(strings.actionCancel));
+    final cancel = find.text(strings.actionCancel);
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
     await tester.pumpAndSettle();
     expect(controller.nearbyVisible, isFalse);
+  });
+
+  testWidgets('permission alone does not mean nearby sharing has started', (
+    tester,
+  ) async {
+    await pump(tester, const LocationSettingsPage());
+    await controller.setLocationEnabled(true);
+    await controller.setNearbyVisible(true, consent: true);
+    await tester.pumpAndSettle();
+
+    expect(controller.nearbyVisible, isTrue);
+    expect(
+      find.text('Approximate location is not being shared'),
+      findsOneWidget,
+    );
+    expect(location.reads, 0);
   });
 
   testWidgets('grid fills coordinates and own locator on explicit tap', (

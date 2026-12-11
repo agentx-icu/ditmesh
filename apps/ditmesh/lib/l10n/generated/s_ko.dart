@@ -533,6 +533,9 @@ class SKo extends S {
   String get accountAboutBackend => '백엔드';
 
   @override
+  String get screenshotDemoBackend => '네트워크 상태를 모의로 표시하는 데모 세션';
+
+  @override
   String get accountDeleteIdentity => '신원 정보 삭제';
 
   @override
@@ -1698,6 +1701,9 @@ class SKo extends S {
   String get referenceNoResults => '검색과 일치하는 항목이 없습니다.';
 
   @override
+  String get referenceCategories => '모든 분류';
+
+  @override
   String get referenceSectionAlphabet => '문자표';
 
   @override
@@ -1716,7 +1722,7 @@ class SKo extends S {
   String get referenceSectionKoch => 'Koch 학습 순서';
 
   @override
-  String get referenceAlphabetHint => '카드를 탭하면 소리를 들을 수 있습니다. 길게 누르면 암기법을 볼 수 있습니다.';
+  String get referenceAlphabetHint => '카드를 선택하면 해당 문자의 소리를 듣고, 암기법이 있으면 확인할 수 있습니다.';
 
   @override
   String get referenceKochHint => 'Koch 방식으로 문자를 배우는 순서입니다(LCWO 순서). K와 M으로 시작하고 받아쓰기 정답률이 90%에 도달하면 문자를 하나 추가합니다.';
@@ -1846,6 +1852,9 @@ class SKo extends S {
 
   @override
   String get listenIdleHint => '「시작」을 탭하여 모스 부호 소리를 들어 보세요.';
+
+  @override
+  String get listenNotListening => '수신 중이 아님';
 
   @override
   String get listenPending => '수신 중';
@@ -2799,7 +2808,7 @@ class SKo extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'ID 비밀번호는 프로필에 그대로 남습니다. 새 기기에서 백업 암호 문구와 함께 물어봅니다.';
+  String get backupXIdentityPasswordNote => '기존 ID 비밀번호도 안전하게 보관하세요. 이 ID를 복원하려면 기존 비밀번호와 백업 암호 문구가 모두 필요합니다.';
 
   @override
   String backupXTotal(String size) {
@@ -3347,7 +3356,10 @@ class SKo extends S {
   String get bootstrapLanDescription => '이 데스크톱에서 다른 LAN 장치용 로컬 UDP/DHT 노드를 실행합니다.';
 
   @override
-  String get bootstrapCurrentNode => '현재 노드';
+  String get bootstrapCurrentNode => '설정된 부트스트랩 노드';
+
+  @override
+  String get bootstrapNotTested => '아직 테스트하지 않음';
 
   @override
   String get bootstrapHost => '호스트 또는 IP 주소';
@@ -3761,7 +3773,7 @@ class SKo extends S {
   String get nearbyPrivacyBody => 'DitMesh는 내 표시 이름과 대략적인 위치(약 100 m 단위)를 해당 지역의 공개 Tox 그룹에 공유합니다. 이 그룹에 참여하면 실제 위치와 관계없이 누구나 이 정보를 받을 수 있습니다. Tox ID는 주변 사람 요청을 직접 보내거나 답할 때만 공유됩니다. 이 기능은 앱이 포그라운드에 있을 때만 작동합니다. 주변 사람 화면을 벗어난 후에도 앱이 포그라운드에 있으면 최대 5분간 공유가 계속될 수 있습니다. 주변 사람에게 표시하는 설정을 끄면 공유가 중단됩니다.';
 
   @override
-  String get nearbyPrivacyAccept => '켜기';
+  String get nearbyPrivacyAccept => '주변 사람에게 표시 켜기';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3841,7 +3853,7 @@ class SKo extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return '$time에 공유 · 한 번만 공유한 위치이며 실시간으로 갱신되지 않음';
+    return '$time에 공유됨';
   }
 
   @override
@@ -4273,4 +4285,24 @@ class SKo extends S {
 
   @override
   String get chatMemberMapZoomOut => '축소';
+
+  @override
+  String get nearbyNotSharing => '현재 대략적인 위치를 공유하지 않음';
+
+  @override
+  String get nearbySharingNow => '대략적인 위치 공유 중';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return '늦어도 $time까지 대략적인 위치 공유';
+  }
+
+  @override
+  String get chatLocationSnapshotType => '일회성 위치, 실시간으로 업데이트되지 않음';
+
+  @override
+  String get chatMemberMapSnapshotLegend => '일회성 핀은 마지막으로 공유된 위치를 표시합니다.';
+
+  @override
+  String get chatMemberMapChoosePin => '핀을 탭하면 위치를 공유한 시간을 볼 수 있습니다.';
 }

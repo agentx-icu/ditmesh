@@ -50,6 +50,7 @@ void main() {
     // The complete backup is sealed with a passphrase whatever the
     // identity password (F10).
     expect(find.text(en.backupXWizardInside), findsOneWidget);
+    expect(find.text(en.backupXIdentityPasswordNote), findsNothing);
     expect(find.text(en.accountBackupWhatIsInsidePlain), findsNothing);
     expect(find.byType(BackupWizardPage), findsOneWidget);
     expect(find.byType(CreateIdentityPage), findsNothing);
@@ -214,6 +215,7 @@ void main() {
     expect(identity.storedPassword, 'correct horse');
     expect(find.byType(BackupWizardPage), findsOneWidget);
     expect(find.text(en.backupXWizardInside), findsOneWidget);
+    expect(find.text(en.backupXIdentityPasswordNote), findsOneWidget);
   });
 
   testWidgets('restore from backup skips the wizard and opens the shell', (

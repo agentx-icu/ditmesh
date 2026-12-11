@@ -714,6 +714,10 @@
     "description": "Snackbar after the source-code link was copied"
   },
   "accountAboutBackend": "Backend",
+  "screenshotDemoBackend": "Demo session with simulated network status",
+  "@screenshotDemoBackend": {
+    "description": "Backend description for public screenshots using synthetic network state"
+  },
   "@accountAboutBackend": {
     "description": "Me page, About section: tile title naming the chat backend in use (Tox, or the fake backend)"
   },
@@ -1074,7 +1078,7 @@
   "@chatCreate": {
     "description": "Create group sheet: submit button"
   },
-  "chatChatIdLabel": "Chat id (64 hex characters)",
+  "chatChatIdLabel": "Group chat ID (64 hex characters)",
   "@chatChatIdLabel": {
     "description": "Join group sheet: label of the group chat id field"
   },
@@ -2292,7 +2296,11 @@
   "@referenceNoResults": {
     "description": "Reference tab: empty state when the search matches nothing"
   },
-  "referenceSectionAlphabet": "Alphabet",
+  "referenceCategories": "All categories",
+  "@referenceCategories": {
+    "description": "Menu showing every Morse reference category on compact screens"
+  },
+  "referenceSectionAlphabet": "Letters and numbers",
   "@referenceSectionAlphabet": {
     "description": "Reference section tab: letters and digits"
   },
@@ -2316,7 +2324,7 @@
   "@referenceSectionKoch": {
     "description": "Reference section tab: the Koch teaching order of characters"
   },
-  "referenceAlphabetHint": "Tap a card to hear it. Long-press for a mnemonic.",
+  "referenceAlphabetHint": "Select a card to hear it and see available mnemonics.",
   "@referenceAlphabetHint": {
     "description": "Reference alphabet: hint above the grid on tapping and long-pressing"
   },
@@ -2491,6 +2499,10 @@
   "listenIdleHint": "Tap Start to listen for a Morse tone.",
   "@listenIdleHint": {
     "description": "Listen screen: placeholder before listening starts; 'Start' refers to listenStart"
+  },
+  "listenNotListening": "Not listening",
+  "@listenNotListening": {
+    "description": "Listen screen: capture is inactive; no audio is being decoded"
   },
   "listenPending": "Receiving",
   "@listenPending": {
@@ -3872,7 +3884,7 @@
       }
     }
   },
-  "backupXIdentityPasswordNote": "Your identity password stays on the profile: the new device asks for it as well as for the backup passphrase.",
+  "backupXIdentityPasswordNote": "Keep your original identity password, too. You need both that password and the backup passphrase to restore this identity.",
   "@backupXIdentityPasswordNote": {
     "description": "Backup: the profile keeps its identity password"
   },
@@ -4611,7 +4623,11 @@
   "@bootstrapLanDescription": {
     "description": "Tox bootstrap network settings: LanDescription"
   },
-  "bootstrapCurrentNode": "Current node",
+  "bootstrapCurrentNode": "Configured bootstrap node",
+  "bootstrapNotTested": "Not tested yet",
+  "@bootstrapNotTested": {
+    "description": "Configured bootstrap node has not been tested during this visit"
+  },
   "@bootstrapCurrentNode": {
     "description": "Tox bootstrap network settings: CurrentNode"
   },
@@ -5195,7 +5211,7 @@
   "@nearbyPrivacyBody": {
     "description": "Location and nearby discovery: nearbyPrivacyBody."
   },
-  "nearbyPrivacyAccept": "Turn on",
+  "nearbyPrivacyAccept": "Turn on nearby visibility",
   "@nearbyPrivacyAccept": {
     "description": "Location and nearby discovery: nearbyPrivacyAccept."
   },
@@ -5312,7 +5328,7 @@
       }
     }
   },
-  "chatLocationSnapshot": "Shared {time} · single position, not live",
+  "chatLocationSnapshot": "Shared {time}",
   "@chatLocationSnapshot": {
     "description": "Chat single-location sharing: chatLocationSnapshot.",
     "placeholders": {
@@ -5842,5 +5858,34 @@
   },
   "@chatMemberMapZoomOut": {
     "description": "Accessibility label for a group locations map zoom control."
+  },
+  "nearbyNotSharing": "Approximate location is not being shared",
+  "@nearbyNotSharing": {
+    "description": "Nearby settings status when the app is not advertising approximate location."
+  },
+  "nearbySharingNow": "Sharing approximate location now",
+  "@nearbySharingNow": {
+    "description": "Nearby settings status when the app is advertising approximate location."
+  },
+  "nearbySharingUntil": "Sharing approximate location until {time} at the latest",
+  "@nearbySharingUntil": {
+    "description": "Nearby location is being advertised until this local time at the latest.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLocationSnapshotType": "Single position, not live",
+  "@chatLocationSnapshotType": {
+    "description": "A location shared once in chat, without live updates."
+  },
+  "chatMemberMapSnapshotLegend": "Pins show the last shared position unless it is live.",
+  "@chatMemberMapSnapshotLegend": {
+    "description": "Explains the meaning of one-time position pins on the group member map."
+  },
+  "chatMemberMapChoosePin": "Tap a pin to see when the position was shared.",
+  "@chatMemberMapChoosePin": {
+    "description": "Explains how to see when a member location was shared."
   }
 }

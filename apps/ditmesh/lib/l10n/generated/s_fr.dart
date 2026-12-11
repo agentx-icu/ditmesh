@@ -536,6 +536,9 @@ class SFr extends S {
   String get accountAboutBackend => 'Moteur';
 
   @override
+  String get screenshotDemoBackend => 'Session de démonstration avec état du réseau simulé';
+
+  @override
   String get accountDeleteIdentity => 'Supprimer l’identité';
 
   @override
@@ -1701,6 +1704,9 @@ class SFr extends S {
   String get referenceNoResults => 'Aucun résultat pour votre recherche.';
 
   @override
+  String get referenceCategories => 'Toutes les catégories';
+
+  @override
   String get referenceSectionAlphabet => 'Alphabet';
 
   @override
@@ -1719,7 +1725,7 @@ class SFr extends S {
   String get referenceSectionKoch => 'Ordre Koch';
 
   @override
-  String get referenceAlphabetHint => 'Touchez une carte pour l’écouter. Faites un appui long pour voir un moyen mnémotechnique.';
+  String get referenceAlphabetHint => 'Sélectionnez une carte pour écouter le caractère et voir son moyen mnémotechnique, s’il est disponible.';
 
   @override
   String get referenceKochHint => 'Ordre d’introduction des caractères selon la méthode Koch (séquence LCWO). Commencez par K et M ; ajoutez-en un lorsque votre réception atteint 90 %.';
@@ -1849,6 +1855,9 @@ class SFr extends S {
 
   @override
   String get listenIdleHint => 'Touchez « Démarrer » pour écouter un signal Morse.';
+
+  @override
+  String get listenNotListening => 'Écoute inactive';
 
   @override
   String get listenPending => 'Réception en cours';
@@ -2809,7 +2818,7 @@ class SFr extends S {
   }
 
   @override
-  String get backupXIdentityPasswordNote => 'Le mot de passe de votre identité reste sur le profil : le nouvel appareil le demandera en plus de la phrase secrète.';
+  String get backupXIdentityPasswordNote => 'Conservez aussi le mot de passe d’origine de votre identité. Pour restaurer cette identité, il vous faudra ce mot de passe et la phrase secrète de la sauvegarde.';
 
   @override
   String backupXTotal(String size) {
@@ -3365,7 +3374,10 @@ class SFr extends S {
   String get bootstrapLanDescription => 'Exécuter un nœud UDP/DHT local sur cet ordinateur pour les autres appareils du LAN.';
 
   @override
-  String get bootstrapCurrentNode => 'Nœud actuel';
+  String get bootstrapCurrentNode => 'Nœud d’amorçage configuré';
+
+  @override
+  String get bootstrapNotTested => 'Pas encore testé';
 
   @override
   String get bootstrapHost => 'Hôte ou adresse IP';
@@ -3779,7 +3791,7 @@ class SFr extends S {
   String get nearbyPrivacyBody => 'DitMesh partage votre nom d’affichage et votre position approximative (à environ 100 m près) dans des groupes Tox publics associés à votre zone. Toute personne qui rejoint l’un de ces groupes peut recevoir ces informations, où qu’elle se trouve. Votre identifiant Tox n’est partagé que si vous envoyez une demande de proximité ou y répondez explicitement. La recherche fonctionne uniquement au premier plan. Après avoir quitté l’écran des personnes à proximité, le partage peut continuer jusqu’à 5 minutes tant que l’application reste au premier plan. Désactivez la visibilité pour arrêter le partage.';
 
   @override
-  String get nearbyPrivacyAccept => 'Activer';
+  String get nearbyPrivacyAccept => 'Activer la visibilité à proximité';
 
   @override
   String nearbyReplyBody(String name) {
@@ -3859,7 +3871,7 @@ class SFr extends S {
 
   @override
   String chatLocationSnapshot(String time) {
-    return 'Partagée $time · position ponctuelle, sans mise à jour en direct';
+    return 'Partagée le $time';
   }
 
   @override
@@ -4297,4 +4309,24 @@ class SFr extends S {
 
   @override
   String get chatMemberMapZoomOut => 'Réduire';
+
+  @override
+  String get nearbyNotSharing => 'La position approximative n’est pas partagée';
+
+  @override
+  String get nearbySharingNow => 'La position approximative est en cours de partage';
+
+  @override
+  String nearbySharingUntil(String time) {
+    return 'Position approximative partagée jusqu’à $time au plus tard';
+  }
+
+  @override
+  String get chatLocationSnapshotType => 'Position ponctuelle, sans mise à jour en direct';
+
+  @override
+  String get chatMemberMapSnapshotLegend => 'Les repères ponctuels indiquent la dernière position partagée.';
+
+  @override
+  String get chatMemberMapChoosePin => 'Touchez un repère pour voir quand la position a été partagée.';
 }

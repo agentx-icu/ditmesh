@@ -40,7 +40,7 @@ class _MarkerLabel {
   );
 }
 
-List<_MarkerLabel> _placeMarkerLabels(
+({List<_MarkerLabel> labels, List<Rect> occupied}) _placeMarkerLabels(
   BuildContext context,
   List<_PlacedMarker> markers,
   Size viewport, {
@@ -50,7 +50,7 @@ List<_MarkerLabel> _placeMarkerLabels(
   const gap = 4.0;
   final maxTextWidth =
       math.min(144.0, viewport.width * 0.45) - _labelPadding.horizontal;
-  if (markers.isEmpty || maxTextWidth <= 0) return const [];
+  if (maxTextWidth <= 0) return (labels: const [], occupied: const []);
 
   final frame = (Offset.zero & viewport).deflate(margin);
   final theme = Theme.of(context).textTheme;
@@ -134,5 +134,5 @@ List<_MarkerLabel> _placeMarkerLabels(
       break;
     }
   }
-  return labels;
+  return (labels: labels, occupied: occupied);
 }

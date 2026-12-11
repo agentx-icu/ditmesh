@@ -211,6 +211,21 @@ Future<void> _compose(WidgetTester tester, {String text = 'CQ test'}) async {
 }
 
 void main() {
+  testWidgets('wrapped nearby actions have a clear vertical gap', (
+    tester,
+  ) async {
+    final fixture = await _fixture(tester);
+    const locale = Locale('zh');
+    final s = lookupS(locale);
+    await _pump(tester, fixture, locale: locale, textScale: 1.2);
+    final hide = tester.getRect(
+      find.widgetWithText(OutlinedButton, s.nearbyHideSession),
+    );
+    final greet = tester.getRect(
+      find.widgetWithText(FilledButton, s.nearbySayHi),
+    );
+    expect(greet.top - hide.bottom, greaterThanOrEqualTo(8));
+  });
   for (final testCase in [
     (
       label: 'Unicode name',

@@ -288,9 +288,16 @@ void main() {
         textScale: 2,
         direction: TextDirection.rtl,
       );
-      expect(find.text(_node.publicKey), findsOneWidget);
+      expect(
+        find.text(
+          '7E56 68E0 EE09 E19F 320A D479 0241 9331 FFEE 147B B360 6769 CFBE 921A 2A2F D34C',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Not tested yet'), findsOneWidget);
       await _tap(tester, 'bootstrap-current-test');
       expect(service.probed, [_node]);
+      expect(find.text('Not tested yet'), findsNothing);
       expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

@@ -22,12 +22,25 @@ The gallery uses demo identities and conversations. Each platform has 13 scenes 
 
 ### Encrypted backup
 
-The [encrypted backup screen](desktop-layout/en/encrypted_backup.png) shows one queued message with unconfirmed delivery that will be excluded from the archive. A separate item can be included for review by selecting **Unsent messages**, which is unchecked in the screenshot. It was rendered from the production Flutter page at `0156c57` in a 1120 × 800 desktop layout with synthetic backup counts and empty passphrase fields.
+The [encrypted backup screen](desktop-layout/en/encrypted_backup.png) shows one queued message with unconfirmed delivery that will be excluded from the archive. A separate item can be included for review by selecting **Unsent messages**, which is unchecked in the screenshot. It was rendered from the production Flutter page in a 1120 × 800 desktop layout with the documented demo inventory. The create button stays disabled while the passphrase fields are empty.
+
+### Location and People nearby
+
+The December 4, 2026 location screenshots use the local P2 fixes based on `5cd7a3f`, with Simplified Chinese and demo locations. The map identifies previously shared positions and explains how to view their timestamps. The visibility prompt names the choice and identifies who can receive the shared data. [iPhone member map](location/ios/zh/group_member_map.png) · [macOS visibility prompt](location/macos/zh/nearby_consent.png)
 
 ### Capture sources
 
-The 26 native-window captures for each of macOS, Linux and Windows come from the successful desktop jobs for DitMesh revision `c2cdf7d`. The captured Flutter content is 1280 × 645 on macOS and 1280 × 800 on Linux and Windows. [Desktop E2E run](https://github.com/agentx-icu/ditmesh/actions/runs/45850160991)
+These December 4, 2026 captures use Flutter 3.41.9 and [DitMesh revision 5cd7a3f](https://github.com/agentx-icu/ditmesh/commit/5cd7a3fb9e29d05024b493acef0a8b7e3afecbd9). The table identifies the scenes retaken after the interface fixes in this change.
 
-The same revision rendered [direct chat](compact/en/conversation.png) and [group chat](compact/en/group_conversation.png) from the real Flutter screens with demo conversations at a 430 × 932 phone viewport. These images show the app content area. The iPhone (1320 × 2868), iPad (2064 × 2752) and Android (823 × 1829) images in the table come from the previous device capture and may differ from this revision. [Phone layout rendering run](https://github.com/agentx-icu/ditmesh/actions/runs/45850160654)
+| Platform or layout | Image size | Capture source |
+|---|---|---|
+| macOS | 1280 × 800 | Native window, English and Simplified Chinese. UI Atlas retook Welcome, Direct conversation, Contacts, Group list, Group conversation, Morse reference, Translator, Me, and Network and bootstrap after the fixes. The backup wizard and listening screen include the earlier backup and listening fixes. Create identity and Chat list use the original December 4 capture. |
+| Linux | 1280 × 800 | All 26 frames captured on December 4 at `5cd7a3f` in the GTK app on Ubuntu 24.04 arm64 with an Xvfb display. |
+| Windows | 1280 × 800 | All 26 frames were captured on December 4 with the native Windows app on Windows Server 2022. [Windows capture and frame hashes](https://github.com/agentx-icu/ditmesh/actions/runs/47260148267). |
+| iPhone | 1320 × 2868 | iPhone 16 Pro Max simulator, iOS 18.4. The same nine UI Atlas scenes and two backup and listening scenes were retaken in both languages. Create identity and Chat list use the original December 4 capture. |
+| iPad | 2064 × 2752 | 13-inch iPad Pro (M4) simulator, iPadOS 18.4. The Chinese Me screen was retaken after the demo backend label was localized. The other 25 images use the original December 4 capture. |
+| Android | 823 × 1829 | All 26 frames were captured on December 4 at `5cd7a3f` on an arm64 Android 16 (API 36) emulator. |
+| Compact phone layout | 430 × 932 | The [direct conversation](compact/en/conversation.png) was rendered in both languages after the fixes, with two complete messages above the key. The [group conversation](compact/en/group_conversation.png) uses the original December 4 Flutter rendering. |
+| Encrypted backup layout | 1120 × 800 | The production Flutter page was rendered in both languages after the fixes with the documented demo inventory and empty passphrase fields. |
 
 [Capture pipeline](../../tool/screenshots/README.md)

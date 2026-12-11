@@ -207,12 +207,42 @@ class _ReferenceScreenState extends State<ReferenceScreen> {
                 child: _query.isEmpty
                     ? Column(
                         children: <Widget>[
-                          TabBar(
-                            isScrollable: true,
-                            tabAlignment: TabAlignment.start,
-                            tabs: <Widget>[
-                              for (final ReferenceSection section in sections)
-                                Tab(text: section.label(s)),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TabBar(
+                                  isScrollable: true,
+                                  tabAlignment: TabAlignment.start,
+                                  tabs: <Widget>[
+                                    for (final ReferenceSection section
+                                        in sections)
+                                      Tab(text: section.label(s)),
+                                  ],
+                                ),
+                              ),
+                              Builder(
+                                builder: (context) =>
+                                    PopupMenuButton<ReferenceSection>(
+                                      key: const ValueKey(
+                                        'reference-section-menu',
+                                      ),
+                                      tooltip: s.referenceCategories,
+                                      icon: const Icon(
+                                        Icons.arrow_drop_down_circle_outlined,
+                                      ),
+                                      onSelected: (section) =>
+                                          DefaultTabController.of(
+                                            context,
+                                          ).animateTo(section.index),
+                                      itemBuilder: (_) => [
+                                        for (final section in sections)
+                                          PopupMenuItem(
+                                            value: section,
+                                            child: Text(section.label(s)),
+                                          ),
+                                      ],
+                                    ),
+                              ),
                             ],
                           ),
                           Expanded(
